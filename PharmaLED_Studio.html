@@ -1,0 +1,2517 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PharmaLED Studio</title>
+<style>:root {
+  --bg:#eef0f3; --bg-deep:#e5e7eb; --surface:rgba(255,255,255,.76); --surface-strong:#fff; --surface-muted:#f5f6f8; --ink:#17191d; --muted:#747982; --line:rgba(18,20,24,.10); --line-strong:rgba(18,20,24,.18); --accent:#202329; --accent-contrast:#fff; --success:#557a65; --warning:#876d3b; --danger:#a0555b; --shadow:0 26px 80px rgba(31,35,42,.14),0 4px 14px rgba(31,35,42,.06); --radius-xl:30px; --radius-lg:20px; --radius-md:13px;
+}
+html[data-theme="dark"] { --bg:#383a3e; --bg-deep:#292b2f; --surface:rgba(23,24,27,.86); --surface-strong:#1e2024; --surface-muted:#27292d; --ink:#f4f5f6; --muted:#a3a6ad; --line:rgba(255,255,255,.10); --line-strong:rgba(255,255,255,.20); --accent:#f1f2f3; --accent-contrast:#1e2024; --success:#86b498; --warning:#d0af67; --danger:#df898f; --shadow:0 34px 100px rgba(0,0,0,.30),0 5px 18px rgba(0,0,0,.18); }
+* { box-sizing:border-box; }
+html { min-width:320px; scroll-behavior:smooth; }
+body { margin:0; min-height:100vh; color:var(--ink); background:radial-gradient(circle at 10% 12%,rgba(255,255,255,.16),transparent 18rem),radial-gradient(circle at 90% 85%,rgba(255,255,255,.10),transparent 22rem),linear-gradient(145deg,var(--bg-deep),var(--bg)); font:14px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; transition:background .3s ease,color .3s ease; }
+body::before,body::after { content:""; position:fixed; pointer-events:none; border-radius:50%; z-index:-1; }
+body::before { width:130px;height:130px;top:15vh;right:4vw;background:radial-gradient(circle at 35% 30%,#aeb1b8,#5a5d63 55%,transparent 70%);opacity:.28; }
+body::after { width:92px;height:92px;bottom:8vh;left:5vw;background:radial-gradient(circle at 35% 30%,#d0d2d6,#72757c 60%,transparent 72%);opacity:.22; }
+button,select,input,textarea { font:inherit;color:inherit; } h1,h2,h3 { margin:0;font-weight:650;letter-spacing:-.025em; }
+header { width:min(1500px,calc(100% - 48px));margin:34px auto 0;padding:18px 24px;display:flex;align-items:center;gap:18px;border:1px solid var(--line);border-radius:var(--radius-xl);background:var(--surface);box-shadow:var(--shadow);backdrop-filter:blur(22px);position:sticky;top:18px;z-index:20; }
+.logo { width:34px;height:34px;position:relative;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 28%,#e9eaec,#777b82 50%,#26282d 100%);box-shadow:inset -5px -7px 12px rgba(0,0,0,.22); }
+.logo::before,.logo::after { content:"";position:absolute;background:var(--accent-contrast);border-radius:2px;opacity:.9; } .logo::before { width:17px;height:5px;left:9px;top:15px; } .logo::after { width:5px;height:17px;left:15px;top:9px; }
+header h1 { font-size:18px; } header h1 span { color:var(--muted); } header .sous-titre { margin-top:2px;color:var(--muted);font-size:11px; }
+.etapes { margin-left:auto;display:flex;align-items:center;gap:6px; } .etape { display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:99px;color:var(--muted);font-size:11px; } .etape b { display:grid;place-items:center;width:20px;height:20px;border:1px solid var(--line-strong);border-radius:50%;font-size:10px; }
+.theme-toggle { border:1px solid var(--line);background:var(--surface-muted);width:35px;height:35px;border-radius:50%;cursor:pointer;margin-left:8px; } .theme-toggle:hover { border-color:var(--line-strong);transform:translateY(-1px); }
+.banques { width:min(1500px,calc(100% - 48px));margin:16px auto 0;display:flex;gap:8px;flex-wrap:wrap; } .banque { display:flex;align-items:center;gap:9px;padding:7px 10px;min-width:190px;cursor:pointer;border:1px solid var(--line);border-radius:12px;background:var(--surface); } .banque.active { border-color:var(--line-strong);box-shadow:0 0 0 2px var(--line) inset; } .banque canvas { border-radius:5px; } .banque .nom { font-weight:600;font-size:12px; } .banque .bits { font:10px ui-monospace,monospace;color:var(--muted); } .banque .bits i { font-style:normal; }
+main { width:min(1500px,calc(100% - 48px));margin:0 auto;display:grid;grid-template-columns:minmax(320px,.85fr) minmax(500px,1.4fr) minmax(300px,.85fr);gap:18px;padding:18px 0 34px;align-items:start; }
+.carte { position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:18px;box-shadow:0 10px 32px rgba(31,35,42,.06);backdrop-filter:blur(18px); } .carte+.carte { margin-top:18px; }
+.titre-carte { display:flex;align-items:center;gap:10px;margin-bottom:16px; } .titre-carte .num { display:grid;place-items:center;width:27px;height:27px;border:1px solid var(--line-strong);border-radius:50%;font-size:11px; } .titre-carte h2 { font-size:15px; } .titre-carte .aide { margin-left:auto;color:var(--muted);font-size:11px; } .sous-titre-carte { color:var(--muted);font-size:12px;margin:14px 0 9px; }
+.btn { border:1px solid var(--line);background:var(--surface-muted);padding:8px 12px;border-radius:10px;cursor:pointer;transition:all .18s ease;white-space:nowrap; } .btn:hover { border-color:var(--line-strong);transform:translateY(-1px); } .btn.principal { background:var(--accent);color:var(--accent-contrast);border-color:var(--accent);font-weight:650; } .btn.ambre { background:transparent;border-color:var(--warning);color:var(--warning);font-weight:600; } .btn.actif { background:var(--accent);color:var(--accent-contrast);border-color:var(--accent); } .btn.danger { color:var(--danger); } .btn:disabled { opacity:.42;cursor:default;transform:none; }
+.rangee,.outils,.outils-dessin { display:flex;gap:8px;flex-wrap:wrap;align-items:center; } .rangee+.rangee { margin-top:9px; } .pleine { width:100%; }
+.onglets { display:flex;gap:4px;padding:4px;margin-bottom:13px;border:1px solid var(--line);border-radius:12px;background:var(--surface-muted); } .onglet { flex:1;border:0;background:transparent;color:var(--muted);padding:8px 6px;border-radius:9px;cursor:pointer;font-size:12px; } .onglet.actif { color:var(--ink);background:var(--surface-strong);box-shadow:0 2px 8px rgba(0,0,0,.06); }
+.depot { border:1.5px dashed var(--line-strong);border-radius:var(--radius-md);padding:20px 14px;text-align:center;cursor:pointer;color:var(--muted);background:var(--surface-muted); } .depot strong { color:var(--ink);font-weight:600; } .depot.survol { border-color:var(--accent); }
+.exemples { display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0 4px;color:var(--muted);font-size:12px; } .exemples .btn { padding:5px 9px;font-size:11px; }
+.vues { display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:13px 0; } .vue,.apercu-bloc { background:var(--surface-muted);border:1px solid var(--line);border-radius:var(--radius-md);padding:8px;text-align:center; } .vue canvas,.apercu-bloc canvas { width:100%;height:auto;display:block;border-radius:8px; } .legende,.aide-anim,.constat { color:var(--muted);font-size:11px;margin-top:7px; } .constat { padding:9px 10px;border-radius:9px;background:var(--surface-muted); } .legende .m { color:var(--success); } .legende .d { color:var(--warning); }
+.reglages { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:13px 0; } .reglages label,.champ { display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:11px; } select,textarea,input[type="number"] { width:100%;background:var(--surface-muted);border:1px solid var(--line);border-radius:9px;padding:8px 9px;outline:none; } select:focus,textarea:focus,input:focus { border-color:var(--line-strong); } textarea { resize:vertical;min-height:64px; } input[type="range"] { accent-color:var(--accent);width:100%; } .val { color:var(--ink);font-weight:600; } .cases { display:flex;flex-wrap:wrap;gap:9px 14px;color:var(--muted);font-size:11px; } .cases label { display:flex;gap:5px;align-items:center; }
+.separateur { height:1px;background:var(--line);margin:18px 0; } .outils { padding:9px;margin-bottom:13px;border:1px solid var(--line);border-radius:12px;background:var(--surface-muted); } .groupe { display:flex;gap:4px; } .groupe .btn { padding:6px 9px;font-size:12px; }
+.ecran { padding:20px;border-radius:var(--radius-lg);background:radial-gradient(circle at 50% 35%,#50535a,#202227 72%);box-shadow:inset 0 1px rgba(255,255,255,.10); } #editeur { display:block;width:min(100%,620px);height:auto;margin:auto;border-radius:12px; }
+.lecture { display:flex;gap:10px;align-items:center;margin:13px 0; } .barre { height:6px;flex:1;background:var(--surface-muted);border-radius:99px;overflow:hidden; } .barre div { height:100%;width:0;background:var(--accent); } .chrono { color:var(--muted);font:11px ui-monospace,monospace;white-space:nowrap; }
+.frise { display:flex;gap:8px;overflow-x:auto;padding:3px 2px 8px; } .frame,.ajout { flex:0 0 76px;border:1px solid var(--line);border-radius:10px;padding:5px;background:var(--surface-muted);cursor:pointer; } .frame.sel { border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset; } .frame canvas { width:100%;height:auto;display:block;border-radius:5px; } .frame .ligne { display:flex;justify-content:space-between;color:var(--muted);font-size:10px; } .frame input { padding:2px 3px;font-size:10px;width:32px; } .mini { display:flex;gap:2px;margin-top:4px; } .mini button { flex:1;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:10px;padding:2px; } .ajout { min-height:93px;display:grid;place-content:center;text-align:center;color:var(--muted);font-size:10px; }
+.resume,.verif { color:var(--muted);background:var(--surface-muted);border-radius:10px;padding:9px;font-size:11px;margin-top:10px; } .resume b,.verif b { color:var(--ink); } .liste-banques { display:grid;gap:7px;margin-bottom:14px; } .liste-banques .banque { min-width:0;width:100%; } .marche { color:var(--muted);padding-left:20px;font-size:11px; } code { color:var(--ink); }
+.galerie-emojis { display:grid;grid-template-columns:repeat(6,1fr);gap:6px; } .palette-emojis { margin-top:8px; } .zone-dessin { position:relative;max-width:400px;margin:12px auto; } #toile { width:100%;height:auto;display:block;border-radius:10px;background:#fff; }
+footer { width:min(1500px,calc(100% - 48px));margin:0 auto;padding:0 0 28px;color:var(--muted);text-align:center;font-size:11px; } .toast { position:fixed;right:22px;bottom:22px;z-index:50;padding:11px 14px;border:1px solid var(--line-strong);border-radius:11px;background:var(--surface-strong);box-shadow:var(--shadow);opacity:0;transform:translateY(10px);pointer-events:none;transition:.2s; } .toast.visible { opacity:1;transform:none; } details summary { cursor:pointer;color:var(--muted);font-size:12px;margin:10px 0; } .miroirs { display:grid;gap:8px;margin:10px 0; }
+@media (max-width:1280px) { main { grid-template-columns:minmax(320px,.9fr) minmax(420px,1.3fr); } .col-eprom { grid-column:1/-1; } } @media (max-width:820px) { header,main,.banques,footer { width:calc(100% - 24px); } header { margin-top:12px;top:8px;padding:14px; } .etapes { display:none; } main { grid-template-columns:1fr;padding-top:12px; } .col-eprom { grid-column:auto; } } @media (max-width:520px) { .vues,.reglages { grid-template-columns:1fr; } .titre-carte .aide { display:none; } header h1 { font-size:16px; } .banque { min-width:100%; } }
+
+/* Espaces de travail : une seule étape visible à la fois. */
+main { display:block; max-width:1120px; }
+html { scroll-behavior:auto; }
+.icone { display:inline-block; width:1.15em; height:1.15em; flex:none; vertical-align:-.18em; }
+.btn:has(.icone), .onglet:has(.icone) { display:inline-flex; align-items:center; justify-content:center; gap:.45em; }
+.theme-toggle { display:grid; place-items:center; }
+.theme-toggle .icone { width:18px; height:18px; }
+.mini .icone { width:14px; height:14px; }
+.ajout { justify-items:center; gap:3px; }
+.ajout .icone { width:17px; height:17px; }
+.puce button .icone { width:13px; height:13px; }
+.page-espace[hidden] { display:none; }
+.page-intro { padding:32px 10px 27px; }
+.page-intro span { color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.14em; }
+.page-intro h2 { margin:8px 0; font-size:clamp(26px,4vw,42px); line-height:1.12; }
+.page-intro p { margin:0; color:var(--muted); font-size:15px; }
+.page-espace .carte { padding:clamp(18px,3vw,32px); }
+.etape { text-decoration:none; transition:background .2s,color .2s; }
+.etape:hover, .etape[aria-current="page"] { background:var(--surface-muted); color:var(--ink); }
+.etape[aria-current="page"] b { background:var(--accent); color:var(--accent-contrast); border-color:var(--accent); }
+.banques { max-width:1120px; }
+.banque { flex:1 1 210px; }
+.col-eprom { max-width:900px; margin:auto; }
+.liste-banques { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.ligne-banque { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--surface-muted); min-width:0; }
+.ligne-banque canvas { flex:none; border-radius:6px; cursor:pointer; }
+.ligne-banque div { min-width:0; flex:1; }
+.ligne-banque input { width:100%; padding:6px; border:1px solid var(--line); border-radius:8px; background:var(--surface-strong); }
+.ligne-banque small { display:block; margin-top:5px; color:var(--muted); font-size:11px; }
+.fichiers { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.grille-guide { position:absolute; inset:0; pointer-events:none; background-image:linear-gradient(to right,rgba(0,0,0,.12) 1px,transparent 1px),linear-gradient(to bottom,rgba(0,0,0,.12) 1px,transparent 1px); background-size:6.25% 6.25%; }
+.grille-guide[hidden] { display:none; }
+@media (max-width:820px) { header { flex-wrap:wrap; } header > div:nth-child(2) { flex:1; } .theme-toggle { margin-left:0; } .etapes { display:flex; order:3; width:100%; margin:0; justify-content:space-between; overflow-x:auto; } .etape { white-space:nowrap; } .page-intro { padding:24px 5px 20px; } }
+@media (max-width:520px) { .liste-banques { grid-template-columns:1fr; } .etape { padding:7px 6px; font-size:11px; } .etape b { display:none; } .banque { min-width:0; flex:1 1 145px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"></div>
+  <div>
+    <h1>Pharma<span>LED</span> Studio</h1>
+    <div class="sous-titre">Concevez, animez et exportez votre écran LED 16×16</div>
+  </div>
+  <nav class="etapes" aria-label="Navigation principale">
+    <a class="etape" href="#creation" data-page="creation"><b>1</b>Création</a>
+    <a class="etape" href="#animation" data-page="animation"><b>2</b>Animation</a>
+    <a class="etape" href="#export" data-page="export"><b>3</b>Export EPROM</a>
+  </nav>
+  <button class="theme-toggle" id="themeToggle" type="button" aria-label="Changer de thème" title="Changer de thème"></button>
+</header>
+
+<div class="banques" id="banques"></div>
+
+<main>
+  <!-- ================= 1. IMAGE ================= -->
+  <section class="col-image page-espace" id="page-creation" aria-label="Création">
+    <div class="page-intro"><span>ESPACE DE CRÉATION</span><h2>Donnez forme à vos idées.</h2><p>Importez une image, dessinez un motif ou créez un message pour votre écran.</p></div>
+    <div class="carte">
+      <div class="titre-carte"><div class="num">1</div><h2 id="titreSource">Analyser une image</h2><span class="aide" id="aideSource">glisser, cliquer ou <kbd>Ctrl</kbd>+<kbd>V</kbd></span></div>
+      <div class="onglets" id="onglets">
+        <button class="onglet actif" data-onglet="image">Image</button>
+        <button class="onglet" data-onglet="dessin">Dessin</button>
+        <button class="onglet" data-onglet="texte">Texte</button>
+        <button class="onglet" data-onglet="emoji">Émojis</button>
+      </div>
+      <div data-p="image">
+      <div class="depot" id="depot">
+        <strong>Déposez une image ici</strong><br>PNG, JPG, GIF, SVG, WebP… L'objet est détecté et cadré automatiquement.
+        <input type="file" id="fichierImage" accept="image/*" hidden>
+      </div>
+      <div class="exemples">Exemples :
+        <button class="btn" data-exemple="croix">Croix</button>
+        <button class="btn" data-exemple="caducee">Caducée</button>
+        <button class="btn" data-exemple="gelule">Gélule</button>
+        <button class="btn" data-exemple="coeur">Cœur</button>
+        <button class="btn" data-exemple="visage">Visage</button>
+      </div>
+      </div>
+
+      <!-- ---------- Dessin libre ---------- -->
+      <div data-p="dessin" hidden>
+        <div class="outils-dessin">
+          <div class="groupe">
+            <button class="btn actif" data-pinceau="crayon" title="Dessin à main levée">Crayon</button>
+            <button class="btn" data-pinceau="gomme" title="Effacer">Gomme</button>
+            <button class="btn" data-pinceau="ligne" title="Trait droit">Trait</button>
+            <button class="btn" data-pinceau="rect" title="Rectangle">Rectangle</button>
+            <button class="btn" data-pinceau="ellipse" title="Cercle / ellipse">Cercle</button>
+          </div>
+          <div class="groupe">
+            <button class="btn" id="dessinAnnuler" title="Annuler le dernier trait">Annuler</button>
+            <button class="btn danger" id="dessinEffacer">Tout effacer</button>
+          </div>
+        </div>
+        <div class="outils-dessin">
+          <label class="taille">Épaisseur <span class="val" id="v_epaisseur"></span>
+            <input type="range" id="epaisseur" min="4" max="60" step="1" value="22"></label>
+          <label class="cases" style="margin:0"><input type="checkbox" id="formesPleines">Formes pleines</label>
+          <label class="cases" style="margin:0"><input type="checkbox" id="grilleGuide" checked>Grille 16×16</label>
+        </div>
+        <div class="zone-dessin"><canvas id="toile" width="400" height="400"></canvas><div class="grille-guide" id="grilleGuideCalque"></div></div>
+        <div class="aide-anim">Dessinez en noir sur blanc. Le motif est pixelisé dès que vous levez le crayon, puis son animation est créée automatiquement.</div>
+      </div>
+
+      <div data-p="image dessin">
+      <div class="vues">
+        <div class="vue"><canvas id="vueAnalyse" width="300" height="300"></canvas>
+          <div class="legende"><span class="m">■ objet</span> · <span class="d">■ détails</span> · <span class="c">□ cadrage 16×16</span></div></div>
+        <div class="vue"><canvas id="vueLED" width="300" height="300"></canvas>
+          <div class="legende" id="legendeLED">Rendu sur les 4 matrices</div></div>
+        <div class="vue"><canvas id="vuePixels" width="300" height="300"></canvas>
+          <div class="legende" id="legendePixels">Image pixelisée 16×16</div></div>
+      </div>
+      <div class="constat" id="constat">Aucune image chargée.</div>
+
+      <div class="reglages">
+        <label>Rendu
+          <select id="o_mode">
+            <option value="auto">Automatique (pixelisation fidèle)</option>
+            <option value="fidele">Pixelisation fidèle</option>
+            <option value="details">Silhouette + détails</option>
+            <option value="silhouette">Silhouette pleine</option>
+            <option value="contour">Contours</option>
+            <option value="lumiere">Zones claires (photo)</option>
+            <option value="trame">Tramage (photo)</option>
+          </select></label>
+        <label>Objet à isoler
+          <select id="o_source">
+            <option value="auto">Automatique</option>
+            <option value="fond">Différent du fond</option>
+            <option value="sombre">Objet sombre</option>
+            <option value="clair">Objet clair</option>
+          </select></label>
+        <label>Cadrage
+          <select id="o_cadrage">
+            <option value="auto">Automatique</option>
+            <option value="objet">Sur l'objet</option>
+            <option value="image">Image entière</option>
+          </select></label>
+        <label>LED allumées pour
+          <select id="o_allumer">
+            <option value="auto">Automatique</option>
+            <option value="objet">L'objet</option>
+            <option value="clair">Les zones claires</option>
+            <option value="sombre">Les zones sombres</option>
+          </select></label>
+        <label>Netteté des contours <span class="val" id="v_contours"></span>
+          <input type="range" id="o_contours" min="0" max="100" step="5"></label>
+        <label>Nuances (tramage) <span class="val" id="v_lissage"></span>
+          <input type="range" id="o_lissage" min="0" max="100" step="5"></label>
+        <label>Sensibilité de détection <span class="val" id="v_sensibilite"></span>
+          <input type="range" id="o_sensibilite" min="-100" max="100" step="5"></label>
+        <label>Seuil d'allumage / densité <span class="val" id="v_remplissage"></span>
+          <input type="range" id="o_remplissage" min="15" max="85" step="5"></label>
+        <label>Niveau de détails <span class="val" id="v_detail"></span>
+          <input type="range" id="o_detail" min="0" max="100" step="5"></label>
+        <label>Marge autour de l'objet <span class="val" id="v_marge"></span>
+          <input type="range" id="o_marge" min="0" max="3" step="1"></label>
+      </div>
+      <div class="cases">
+        <label><input type="checkbox" id="o_alignement">Calage auto sur la grille</label>
+        <label><input type="checkbox" id="o_traitsFins">Garder les traits fins</label>
+        <label><input type="checkbox" id="o_ombres">Ignorer les ombres</label>
+        <label><input type="checkbox" id="o_nettoyer">Supprimer les points isolés</label>
+        <label><input type="checkbox" id="o_proportions">Garder les proportions</label>
+        <label><input type="checkbox" id="o_inverser">Inverser</label>
+      </div>
+      <div class="rangee">
+        <button class="btn principal" id="versFrame" disabled>Placer dans la frame</button>
+        <button class="btn" id="nouvelleFrame" disabled>+ Nouvelle frame</button>
+      </div>
+      <div class="separateur"></div>
+      <div class="sous-titre-carte">Animer l'image</div>
+      <div class="rangee">
+        <select id="typeAnim" class="btn" style="flex:1"></select>
+      </div>
+      <div class="aide-anim" id="resumeAnim">L'animation est définie automatiquement dès qu'une image est analysée.</div>
+      <div class="rangee">
+        <label class="cases" style="margin:0"><input type="checkbox" id="apercuAnime" checked>Aperçu animé sur la vue LED</label>
+      </div>
+      <div class="rangee">
+        <label class="cases" style="margin:0"><input type="checkbox" id="animAjouter">Ajouter à la suite (sinon remplace la banque)</label>
+      </div>
+      <div class="rangee"><button class="btn ambre pleine" id="genererAnim" disabled>Placer l'animation dans la banque</button></div>
+      </div>
+
+      <!-- ---------- Texte ---------- -->
+      <div data-p="texte" hidden>
+        <textarea id="texteSaisie" rows="2" spellcheck="false">Pharmacie de garde ♥</textarea>
+        <div class="exemples">Remplir :
+          <button class="btn" data-texte="ABCDEFGHIJKLMNOPQRSTUVWXYZ">Alphabet A→Z</button>
+          <button class="btn" data-texte="0123456789">Chiffres</button>
+          <button class="btn" data-texte="ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆ">Accents</button>
+          <button class="btn" data-texte=".,!?'&quot;-+:;/()&amp;@#%=*_<>€°♥">Symboles</button>
+          <button class="btn" data-texte="OUVERT 24H/24 🙂">Exemple</button>
+        </div>
+        <div class="palette-emojis" id="paletteTexte" title="Cliquez pour insérer l'émoji dans le texte"></div>
+        <div class="reglages">
+          <label>Police <select id="texteStyle"></select></label>
+          <label>Animation <select id="texteEffet"></select></label>
+          <label id="lblVitesse">Vitesse du défilement
+            <select id="texteVitesse">
+              <option value="auto">Automatique (tient dans la banque)</option>
+              <option value="1">1 colonne / image (lent)</option>
+              <option value="2">2 colonnes / image</option>
+              <option value="3">3 colonnes / image</option>
+              <option value="4">4 colonnes / image (rapide)</option>
+            </select></label>
+          <label id="lblDuree" hidden>Durée de chaque lettre
+            <select id="texteDuree">
+              <option value="auto">Automatique (tient dans la banque)</option>
+              <option value="4">4 images (0,5 s)</option>
+              <option value="8">8 images (1 s)</option>
+              <option value="12">12 images (1,5 s)</option>
+              <option value="16">16 images (2 s)</option>
+            </select></label>
+        </div>
+        <div class="apercu-bloc">
+          <canvas id="apercuTexte" width="300" height="300"></canvas>
+          <div class="legende" id="legendeTexte"></div>
+        </div>
+        <div class="constat" id="infoTexte"></div>
+        <div class="rangee"><label class="cases" style="margin:0"><input type="checkbox" id="texteAjouter">Ajouter à la suite (sinon remplace la banque)</label></div>
+        <div class="rangee"><button class="btn ambre pleine" id="placerTexte">Placer le texte dans la banque</button></div>
+      </div>
+
+      <!-- ---------- Emojis ---------- -->
+      <div data-p="emoji" hidden>
+        <div class="aide-anim">Cliquez sur une ou plusieurs expressions : elles s'enchaînent dans l'ordre choisi.</div>
+        <div class="galerie-emojis" id="galerieEmojis"></div>
+        <div class="sequence" id="sequenceEmojis"></div>
+        <div class="reglages">
+          <label>Animation de chaque émoji <select id="emojiEffet"></select></label>
+          <label>Maintien de l'émoji complet
+            <select id="emojiMaintien">
+              <option value="8">1 s</option><option value="16" selected>2 s</option><option value="24">3 s</option><option value="40">5 s</option>
+            </select></label>
+        </div>
+        <div class="apercu-bloc">
+          <canvas id="apercuEmoji" width="300" height="300"></canvas>
+          <div class="legende" id="legendeEmoji"></div>
+        </div>
+        <div class="constat" id="infoEmoji"></div>
+        <div class="rangee"><label class="cases" style="margin:0"><input type="checkbox" id="emojiAjouter">Ajouter à la suite (sinon remplace la banque)</label></div>
+        <div class="rangee"><button class="btn ambre pleine" id="placerEmoji">Placer les émojis dans la banque</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 2. ANIMATION ================= -->
+  <section class="col-anim page-espace" id="page-animation" aria-label="Animation">
+    <div class="page-intro"><span>ESPACE D’ANIMATION</span><h2>Animez votre création.</h2><p>Modifiez les images de la banque sélectionnée et prévisualisez votre animation.</p></div>
+    <div class="carte">
+      <div class="titre-carte"><div class="num">2</div><h2>Éditer l'animation</h2><span class="aide" id="aideBanque"></span></div>
+      <div class="outils">
+        <div class="groupe">
+          <button class="btn actif" data-outil="crayon" title="Allumer (clic gauche)">Crayon</button>
+          <button class="btn" data-outil="gomme" title="Éteindre (clic droit aussi)">Gomme</button>
+        </div>
+        <div class="groupe">
+          <button class="btn" data-action="gauche" title="Décaler à gauche">←</button>
+          <button class="btn" data-action="haut" title="Décaler en haut">↑</button>
+          <button class="btn" data-action="bas" title="Décaler en bas">↓</button>
+          <button class="btn" data-action="droite" title="Décaler à droite">→</button>
+        </div>
+        <div class="groupe">
+          <button class="btn" data-action="miroirH" title="Miroir gauche/droite">⇋</button>
+          <button class="btn" data-action="miroirV" title="Miroir haut/bas">⇵</button>
+          <button class="btn" data-action="rotation" title="Rotation 90°">↻</button>
+        </div>
+        <button class="btn" data-action="inverser">Inverser</button>
+        <button class="btn" data-action="remplir">Tout allumer</button>
+        <button class="btn danger" data-action="effacer">Effacer</button>
+        <button class="btn" data-action="annuler" title="Ctrl+Z">Annuler</button>
+        <label class="cases" style="margin:0 0 0 4px"><input type="checkbox" id="pelure">Pelure d'oignon</label>
+      </div>
+      <div class="ecran"><canvas id="editeur"></canvas></div>
+      <div class="lecture">
+        <button class="btn principal" id="lire">Lire</button>
+        <div class="barre"><div id="progression"></div></div>
+        <div class="chrono" id="chrono">0,00 s / 0,00 s</div>
+      </div>
+      <div class="frise" id="frise"></div>
+      <div class="resume" id="resume"></div>
+    </div>
+  </section>
+
+  <!-- ================= 3. EPROM ================= -->
+  <section class="col-eprom page-espace" id="page-export" aria-label="Export EPROM">
+    <div class="page-intro"><span>ESPACE D’EXPORT</span><h2>Votre projet, prêt à prendre vie.</h2><p>Vérifiez vos banques et préparez les fichiers pour votre montage.</p></div>
+    <div class="carte">
+      <div class="titre-carte"><div class="num">3</div><h2>Générer les EPROM</h2></div>
+      <div class="sous-titre-carte">Les 4 animations (interrupteurs BANK1 / BANK0)</div>
+      <div class="liste-banques" id="listeBanques"></div>
+      <label class="champ">Si l'animation fait moins de 256 images (32,8 s)
+        <select id="remplissage">
+          <option value="auto">Automatique (boucle si possible, sinon tenir la dernière image)</option>
+          <option value="boucle">Répéter l'animation</option>
+          <option value="tenir">Tenir la dernière image</option>
+          <option value="eteint">Écran éteint jusqu'au bouclage</option>
+        </select></label>
+      <details class="montage">
+        <summary>Câblage du montage (orientation, polarité)</summary>
+        <div class="miroirs" id="miroirs"></div>
+        <div class="cases">
+          <label><input type="checkbox" id="r_flipX">Miroir X dans chaque matrice</label>
+          <label><input type="checkbox" id="r_flipY">Miroir Y dans chaque matrice</label>
+          <label><input type="checkbox" id="r_transpose">Lignes ↔ colonnes</label>
+          <label><input type="checkbox" id="r_colsActiveBas">Colonnes actives à 0</label>
+          <label><input type="checkbox" id="r_lignesActiveHaut">Lignes actives à 1</label>
+        </div>
+        <button class="btn" id="reglagesDefaut">Réglages du montage v2</button>
+      </details>
+      <div class="verif" id="verif">…</div>
+      <button class="btn principal pleine" id="telechargerZip">Télécharger les 5 EPROM (.zip)</button>
+      <div class="fichiers" id="fichiers"></div>
+      <div class="separateur"></div>
+      <div class="rangee">
+        <button class="btn" id="importerBin">Importer des .BIN</button>
+        <button class="btn" id="sauverProjet">Enregistrer le projet</button>
+        <button class="btn" id="ouvrirProjet">Ouvrir un projet</button>
+        <button class="btn danger" id="reinitialiser">Animations d'origine</button>
+        <input type="file" id="fichierBin" accept=".bin,.BIN" multiple hidden>
+        <input type="file" id="fichierProjet" accept=".json,application/json" hidden>
+      </div>
+      <div class="separateur"></div>
+      <div class="sous-titre-carte">Charger dans Proteus</div>
+      <ol class="marche">
+        <li>Décompressez le .zip dans <code>feu_pharmacie_v2/eproms/</code> et remplacez <code>TL.BIN</code> … <code>ROW.BIN</code>.</li>
+        <li>Ouvrez <code>feu_pharmacie_v2/proteus/Matrice LED.pdsprj</code>, puis lancez la simulation : les EPROM sont relues au démarrage.</li>
+        <li>Choisissez l'animation avec <b>BANK1</b> et <b>BANK0</b> (voir les pastilles ci-dessus). <b>RST</b> 1 puis 0 la fait repartir du début.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+<footer>PharmaLED Studio · écran 16×16 = 4 × MATRIX-8X8-GREEN · 1 image = 128 ms à 1 kHz · 4 banques × 256 images · tout fonctionne hors ligne</footer>
+<div class="toast" id="toast"></div>
+
+<script>/* PharmaLED Studio - coeur de calcul (sans interface).
+ * - Analyse d'image : fond, silhouette, contours, details -> grille 16x16
+ * - Animations generees a partir d'une grille
+ * - Construction / verification / decodage des EPROM du montage v2
+ * Utilisable dans le navigateur et sous Node (tests).
+ */
+'use strict';
+const N = 16;                 // ecran 16x16
+const IMAGES_PAR_BANQUE = 256; // A3-A10 des EPROM de colonnes
+const DUREE_IMAGE_MS = 128;    // 1 kHz : 16 balayages de 8 lignes
+const BLOCS = { TL: [0, 0], TR: [0, 8], BL: [8, 0], BR: [8, 8] };
+const REGLAGES_DEFAUT = {
+  miroir: { TL: 'xy', TR: 'y', BL: 'x', BR: '' },   // matrices retournees sur le schema
+  flipX: false, flipY: false, transpose: false,
+  colsActiveBas: false, lignesActiveHaut: false,
+  remplissage: 'auto',
+};
+
+/* ------------------------------------------------------------------ */
+/* Outils grille                                                       */
+/* ------------------------------------------------------------------ */
+const vide = () => new Uint8Array(N * N);
+const copie = g => Uint8Array.from(g);
+function versHex(g) {
+  let s = '';
+  for (let i = 0; i < N * N; i += 4)
+    s += ((g[i] << 3) | (g[i + 1] << 2) | (g[i + 2] << 1) | g[i + 3]).toString(16);
+  return s;
+}
+function depuisHex(s) {
+  const g = vide();
+  for (let k = 0; k < 64; k++) {
+    const v = parseInt(s[k] || '0', 16);
+    for (let b = 0; b < 4; b++) g[k * 4 + b] = (v >> (3 - b)) & 1;
+  }
+  return g;
+}
+const egal = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+const compte = g => g.reduce((s, v) => s + v, 0);
+
+/* ------------------------------------------------------------------ */
+/* Traitement d'image bas niveau                                       */
+/* ------------------------------------------------------------------ */
+function flouBoite(src, w, h, r) {
+  if (r < 1) return Float32Array.from(src);
+  const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    let acc = 0; const o = y * w;
+    for (let x = -r; x <= r; x++) acc += src[o + Math.min(w - 1, Math.max(0, x))];
+    for (let x = 0; x < w; x++) {
+      tmp[o + x] = acc / (2 * r + 1);
+      acc += src[o + Math.min(w - 1, x + r + 1)] - src[o + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let acc = 0;
+    for (let y = -r; y <= r; y++) acc += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = acc / (2 * r + 1);
+      acc += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+    }
+  }
+  return out;
+}
+const flouGauss = (a, w, h, r) => flouBoite(flouBoite(a, w, h, r), w, h, r);
+
+function otsu(vals, max) {
+  const B = 256, hist = new Float64Array(B);
+  for (let i = 0; i < vals.length; i++) hist[Math.min(B - 1, Math.floor(vals[i] / max * (B - 1)))]++;
+  const tot = vals.length; let sum = 0;
+  for (let i = 0; i < B; i++) sum += i * hist[i];
+  let sB = 0, wB = 0, best = 0, seuil = 0;
+  for (let i = 0; i < B; i++) {
+    wB += hist[i]; if (!wB) continue;
+    const wF = tot - wB; if (!wF) break;
+    sB += i * hist[i];
+    const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF);
+    if (v > best) { best = v; seuil = i; }
+  }
+  return (seuil + 0.5) / (B - 1) * max;
+}
+
+function percentile(arr, p) {
+  const s = Float32Array.from(arr).sort();
+  return s[Math.min(s.length - 1, Math.floor(p * s.length))];
+}
+
+function morpho(m, w, h, r, dilate) {         // carre (2r+1), separable
+  const a = new Uint8Array(w * h), b = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = dilate ? 0 : 1;
+    for (let d = -r; d <= r; d++) {
+      const xx = x + d; const p = (xx < 0 || xx >= w) ? 0 : m[y * w + xx];
+      if (dilate ? p : !p) { v = dilate ? 1 : 0; break; }
+    }
+    a[y * w + x] = v;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = dilate ? 0 : 1;
+    for (let d = -r; d <= r; d++) {
+      const yy = y + d; const p = (yy < 0 || yy >= h) ? 0 : a[yy * w + x];
+      if (dilate ? p : !p) { v = dilate ? 1 : 0; break; }
+    }
+    b[y * w + x] = v;
+  }
+  return b;
+}
+
+function composantes(m, w, h, val) {         // 4-connexite
+  const lab = new Int32Array(w * h).fill(-1), comps = [], pile = [];
+  for (let i = 0; i < w * h; i++) {
+    if (m[i] !== val || lab[i] >= 0) continue;
+    const id = comps.length; let n = 0, bord = false; const px = [];
+    lab[i] = id; pile.push(i);
+    while (pile.length) {
+      const p = pile.pop(); n++; px.push(p);
+      const x = p % w, y = (p / w) | 0;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) bord = true;
+      if (x > 0 && m[p - 1] === val && lab[p - 1] < 0) { lab[p - 1] = id; pile.push(p - 1); }
+      if (x < w - 1 && m[p + 1] === val && lab[p + 1] < 0) { lab[p + 1] = id; pile.push(p + 1); }
+      if (y > 0 && m[p - w] === val && lab[p - w] < 0) { lab[p - w] = id; pile.push(p - w); }
+      if (y < h - 1 && m[p + w] === val && lab[p + w] < 0) { lab[p + w] = id; pile.push(p + w); }
+    }
+    comps.push({ n, bord, px });
+  }
+  return comps;
+}
+
+function zonesCouleur(m, R, G, B, w, h, tol) {   // regions connexes de couleur proche
+  const lab = new Int32Array(w * h).fill(-1), zones = [], pile = [];
+  for (let i = 0; i < w * h; i++) {
+    if (!m[i] || lab[i] >= 0) continue;
+    const id = zones.length, px = []; lab[i] = id; pile.push(i);
+    let sr = 0, sg = 0, sb = 0;
+    while (pile.length) {
+      const p = pile.pop(); px.push(p); sr += R[p]; sg += G[p]; sb += B[p];
+      const mr = sr / px.length, mg = sg / px.length, mb = sb / px.length;
+      const x = p % w, y = (p / w) | 0;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
+        if (q < 0 || !m[q] || lab[q] >= 0) continue;
+        if (Math.hypot(R[q] - mr, G[q] - mg, B[q] - mb) > tol) continue;
+        lab[q] = id; pile.push(q);
+      }
+    }
+    zones.push({ n: px.length, px });
+  }
+  return zones;
+}
+
+function distanceAuFond(m, w, h) {            // chanfrein 3-4, en pixels
+  const INF = 1e9, d = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) d[i] = m[i] ? INF : 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (!d[i]) continue;
+    let v = d[i];
+    if (x > 0) v = Math.min(v, d[i - 1] + 3); else v = Math.min(v, 3);
+    if (y > 0) {
+      v = Math.min(v, d[i - w] + 3);
+      if (x > 0) v = Math.min(v, d[i - w - 1] + 4);
+      if (x < w - 1) v = Math.min(v, d[i - w + 1] + 4);
+    } else v = Math.min(v, 3);
+    d[i] = v;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const i = y * w + x; if (!d[i]) continue;
+    let v = d[i];
+    if (x < w - 1) v = Math.min(v, d[i + 1] + 3); else v = Math.min(v, 3);
+    if (y < h - 1) {
+      v = Math.min(v, d[i + w] + 3);
+      if (x < w - 1) v = Math.min(v, d[i + w + 1] + 4);
+      if (x > 0) v = Math.min(v, d[i + w - 1] + 4);
+    } else v = Math.min(v, 3);
+    d[i] = v;
+  }
+  for (let i = 0; i < w * h; i++) d[i] /= 3;
+  return d;
+}
+
+/* ------------------------------------------------------------------ */
+/* Analyse d'image -> grille 16x16                                     */
+/* img = {w, h, data: RGBA}                                            */
+/* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* Pixelisation fidele : recherche binaire directe (DBS)               */
+/* On cherche les 256 LED dont l'image, vue avec le flou de l'oeil      */
+/* (gaussienne), ressemble le plus a l'image cible floutee de meme.     */
+/* ------------------------------------------------------------------ */
+const SOUS = 6;                        // sous-pixels par LED
+function noyauLED(sigma) {             // une LED (carre SOUS x SOUS) floutee
+  const R = Math.ceil(3 * sigma), L = SOUS + 2 * R, p = new Float32Array(L);
+  for (let x = 0; x < L; x++) {
+    let s = 0;
+    for (let u = R; u < R + SOUS; u++) s += Math.exp(-((x - u) ** 2) / (2 * sigma * sigma));
+    p[x] = s;
+  }
+  const norme = 1 / (Math.sqrt(2 * Math.PI) * sigma);
+  const G = new Float32Array(L * L);
+  for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) G[y * L + x] = p[x] * p[y] * norme * norme;
+  return { G, R, L };
+}
+function flouGaussien1(src, W, H, sigma) {   // flou separable, bords a zero
+  const R = Math.ceil(3 * sigma), k = [];
+  for (let d = -R; d <= R; d++) k.push(Math.exp(-(d * d) / (2 * sigma * sigma)));
+  const s = k.reduce((a, b) => a + b, 0); for (let i = 0; i < k.length; i++) k[i] /= s;
+  const tmp = new Float32Array(W * H), out = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let v = 0; for (let d = -R; d <= R; d++) { const xx = x + d; if (xx >= 0 && xx < W) v += src[y * W + xx] * k[d + R]; }
+    tmp[y * W + x] = v;
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let v = 0; for (let d = -R; d <= R; d++) { const yy = y + d; if (yy >= 0 && yy < H) v += tmp[yy * W + x] * k[d + R]; }
+    out[y * W + x] = v;
+  }
+  return out;
+}
+/* cible, poids : tableaux (N*SOUS)^2 ; renvoie {grille, erreur, poids} */
+function optimiserGrille(cible, poids, sigma, echanges) {
+  const M = N * SOUS, { G, R, L } = noyauLED(sigma), W = M + 2 * R;
+  const T = new Float32Array(W * W), Wt = new Float32Array(W * W).fill(1);
+  for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) { T[(y + R) * W + x + R] = cible[y * M + x]; Wt[(y + R) * W + x + R] = poids[y * M + x]; }
+  const Tb = flouGaussien1(T, W, W, sigma);
+  const e = new Float32Array(W * W); for (let i = 0; i < W * W; i++) e[i] = -Tb[i];
+  const B = vide();
+  const ajouter = (i, s) => {          // e += s * G_i
+    const oy = Math.floor(i / N) * SOUS, ox = (i % N) * SOUS;
+    for (let y = 0; y < L; y++) { const ro = (oy + y) * W + ox, rg = y * L; for (let x = 0; x < L; x++) e[ro + x] += s * G[rg + x]; }
+  };
+  const delta = (i, s) => {            // variation de l'erreur si on bascule la LED i
+    const oy = Math.floor(i / N) * SOUS, ox = (i % N) * SOUS; let d = 0;
+    for (let y = 0; y < L; y++) { const ro = (oy + y) * W + ox, rg = y * L; for (let x = 0; x < L; x++) { const g = G[rg + x]; d += Wt[ro + x] * g * (2 * e[ro + x] * s + g); } }
+    return d;
+  };
+  // depart : moyenne de la cible sur chaque LED
+  for (let i = 0; i < N * N; i++) {
+    const r = Math.floor(i / N), c = i % N; let s = 0;
+    for (let y = 0; y < SOUS; y++) for (let x = 0; x < SOUS; x++) s += cible[(r * SOUS + y) * M + c * SOUS + x];
+    if (s / (SOUS * SOUS) >= 0.5) { B[i] = 1; ajouter(i, 1); }
+  }
+  for (let passe = 0; passe < 12; passe++) {
+    let changements = 0;
+    for (let i = 0; i < N * N; i++) {
+      const s = B[i] ? -1 : 1;
+      if (delta(i, s) < -1e-7) { B[i] ^= 1; ajouter(i, s); changements++; }
+    }
+    if (echanges) {                    // deplacer une LED vers une voisine
+      for (let i = 0; i < N * N; i++) {
+        if (!B[i]) continue;
+        const r = Math.floor(i / N), c = i % N;
+        for (const [dr, dc] of [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= N || cc >= N) continue;
+          const j = rr * N + cc; if (B[j]) continue;
+          ajouter(i, -1);                  // on retire la LED i, puis on la remet
+          const di = delta(i, 1), dj = delta(j, 1);   // la ou elle coute le moins
+          if (dj < di - 1e-7) { B[i] = 0; B[j] = 1; ajouter(j, 1); changements++; break; }
+          ajouter(i, 1);
+        }
+      }
+    }
+    if (!changements) break;
+  }
+  let err = 0, sw = 0;
+  for (let i = 0; i < W * W; i++) { err += Wt[i] * e[i] * e[i]; sw += Wt[i]; }
+  return { grille: B, erreur: err / sw };
+}
+
+const OPTIONS_ANALYSE = {
+  mode: 'auto',        // auto | fidele | details | silhouette | contour | lumiere | trame
+  cadrage: 'auto',     // auto | objet | image   (mode fidele)
+  allumer: 'auto',     // auto | objet | clair | sombre   (mode fidele)
+  contours: 50,        // 0..100 : poids des contours dans l'optimisation
+  lissage: 25,         // 0..100 : flou de l'oeil simule (bas = net, haut = nuances tramees)
+  source: 'auto',      // auto | fond | sombre | clair
+  sensibilite: 0,      // -100..100 : seuil de detection de l'objet
+  remplissage: 50,     // 10..90 : % de couverture pour allumer une LED
+  detail: 50,          // 0..100 : quantite de details interieurs gardes
+  marge: 0,            // 0..3 LED de marge
+  proportions: true,
+  alignement: true,    // recherche du meilleur calage sur la grille
+  traitsFins: true,
+  ombres: true,        // ignorer les ombres portees sur le fond
+  nettoyer: true,
+  inverser: false,
+};
+
+function analyserImage(img, opts) {
+  const o = Object.assign({}, OPTIONS_ANALYSE, opts || {});
+  const { w, h, data } = img, P = w * h;
+  const R = new Float32Array(P), G = new Float32Array(P), B = new Float32Array(P), A = new Float32Array(P);
+  let transparents = 0;
+  for (let i = 0; i < P; i++) {
+    const a = data[i * 4 + 3] / 255; A[i] = a; if (a < 0.5) transparents++;
+    R[i] = data[i * 4] * a + 255 * (1 - a);
+    G[i] = data[i * 4 + 1] * a + 255 * (1 - a);
+    B[i] = data[i * 4 + 2] * a + 255 * (1 - a);
+  }
+  const rf = Math.max(1, Math.round(Math.min(w, h) / 220));
+  const Rb = flouGauss(R, w, h, rf), Gb = flouGauss(G, w, h, rf), Bb = flouGauss(B, w, h, rf);
+  const gris = new Float32Array(P);
+  for (let i = 0; i < P; i++) gris[i] = 0.299 * Rb[i] + 0.587 * Gb[i] + 0.114 * Bb[i];
+
+  /* --- 1. couleur du fond : bordure de l'image --- */
+  const ep = Math.max(2, Math.round(0.03 * Math.min(w, h)));
+  const br = [], bg = [], bb = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (x >= ep && y >= ep && x < w - ep && y < h - ep) continue;
+    const i = y * w + x; br.push(Rb[i]); bg.push(Gb[i]); bb.push(Bb[i]);
+  }
+  const fond = [percentile(br, 0.5), percentile(bg, 0.5), percentile(bb, 0.5)];
+  const ecartsBord = br.map((v, k) => Math.hypot(v - fond[0], bg[k] - fond[1], bb[k] - fond[2]));
+  const fondUniforme = percentile(ecartsBord, 0.75) < 28;
+
+  /* --- 1b. contours (gradient couleur) --- */
+  const bord = new Float32Array(P);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x; let m = 0;
+    for (const C of [Rb, Gb, Bb]) {
+      const gx = C[i - w + 1] + 2 * C[i + 1] + C[i + w + 1] - C[i - w - 1] - 2 * C[i - 1] - C[i + w - 1];
+      const gy = C[i + w - 1] + 2 * C[i + w] + C[i + w + 1] - C[i - w - 1] - 2 * C[i - w] - C[i - w + 1];
+      m = Math.max(m, gx * gx + gy * gy);
+    }
+    bord[i] = Math.sqrt(m);
+  }
+  const ref = Math.max(1, percentile(bord, 0.995));
+  for (let i = 0; i < P; i++) bord[i] = Math.min(1, bord[i] / ref);
+  /* --- 2. masque de l'objet --- */
+  let masque = new Uint8Array(P), source = o.source;
+  if (source === 'auto') source = transparents > 0.03 * P ? 'alpha' : 'fond';
+  const facteur = Math.pow(2, -o.sensibilite / 100);
+  if (source === 'alpha') {
+    for (let i = 0; i < P; i++) masque[i] = A[i] >= 0.5 * facteur ? 1 : 0;
+  } else if (source === 'fond') {
+    const D = new Float32Array(P);
+    const sf = fond[0] + fond[1] + fond[2] + 1, lf = sf / 3;
+    for (let i = 0; i < P; i++) {
+      D[i] = Math.hypot(Rb[i] - fond[0], Gb[i] - fond[1], Bb[i] - fond[2]);
+      if (o.ombres) {      // meme teinte que le fond, juste plus sombre : ombre
+        const sp = Rb[i] + Gb[i] + Bb[i] + 1, ratio = sp / 3 / lf;
+        const teinte = Math.abs(Rb[i] / sp - fond[0] / sf) + Math.abs(Gb[i] / sp - fond[1] / sf) + Math.abs(Bb[i] / sp - fond[2] / sf);
+        if (ratio > 0.4 && ratio < 0.97 && teinte < 0.09 && bord[i] < 0.12) D[i] = 0;
+      }
+    }
+    // seuil : juste au-dessus du bruit du fond (objets peu contrastes compris)
+    const bruit = percentile(ecartsBord, 0.9);
+    const s = Math.min(Math.max(12, otsu(D, 442)), Math.max(18, 3 * bruit + 8)) * facteur;
+    for (let i = 0; i < P; i++) masque[i] = D[i] > s ? 1 : 0;
+  } else {
+    const s = otsu(gris, 256) * (source === 'sombre' ? 1 / facteur : facteur);
+    for (let i = 0; i < P; i++) masque[i] = (source === 'sombre' ? gris[i] < s : gris[i] > s) ? 1 : 0;
+  }
+  // nettoyage : fermeture + ouverture, petites taches et petits trous
+  const rm = Math.max(1, Math.round(Math.min(w, h) / 250));
+  masque = morpho(morpho(masque, w, h, rm, true), w, h, rm, false);
+  masque = morpho(morpho(masque, w, h, rm, false), w, h, rm, true);
+  let aire = compte(masque);
+  for (const c of composantes(masque, w, h, 1))
+    if (c.n < 0.01 * aire) for (const p of c.px) masque[p] = 0;
+  for (const c of composantes(masque, w, h, 0))
+    if (!c.bord && c.n < 0.0015 * P) for (const p of c.px) masque[p] = 1;
+  aire = compte(masque);
+  const fractionObjet = aire / P;
+  const photo = source !== 'alpha' && (fractionObjet < 0.003 || fractionObjet > 0.93 || (!fondUniforme && source === 'fond'));
+
+  const dist = distanceAuFond(masque, w, h);
+
+  /* --- 3b. details interieurs : zones d'une autre couleur que l'objet --- */
+  const detailPx = new Uint8Array(P);
+  let dominante = [0, 0, 0];
+  if (aire > 0) {
+    const hist = new Map();
+    for (let i = 0; i < P; i++) if (masque[i]) {
+      const k = ((Rb[i] >> 4) << 8) | ((Gb[i] >> 4) << 4) | (Bb[i] >> 4);
+      const e = hist.get(k) || [0, 0, 0, 0]; e[0]++; e[1] += Rb[i]; e[2] += Gb[i]; e[3] += Bb[i]; hist.set(k, e);
+    }
+    let best = null; for (const e of hist.values()) if (!best || e[0] > best[0]) best = e;
+    dominante = [best[1] / best[0], best[2] / best[0], best[3] / best[0]];
+    const dc = new Float32Array(P), vals = [];
+    for (let i = 0; i < P; i++) if (masque[i]) {
+      dc[i] = Math.hypot(Rb[i] - dominante[0], Gb[i] - dominante[1], Bb[i] - dominante[2]); vals.push(dc[i]);
+    }
+    const sd = Math.max(45, otsu(vals, 442)) * (1.6 - o.detail / 100 * 1.1);
+    for (let i = 0; i < P; i++) if (masque[i] && dc[i] > sd) detailPx[i] = 1;
+    const tailleMax = aire * (0.08 + 0.3 * o.detail / 100);
+    // taille approximative d'une LED sur l'image
+    let ax0 = w, ax1 = 0, ay0 = h, ay1 = 0;
+    for (let i = 0; i < P; i++) if (masque[i]) { const x = i % w, y = (i / w) | 0; if (x < ax0) ax0 = x; if (x > ax1) ax1 = x; if (y < ay0) ay0 = y; if (y > ay1) ay1 = y; }
+    const led = Math.max(ax1 - ax0, ay1 - ay0) / (N - 2 * o.marge);
+    let distMax = 0; for (let i = 0; i < P; i++) if (dist[i] > distMax) distMax = dist[i];
+    for (const c of zonesCouleur(detailPx, Rb, Gb, Bb, w, h, 40)) {
+      const d = c.px.map(p => dist[p]).sort((x, y) => x - y)[c.px.length >> 1];
+      const liseré = d < 0.6 * led;          // zone collee au bord : liseré
+      let zx0 = w, zx1 = 0, zy0 = h, zy1 = 0;
+      for (const p of c.px) { const x = p % w, y = (p / w) | 0; if (x < zx0) zx0 = x; if (x > zx1) zx1 = x; if (y < zy0) zy0 = y; if (y > zy1) zy1 = y; }
+      const bande = (zx1 - zx0) > 0.6 * (ax1 - ax0) && (zy1 - zy0) > 0.6 * (ay1 - ay0) && d < 0.45 * distMax;  // relief concentrique
+      if (liseré || bande || c.n > tailleMax || c.n < 0.0008 * aire) for (const p of c.px) detailPx[p] = 0;
+    }
+  }
+
+  /* --- 4. cadrage --- */
+  let mode = o.mode;
+  if (mode === 'auto') mode = 'fidele';
+  let cadrage = o.cadrage, allumer = o.allumer;
+  if (mode === 'fidele') {
+    if (cadrage === 'auto') cadrage = (photo || aire === 0) ? 'image' : 'objet';
+    if (cadrage === 'objet' && aire === 0) cadrage = 'image';
+    if (allumer === 'auto') allumer = (photo || aire === 0) ? 'clair' : 'objet';
+    if (allumer === 'objet' && aire === 0) allumer = 'clair';
+  }
+  const pleinCadre = mode === 'trame' || mode === 'lumiere' || (mode === 'fidele' && cadrage === 'image');
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  if (!pleinCadre && aire > 0) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+      if (masque[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    x1++; y1++;
+  } else { x0 = 0; y0 = 0; x1 = w; y1 = h; }
+  const dispo = N - 2 * o.marge, bw = x1 - x0, bh = y1 - y0;
+  let csx, csy;
+  if (o.proportions) csx = csy = Math.max(bw, bh) / dispo; else { csx = bw / dispo; csy = bh / dispo; }
+  let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+
+  // image integrale du masque (couverture rapide)
+  const I = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let ligne = 0;
+    for (let x = 0; x < w; x++) { ligne += masque[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + ligne; }
+  }
+  const rectCellule = (bx, by, sx, sy, r, c) => {
+    const xa = bx + c * sx, ya = by + r * sy;
+    return [Math.round(xa), Math.round(ya), Math.max(Math.round(xa) + 1, Math.round(xa + sx)), Math.max(Math.round(ya) + 1, Math.round(ya + sy))];
+  };
+  const couverture = (bx, by, sx, sy) => {
+    const cov = new Float32Array(N * N);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const [xa, ya, xb, yb] = rectCellule(bx, by, sx, sy, r, c);
+      const xs = Math.max(0, xa), ys = Math.max(0, ya), xe = Math.min(w, xb), ye = Math.min(h, yb);
+      let s = 0;
+      if (xe > xs && ye > ys) s = I[ye * (w + 1) + xe] - I[ys * (w + 1) + xe] - I[ye * (w + 1) + xs] + I[ys * (w + 1) + xs];
+      cov[r * N + c] = s / ((xb - xa) * (yb - ya));
+    }
+    return cov;
+  };
+  if (mode === 'fidele') {
+    /* --- pixelisation fidele --- */
+    const T = new Float32Array(P);
+    if (allumer === 'objet') {
+      // traits plus fins qu'une LED : epaissis pour rester continus sur l'ecran
+      let forme = masque, details = detailPx;
+      if (o.traitsFins) {
+        const r = Math.max(1, Math.round(0.3 * Math.min(csx, csy)));
+        const epaissir = m => {
+          const ouvert = morpho(morpho(m, w, h, r, false), w, h, r, true), fin = new Uint8Array(P);
+          for (let i = 0; i < P; i++) fin[i] = m[i] && !ouvert[i] ? 1 : 0;
+          const large = morpho(fin, w, h, Math.max(1, Math.round(0.25 * Math.min(csx, csy))), true);
+          const out = Uint8Array.from(m); for (let i = 0; i < P; i++) if (large[i]) out[i] = 1;
+          return out;
+        };
+        forme = epaissir(masque);
+        details = epaissir(detailPx);
+      }
+      const vDet = Math.max(0, 1 - o.detail / 45);     // 50 % : details nettement eteints
+      for (let i = 0; i < P; i++) T[i] = forme[i] ? (details[i] && masque[i] ? vDet : (details[i] ? vDet : 1)) : 0;
+    } else {
+      // photo : contraste renforce autour du seuil clair / sombre (moins de grain)
+      const lo = percentile(gris, 0.02), hi = Math.max(lo + 1, percentile(gris, 0.98)), v = new Float32Array(P);
+      for (let i = 0; i < P; i++) v[i] = Math.min(1, Math.max(0, (gris[i] - lo) / (hi - lo)));
+      const t0 = otsu(v, 1), pente = 4 + 12 * (1 - o.detail / 100);
+      for (let i = 0; i < P; i++) {
+        const c = 1 / (1 + Math.exp(-pente * (v[i] - t0)));
+        T[i] = allumer === 'sombre' ? 1 - c : c;
+      }
+    }
+    const gamma = Math.pow(2, (o.remplissage - 50) / 25);   // seuil d'allumage
+    if (gamma !== 1) for (let i = 0; i < P; i++) T[i] = Math.pow(T[i], gamma);
+    const integrale = a => {
+      const J = new Float64Array((w + 1) * (h + 1));
+      for (let y = 0; y < h; y++) { let l = 0; for (let x = 0; x < w; x++) { l += a[y * w + x]; J[(y + 1) * (w + 1) + x + 1] = J[y * (w + 1) + x + 1] + l; } }
+      return J;
+    };
+    const IT = integrale(T), IE = integrale(bord);
+    const moyenne = (J, xa, ya, xb, yb) => {
+      const xs = Math.max(0, xa), ys = Math.max(0, ya), xe = Math.min(w, xb), ye = Math.min(h, yb);
+      if (xe <= xs || ye <= ys) return 0;
+      return (J[ye * (w + 1) + xe] - J[ys * (w + 1) + xe] - J[ye * (w + 1) + xs] + J[ys * (w + 1) + xs]) / ((xb - xa) * (yb - ya));
+    };
+    const M = N * SOUS, lambda = 6 * o.contours / 100, sigma = (0.2 + 0.6 * o.lissage / 100) * SOUS;
+    const echantillonner = (bx, by, sx, sy) => {
+      const cible = new Float32Array(M * M), poids = new Float32Array(M * M), ux = sx / SOUS, uy = sy / SOUS;
+      for (let Y = 0; Y < M; Y++) {
+        const yf = by + Y * uy, ya = Math.round(yf), yb = Math.max(ya + 1, Math.round(yf + uy));
+        for (let X = 0; X < M; X++) {
+          const xf = bx + X * ux, xa = Math.round(xf), xb = Math.max(xa + 1, Math.round(xf + ux));
+          cible[Y * M + X] = moyenne(IT, xa, ya, xb, yb);
+          poids[Y * M + X] = 1 + lambda * Math.min(1, 2 * moyenne(IE, xa, ya, xb, yb));
+        }
+      }
+      return { cible, poids };
+    };
+    const candidats = [];
+    if (cadrage === 'objet') {
+      const decal = o.alignement ? [-1 / 3, 0, 1 / 3] : [0], echelles = o.alignement ? [0.94, 1, 1.06] : [1];
+      for (const k of echelles) for (const dy of decal) for (const dx of decal) {
+        const sx2 = csx * k, sy2 = csy * k, bx = cx - 8 * sx2 + dx * sx2, by = cy - 8 * sy2 + dy * sy2;
+        const tol = 0.5 * Math.min(sx2, sy2);
+        if (x0 < bx - tol || y0 < by - tol || x1 > bx + N * sx2 + tol || y1 > by + N * sy2 + tol) continue;
+        candidats.push({ bx, by, sx: sx2, sy: sy2, penalite: Math.abs(1 - k) * 0.02 });
+      }
+      if (!candidats.length) candidats.push({ bx: cx - 8 * csx, by: cy - 8 * csy, sx: csx, sy: csy, penalite: 0 });
+    } else {
+      const sz = Math.max(w, h) / (N - 2 * o.marge);
+      candidats.push({ bx: w / 2 - 8 * sz, by: h / 2 - 8 * sz, sx: sz, sy: sz, penalite: 0 });
+    }
+    let best = null;
+    for (const c of candidats) {
+      const { cible, poids } = echantillonner(c.bx, c.by, c.sx, c.sy);
+      const r = optimiserGrille(cible, poids, sigma, false);
+      const score = r.erreur + c.penalite;
+      if (!best || score < best.score) best = { ...c, score };
+    }
+    const fin2 = echantillonner(best.bx, best.by, best.sx, best.sy);
+    const res = optimiserGrille(fin2.cible, fin2.poids, sigma, true);
+    let grille = res.grille;
+    // mosaique de couleurs 16x16 (image pixelisee) et cible par LED
+    const pixels = new Uint8Array(N * N * 3), cible16 = new Float32Array(N * N);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const xa = Math.round(best.bx + c * best.sx), ya = Math.round(best.by + r * best.sy);
+      const xb = Math.max(xa + 1, Math.round(best.bx + (c + 1) * best.sx)), yb = Math.max(ya + 1, Math.round(best.by + (r + 1) * best.sy));
+      let sr = 0, sg = 0, sb = 0, n = 0;
+      for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) {
+        n++;
+        if (x < 0 || y < 0 || x >= w || y >= h) { if (!pleinCadre) { sr += fond[0]; sg += fond[1]; sb += fond[2]; } continue; }
+        const i = y * w + x; sr += R[i]; sg += G[i]; sb += B[i];
+      }
+      pixels.set([sr / n, sg / n, sb / n], (r * N + c) * 3);
+      cible16[r * N + c] = moyenne(IT, xa, ya, xb, yb);
+    }
+    const covF = couverture(best.bx, best.by, best.sx, best.sy);
+    let graves = 0;
+    if (allumer === 'objet') for (let i = 0; i < N * N; i++) if (covF[i] >= 0.5 && !grille[i]) graves++;
+    if (o.inverser) { grille = copie(grille); for (let i = 0; i < N * N; i++) grille[i] ^= 1; }
+    return {
+      grille, mode, source, photo, fondUniforme, fractionObjet, cadrage, allumer,
+      fond: fond.map(Math.round), cadre: { bx: best.bx, by: best.by, sx: best.sx, sy: best.sy },
+      masque, bord, detailPx, w, h, couverture: covF, details: graves,
+      dominante: dominante.map(Math.round), leds: compte(grille),
+      fidelite: Math.max(0, 1 - Math.sqrt(res.erreur)), pixels, cible: cible16, candidats: candidats.length,
+    };
+  }
+
+  // recherche du calage le plus net (LED franchement allumees ou eteintes)
+  let meilleur = { bx: cx - 8 * csx, by: cy - 8 * csy, sx: csx, sy: csy, score: Infinity };
+  if (!pleinCadre) {
+    const decal = o.alignement ? [-0.4, -0.2, 0, 0.2, 0.4] : [0];
+    const echelles = o.alignement ? [0.94, 1, 1.06] : [1];
+    for (const k of echelles) for (const dy of decal) for (const dx of decal) {
+      const sx = csx * k, sy = csy * k;
+      const bx = cx - 8 * sx + dx * sx, by = cy - 8 * sy + dy * sy;
+      // l'objet doit rester dans l'ecran
+      if (x0 < bx - 0.01 || y0 < by - 0.01 || x1 > bx + N * sx + 0.01 || y1 > by + N * sy + 0.01) continue;
+      const cov = couverture(bx, by, sx, sy);
+      let s = 0; for (let i = 0; i < N * N; i++) s += Math.min(cov[i], 1 - cov[i]);
+      s += Math.abs(1 - k) * 4 + (Math.abs(dx) + Math.abs(dy)) * 0.5;
+      if (s < meilleur.score) meilleur = { bx, by, sx, sy, score: s };
+    }
+  } else {   // photo : image entiere, contenue dans l'ecran
+    const s = Math.max(w, h) / N;
+    meilleur = { bx: w / 2 - 8 * s, by: h / 2 - 8 * s, sx: s, sy: s };
+  }
+  const { bx, by, sx, sy } = meilleur;
+
+  /* --- 5. mesures par LED --- */
+  const cov = couverture(bx, by, sx, sy);
+  const detCov = new Float32Array(N * N), lum = new Float32Array(N * N), fin = new Uint8Array(N * N), detFin = new Uint8Array(N * N);
+  const kInt = 0.35 * Math.min(sx, sy);
+  const lumFond = 0.299 * fond[0] + 0.587 * fond[1] + 0.114 * fond[2];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const [xa, ya, xb, yb] = rectCellule(bx, by, sx, sy, r, c);
+    let nd = 0, ls = 0, n = 0, mx0 = 1e9, mx1 = -1, my0 = 1e9, my1 = -1, dx0 = 1e9, dx1 = -1, dy0 = 1e9, dy1 = -1;
+    for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) {
+      n++;
+      if (x < 0 || y < 0 || x >= w || y >= h) { ls += photo ? 0 : lumFond; continue; }
+      const i = y * w + x; ls += gris[i];
+      if (masque[i]) { if (x < mx0) mx0 = x; if (x > mx1) mx1 = x; if (y < my0) my0 = y; if (y > my1) my1 = y; }
+      if (detailPx[i] && dist[i] > kInt) {
+        nd++; if (x < dx0) dx0 = x; if (x > dx1) dx1 = x; if (y < dy0) dy0 = y; if (y > dy1) dy1 = y;
+      }
+    }
+    detCov[r * N + c] = nd / n; lum[r * N + c] = ls / n;
+    if (mx1 >= 0 && ((mx1 - mx0 + 1) >= 0.7 * sx || (my1 - my0 + 1) >= 0.7 * sy)) fin[r * N + c] = 1;
+    if (dx1 >= 0 && ((dx1 - dx0 + 1) >= 0.7 * sx || (dy1 - dy0 + 1) >= 0.7 * sy)) detFin[r * N + c] = 1;
+  }
+
+  /* --- 6. construction de la grille --- */
+  const tRemp = o.remplissage / 100, seuilDetail = 0.5 - 0.35 * o.detail / 100;
+  const sil = vide();
+  for (let i = 0; i < N * N; i++)
+    sil[i] = (cov[i] >= tRemp || (o.traitsFins && fin[i] && cov[i] >= 0.12)) ? 1 : 0;
+  const on = (g, r, c) => r >= 0 && c >= 0 && r < N && c < N && g[r * N + c];
+  const interieur = (g, r, c) => on(g, r - 1, c) && on(g, r + 1, c) && on(g, r, c - 1) && on(g, r, c + 1);
+  let grille = vide();
+  const detailsTrouves = [];
+  if (mode === 'lumiere') {
+    const s = otsu(lum, 256) * Math.pow(2, -o.sensibilite / 200);
+    for (let i = 0; i < N * N; i++) grille[i] = lum[i] > s ? 1 : 0;
+  } else if (mode === 'trame') {
+    const v = Array.from(lum), lo = percentile(v, 0.02), hi = percentile(v, 0.98);
+    const e = v.map(x => (x - lo) / Math.max(1, hi - lo));
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const i = r * N + c, nv = e[i] >= 0.5 ? 1 : 0, err = e[i] - nv; grille[i] = nv;
+      if (c + 1 < N) e[i + 1] += err * 7 / 16;
+      if (r + 1 < N) { if (c > 0) e[i + N - 1] += err * 3 / 16; e[i + N] += err * 5 / 16; if (c + 1 < N) e[i + N + 1] += err / 16; }
+    }
+  } else {
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++)
+      if (sil[r * N + c] && interieur(sil, r, c) && (detCov[r * N + c] >= seuilDetail || (o.traitsFins && detFin[r * N + c] && detCov[r * N + c] >= 0.1)))
+        detailsTrouves.push(r * N + c);
+    if (mode === 'silhouette') grille = copie(sil);
+    else if (mode === 'contour') {
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++)
+        if (sil[r * N + c] && !interieur(sil, r, c)) grille[r * N + c] = 1;
+      for (const i of detailsTrouves) grille[i] = 1;
+    } else {   // details : silhouette gravee par les contours interieurs
+      grille = copie(sil);
+      const interieurs = [];
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (sil[r * N + c] && interieur(sil, r, c)) interieurs.push(r * N + c);
+      const max = Math.floor(interieurs.length * 0.45);
+      detailsTrouves.sort((a, b) => detCov[b] - detCov[a]);
+      for (const i of detailsTrouves.slice(0, max)) grille[i] = 0;
+    }
+    if (o.nettoyer) {
+      const g2 = copie(grille);
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        if (!grille[r * N + c]) continue;
+        let v = 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if ((dr || dc) && on(grille, r + dr, c + dc)) v++;
+        if (!v && cov[r * N + c] < 0.6) g2[r * N + c] = 0;
+      }
+      grille = g2;
+    }
+  }
+  if (o.inverser) for (let i = 0; i < N * N; i++) grille[i] ^= 1;
+
+  return {
+    grille, mode, source, photo, fondUniforme, fractionObjet,
+    fond: fond.map(Math.round), cadre: { bx, by, sx, sy },
+    masque, bord, detailPx, w, h, couverture: cov, details: detailsTrouves.length,
+    dominante: dominante.map(Math.round),
+    leds: compte(grille),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Animations generees                                                 */
+/* ------------------------------------------------------------------ */
+const ANIMATIONS = {
+  construction: 'Construction progressive (comme la croix)',
+  dessin: 'Dessin point par point (comme le serpent)',
+  fixe: 'Image fixe',
+  contour: 'Trace du contour puis remplissage',
+  balayage: 'Apparition ligne par ligne',
+  centre: 'Eclosion depuis le centre',
+  clignote: 'Clignotement',
+  defile: 'Entree par la droite, sortie par la gauche',
+  pulse: 'Battement (contour / plein)',
+};
+function contourDe(g) {
+  const c = vide();
+  for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) {
+    if (!g[r * N + k]) continue;
+    const ext = [[r - 1, k], [r + 1, k], [r, k - 1], [r, k + 1]].some(([a, b]) => a < 0 || b < 0 || a >= N || b >= N || !g[a * N + b]);
+    if (ext) c[r * N + k] = 1;
+  }
+  return c;
+}
+function ordreTrace(points) {                   // chemin glouton au plus proche
+  const reste = points.slice(); const ordre = [];
+  reste.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let cur = reste.shift(); if (!cur) return ordre; ordre.push(cur);
+  while (reste.length) {
+    let bi = 0, bd = Infinity;
+    for (let i = 0; i < reste.length; i++) {
+      const d = Math.max(Math.abs(reste[i][0] - cur[0]), Math.abs(reste[i][1] - cur[1])) * 10 + Math.hypot(reste[i][0] - cur[0], reste[i][1] - cur[1]);
+      if (d < bd) { bd = d; bi = i; }
+    }
+    cur = reste.splice(bi, 1)[0]; ordre.push(cur);
+  }
+  return ordre;
+}
+/* Ordre de croissance : distance geodesique (en restant sur les LED allumees)
+   depuis la LED la plus proche du centre ; chaque morceau separe demarre a
+   sa distance au centre. Rend une valeur par LED allumee (-1 si eteinte). */
+function distancesCroissance(g) {
+  const pts = []; for (let i = 0; i < N * N; i++) if (g[i]) pts.push(i);
+  const d = new Float32Array(N * N).fill(-1);
+  if (!pts.length) return d;
+  let cr = 0, ck = 0; for (const i of pts) { cr += (i / N | 0); ck += i % N; }
+  cr /= pts.length; ck /= pts.length;
+  const dist = new Float32Array(N * N).fill(Infinity), fait = new Uint8Array(N * N);
+  // depart de chaque LED : distance au centre (amorce), puis propagation
+  for (const i of pts) dist[i] = Math.hypot((i / N | 0) - cr, i % N - ck) * 1.5;
+  for (let n = 0; n < pts.length; n++) {
+    let b = -1; for (const i of pts) if (!fait[i] && (b < 0 || dist[i] < dist[b])) b = i;
+    fait[b] = 1; d[b] = dist[b];
+    const r = b / N | 0, k = b % N;
+    for (let dr = -1; dr <= 1; dr++) for (let dk = -1; dk <= 1; dk++) {
+      const a = r + dr, c = k + dk; if ((!dr && !dk) || a < 0 || c < 0 || a >= N || c >= N) continue;
+      const j = a * N + c; if (!g[j] || fait[j]) continue;
+      const v = dist[b] + (dr && dk ? 1.414 : 1); if (v < dist[j]) dist[j] = v;
+    }
+  }
+  return d;
+}
+function genererAnimation(g, type, maintien = 16) {
+  // la duree totale est completee jusqu'a un diviseur de 256 (64, 128...) :
+  // l'animation boucle alors sans saut sur le montage
+  const fr = genererAnimationBrute(g, type, maintien);
+  const total = fr.reduce((s, f) => s + f.rep, 0);
+  let cible = 1; while (cible < total) cible *= 2;
+  if (cible <= IMAGES_PAR_BANQUE) fr[fr.length - 1].rep += cible - total;
+  return fr;
+}
+function genererAnimationBrute(g, type, maintien) {
+  const F = (px, rep = 1) => ({ px, rep });
+  const out = [];
+  const pts = []; for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) if (g[r * N + k]) pts.push([r, k]);
+  if (type === 'fixe') return [F(copie(g), maintien)];
+  if (type === 'construction') {
+    // meme scenario que la croix de la banque 0 :
+    // croissance, maintien, clignotement x3, contour, remplissage bas -> haut, maintien
+    const d = distancesCroissance(g);
+    let dmin = Infinity, dmax = 0;
+    for (let i = 0; i < N * N; i++) if (d[i] >= 0) { dmin = Math.min(dmin, d[i]); dmax = Math.max(dmax, d[i]); }
+    const etendue = dmax - dmin, etapes = Math.max(1, Math.min(12, Math.ceil(etendue) + 1));
+    let prec = null;
+    for (let s = 0; s < etapes; s++) {
+      const f = vide(), lim = dmin + etendue * s / Math.max(1, etapes - 1) + 1e-6;
+      for (let i = 0; i < N * N; i++) if (d[i] >= 0 && d[i] <= lim) f[i] = 1;
+      if (prec && f.every((v, i) => v === prec[i])) { out[out.length - 1].rep += 2; continue; }
+      out.push(F(f, 2)); prec = f;
+    }
+    out.push(F(copie(g), 12));
+    for (let i = 0; i < 3; i++) out.push(F(vide(), 3), F(copie(g), 3));
+    const ct = contourDe(g);
+    out.push(F(copie(ct), 8));
+    for (let r = N - 1; r >= 0; r--) {
+      let change = false; const f = copie(out[out.length - 1].px);
+      for (let k = 0; k < N; k++) if (g[r * N + k] && !f[r * N + k]) { f[r * N + k] = 1; change = true; }
+      if (change) out.push(F(f));
+    }
+    out.push(F(copie(g), 8));
+    return out;
+  }
+  if (type === 'dessin') {
+    // trace continu point par point (comme l'enroulement du serpent)
+    const ordre = ordreTrace(pts), cur = vide();
+    const parFrame = Math.max(1, Math.ceil(ordre.length / 80)), rep = ordre.length / parFrame <= 50 ? 3 : 2;
+    for (let i = 0; i < ordre.length; i++) {
+      cur[ordre[i][0] * N + ordre[i][1]] = 1;
+      if ((i + 1) % parFrame === 0 || i === ordre.length - 1) out.push(F(copie(cur), rep));
+    }
+    out.push(F(copie(g), maintien));
+    for (let i = 0; i < 2; i++) out.push(F(vide(), 3), F(copie(g), 3));
+    out.push(F(copie(g), maintien));
+    return out;
+  }
+  if (type === 'contour') {
+    const ct = contourDe(g), ordre = ordreTrace(pts.filter(([r, k]) => ct[r * N + k]));
+    const pas = Math.max(1, Math.ceil(ordre.length / 32)), cur = vide();
+    for (let i = 0; i < ordre.length; i++) {
+      cur[ordre[i][0] * N + ordre[i][1]] = 1;
+      if ((i + 1) % pas === 0 || i === ordre.length - 1) out.push(F(copie(cur)));
+    }
+    out.push(F(copie(cur), 6));
+    for (let r = N - 1; r >= 0; r--) {                 // remplissage bas -> haut
+      let change = false;
+      for (let k = 0; k < N; k++) if (g[r * N + k] && !cur[r * N + k]) { cur[r * N + k] = 1; change = true; }
+      if (change) out.push(F(copie(cur)));
+    }
+    out.push(F(copie(g), maintien));
+    return out;
+  }
+  if (type === 'balayage') {
+    for (let r = 0; r < N; r++) { const f = vide(); for (let i = 0; i < (r + 1) * N; i++) f[i] = g[i]; out.push(F(f)); }
+    out.push(F(copie(g), maintien)); return out;
+  }
+  if (type === 'centre') {
+    let cr = 0, ck = 0; for (const [r, k] of pts) { cr += r; ck += k; }
+    cr /= pts.length || 1; ck /= pts.length || 1;
+    const d = pts.map(([r, k]) => Math.hypot(r - cr, k - ck)), dm = Math.max(1, ...d);
+    for (let s = 1; s <= 12; s++) { const f = vide(); pts.forEach(([r, k], i) => { if (d[i] <= dm * s / 12) f[r * N + k] = 1; }); out.push(F(f)); }
+    out.push(F(copie(g), maintien)); return out;
+  }
+  if (type === 'clignote') {
+    for (let i = 0; i < 3; i++) out.push(F(copie(g), 3), F(vide(), 3));
+    out.push(F(copie(g), maintien)); return out;
+  }
+  if (type === 'defile') {
+    const dec = d => { const f = vide(); for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) { const s = k - d; if (s >= 0 && s < N) f[r * N + k] = g[r * N + s]; } return f; };
+    for (let d = N; d > 0; d--) out.push(F(dec(d)));
+    out.push(F(copie(g), maintien));
+    for (let d = -1; d >= -N; d--) out.push(F(dec(d)));
+    return out;
+  }
+  if (type === 'pulse') {
+    const ct = contourDe(g);
+    for (let i = 0; i < 4; i++) out.push(F(copie(g), 3), F(ct, 3));
+    out.push(F(copie(g), maintien)); return out;
+  }
+  return [F(copie(g), maintien)];
+}
+
+/* ------------------------------------------------------------------ */
+/* EPROM du montage v2                                                 */
+/* ------------------------------------------------------------------ */
+function orienter(r, c, bloc, s) {
+  if (s.transpose) [r, c] = [c, r];
+  if (s.flipY) r = 7 - r;
+  if (s.flipX) c = 7 - c;
+  const m = (s.miroir && s.miroir[bloc]) || '';
+  if (m.includes('y')) r = 7 - r;
+  if (m.includes('x')) c = 7 - c;
+  return [r, c];
+}
+
+/* Deroule les frames (avec repetitions) sur les 256 images d'une banque. */
+function deroulerBanque(frames, remplissage = 'auto') {
+  let seq = [];
+  for (const f of frames) for (let k = 0; k < f.rep; k++) seq.push(f.px);
+  const longueur = seq.length, tronque = longueur > IMAGES_PAR_BANQUE;
+  if (!longueur) seq = [vide()];
+  seq = seq.slice(0, IMAGES_PAR_BANQUE);
+  let mode = remplissage;
+  if (mode === 'auto') mode = IMAGES_PAR_BANQUE % seq.length === 0 ? 'boucle' : 'tenir';
+  const res = seq.slice();
+  let i = 0;
+  while (res.length < IMAGES_PAR_BANQUE) {
+    if (mode === 'boucle') res.push(seq[i++ % seq.length]);
+    else if (mode === 'eteint') res.push(vide());
+    else res.push(seq[seq.length - 1]);
+  }
+  return { images: res, longueur, tronque, mode };
+}
+
+function construireEprom(banques, s) {   // banques : 4 x 256 grilles
+  const roms = {};
+  for (const bloc of Object.keys(BLOCS)) {
+    const [r0, c0] = BLOCS[bloc], rom = new Uint8Array(8192);
+    for (let b = 0; b < 4; b++) for (let fr = 0; fr < IMAGES_PAR_BANQUE; fr++) {
+      const img = banques[b][fr];
+      for (let ligne = 0; ligne < 8; ligne++) {
+        let v = 0;
+        for (let bit = 0; bit < 8; bit++) {
+          const [r, c] = orienter(ligne, bit, bloc, s);
+          if (img[(r0 + r) * N + c0 + c]) v |= 1 << bit;
+        }
+        if (s.colsActiveBas) v ^= 0xFF;
+        rom[(b << 11) | (fr << 3) | ligne] = v;
+      }
+    }
+    roms[bloc] = rom;
+  }
+  const row = new Uint8Array(8192);
+  for (let a = 0; a < 8192; a++) {
+    const ligne = a & 7, clk = (a >> 3) & 1, on = (a >> 4) & 1;
+    const actif = clk === 1 && on === 1 && (a >> 5) === 0;
+    row[a] = s.lignesActiveHaut ? (actif ? 1 << ligne : 0) : (actif ? 0xFF ^ (1 << ligne) : 0xFF);
+  }
+  roms.ROW = row;
+  return roms;
+}
+
+/* Rejoue le montage (compteur -> EPROM -> LED) et compare a l'image voulue. */
+function decoderImage(roms, b, fr, s) {
+  const vu = vide();
+  for (let ligne = 0; ligne < 8; ligne++) {
+    const rowByte = roms.ROW[ligne | (1 << 3) | (1 << 4)];
+    for (const bloc of Object.keys(BLOCS)) {
+      const [r0, c0] = BLOCS[bloc], col = roms[bloc][(b << 11) | (fr << 3) | ligne];
+      for (let rl = 0; rl < 8; rl++) {
+        const ligneOn = ((rowByte >> rl) & 1) === (s.lignesActiveHaut ? 1 : 0);
+        if (!ligneOn) continue;
+        for (let bit = 0; bit < 8; bit++) {
+          if (((col >> bit) & 1) !== (s.colsActiveBas ? 0 : 1)) continue;
+          const [r, c] = orienter(rl, bit, bloc, s);
+          vu[(r0 + r) * N + c0 + c] = 1;
+        }
+      }
+    }
+  }
+  return vu;
+}
+function verifierEprom(roms, banques, s) {
+  let erreurs = 0;
+  for (let b = 0; b < 4; b++) for (let fr = 0; fr < IMAGES_PAR_BANQUE; fr++)
+    if (!egal(decoderImage(roms, b, fr, s), banques[b][fr])) erreurs++;
+  for (let a = 0; a < 32; a++)                      // CLK = 0 ou ON = 0 : tout eteint
+    if (!(((a >> 3) & 1) && ((a >> 4) & 1)) && roms.ROW[a] !== (s.lignesActiveHaut ? 0 : 0xFF)) erreurs++;
+  return erreurs;
+}
+
+/* Decode des EPROM existantes (TL/TR/BL/BR) en 4 banques de frames. */
+function decoderBanques(roms, s) {
+  const r = Object.assign({}, roms);
+  if (!r.ROW) r.ROW = construireEprom([[], [], [], []].map(() => Array(256).fill(vide())), s).ROW;
+  const out = [];
+  for (let b = 0; b < 4; b++) {
+    const seq = [];
+    for (let fr = 0; fr < IMAGES_PAR_BANQUE; fr++) seq.push(decoderImage(r, b, fr, s));
+    out.push(compresserSequence(seq));
+  }
+  return out;
+}
+function compresserSequence(seq) {
+  let periode = seq.length;
+  for (let p = 1; p < seq.length; p++) {
+    if (seq.length % p) continue;
+    let ok = true;
+    for (let i = p; i < seq.length && ok; i++) if (!egal(seq[i], seq[i - p])) ok = false;
+    if (ok) { periode = p; break; }
+  }
+  const frames = [];
+  for (let i = 0; i < periode; i++) {
+    const last = frames[frames.length - 1];
+    if (last && egal(last.px, seq[i])) last.rep++;
+    else frames.push({ px: copie(seq[i]), rep: 1 });
+  }
+  return frames;
+}
+
+/* Fichiers annexes */
+function intelHex(data) {
+  const l = [];
+  for (let a = 0; a < data.length; a += 16) {
+    const ch = data.slice(a, a + 16), rec = [ch.length, (a >> 8) & 0xFF, a & 0xFF, 0, ...ch];
+    const cs = (-rec.reduce((x, y) => x + y, 0)) & 0xFF;
+    l.push(':' + rec.map(b => b.toString(16).toUpperCase().padStart(2, '0')).join('') + cs.toString(16).toUpperCase().padStart(2, '0'));
+  }
+  l.push(':00000001FF');
+  return l.join('\n') + '\n';
+}
+const TABLE_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(d) { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = TABLE_CRC[(c ^ d[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function creerZip(fichiers) {                    // [{nom, donnees: Uint8Array}] - methode "stored"
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const u16 = v => [v & 0xFF, (v >> 8) & 0xFF], u32 = v => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >>> 24) & 0xFF];
+  for (const f of fichiers) {
+    const nom = enc.encode(f.nom), crc = crc32(f.donnees), n = f.donnees.length;
+    const loc = Uint8Array.from([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(n), ...u32(n), ...u16(nom.length), ...u16(0), ...nom]);
+    central.push(Uint8Array.from([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(n), ...u32(n), ...u16(nom.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off), ...nom]));
+    parts.push(loc, f.donnees); off += loc.length + n;
+  }
+  const tailleC = central.reduce((s, c) => s + c.length, 0);
+  const fin = Uint8Array.from([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(fichiers.length), ...u16(fichiers.length), ...u32(tailleC), ...u32(off), ...u16(0)]);
+  const tout = [...parts, ...central, fin], out = new Uint8Array(tout.reduce((s, p) => s + p.length, 0));
+  let p = 0; for (const t of tout) { out.set(t, p); p += t.length; }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Texte : police 5x7 complete (celle de la banque 2, etendue)         */
+/* ------------------------------------------------------------------ */
+const POLICE = {
+  A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+  B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+  C: ['01110', '10001', '10000', '10000', '10000', '10001', '01110'],
+  D: ['11110', '10001', '10001', '10001', '10001', '10001', '11110'],
+  E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+  F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
+  G: ['01110', '10001', '10000', '10111', '10001', '10001', '01111'],
+  H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
+  I: ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
+  J: ['00111', '00010', '00010', '00010', '00010', '10010', '01100'],
+  K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
+  L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+  M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],
+  N: ['10001', '10001', '11001', '10101', '10011', '10001', '10001'],
+  O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+  P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+  Q: ['01110', '10001', '10001', '10001', '10101', '10010', '01101'],
+  R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+  S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
+  T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
+  U: ['10001', '10001', '10001', '10001', '10001', '10001', '01110'],
+  V: ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
+  W: ['10001', '10001', '10001', '10101', '10101', '10101', '01010'],
+  X: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'],
+  Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+  Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
+  '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+  '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  '3': ['11111', '00010', '00100', '00010', '00001', '10001', '01110'],
+  '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+  '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+  ' ': ['000', '000', '000', '000', '000', '000', '000'],
+  '.': ['0', '0', '0', '0', '0', '0', '1'],
+  ',': ['00', '00', '00', '00', '01', '01', '10'],
+  '!': ['1', '1', '1', '1', '1', '0', '1'],
+  '?': ['01110', '10001', '00001', '00010', '00100', '00000', '00100'],
+  "'": ['1', '1', '0', '0', '0', '0', '0'],
+  '"': ['101', '101', '000', '000', '000', '000', '000'],
+  '-': ['0000', '0000', '0000', '1111', '0000', '0000', '0000'],
+  '+': ['00000', '00100', '00100', '11111', '00100', '00100', '00000'],
+  ':': ['0', '0', '1', '0', '0', '1', '0'],
+  ';': ['00', '00', '01', '00', '00', '01', '10'],
+  '/': ['00001', '00010', '00010', '00100', '01000', '01000', '10000'],
+  '(': ['001', '010', '100', '100', '100', '010', '001'],
+  ')': ['100', '010', '001', '001', '001', '010', '100'],
+  '&': ['01100', '10010', '10100', '01000', '10101', '10010', '01101'],
+  '@': ['01110', '10001', '10111', '10101', '10111', '10000', '01111'],
+  '#': ['01010', '01010', '11111', '01010', '11111', '01010', '01010'],
+  '%': ['11001', '11010', '00010', '00100', '01000', '01011', '10011'],
+  '=': ['0000', '0000', '1111', '0000', '1111', '0000', '0000'],
+  '*': ['00000', '10101', '01110', '11111', '01110', '10101', '00000'],
+  '_': ['00000', '00000', '00000', '00000', '00000', '00000', '11111'],
+  '<': ['0001', '0010', '0100', '1000', '0100', '0010', '0001'],
+  '>': ['1000', '0100', '0010', '0001', '0010', '0100', '1000'],
+  '€': ['00111', '01000', '11110', '01000', '11110', '01000', '00111'],
+  '°': ['010', '101', '010', '000', '000', '000', '000'],
+  '♥': ['01010', '11111', '11111', '11111', '01110', '00100', '00000'],
+  'Œ': ['01111', '10100', '10100', '10111', '10100', '10100', '01111'],
+  'Æ': ['01111', '10100', '10100', '11111', '10100', '10100', '10111'],
+  'Ç': ['01110', '10001', '10000', '10000', '10001', '01110', '00100'],
+};
+const ACCENTS = { aigu: ['00010', '00100'], grave: ['01000', '00100'], circ: ['00100', '01010'], trema: ['00000', '01010'] };
+const LETTRES_ACCENTUEES = {
+  'À': ['A', 'grave'], 'Â': ['A', 'circ'], 'Ä': ['A', 'trema'], 'É': ['E', 'aigu'], 'È': ['E', 'grave'],
+  'Ê': ['E', 'circ'], 'Ë': ['E', 'trema'], 'Î': ['I', 'circ'], 'Ï': ['I', 'trema'], 'Ô': ['O', 'circ'],
+  'Ö': ['O', 'trema'], 'Ù': ['U', 'grave'], 'Û': ['U', 'circ'], 'Ü': ['U', 'trema'], 'Ÿ': ['Y', 'trema'],
+};
+const EQUIVALENTS = { '’': "'", '‘': "'", '«': '"', '»': '"', '“': '"', '”': '"', '–': '-', '—': '-', '…': '...', '❤': '♥', '♡': '♥', ' ': ' ' };
+
+/* Emojis d'expressions faciales 16x16 : contour du visage commun + traits */
+const VISAGE = ['.....######.....', '...##......##...', '..#..........#..', '.#............#.', '.#............#.',
+  '#..............#', '#..............#', '#..............#', '#..............#', '#..............#',
+  '#..............#', '.#............#.', '.#............#.', '..#..........#..', '...##......##...', '.....######.....'];
+const YEUX = { 4: '....##....##....', 5: '....##....##....', 6: '....##....##....' };
+const SOURIRE = { 9: '...#........#...', 10: '....#......#....', 11: '.....######.....' };
+const GRAND_SOURIRE = { 9: '...##########...', 10: '....#......#....', 11: '.....######.....' };
+const MOUE = { 10: '.....######.....', 11: '....#......#....', 12: '...#........#...' };
+const EMOJIS = [
+  { nom: 'content', titre: 'Content', car: '🙂', traits: { ...YEUX, ...SOURIRE } },
+  { nom: 'sourire', titre: 'Grand sourire', car: '😀', traits: { ...YEUX, ...GRAND_SOURIRE } },
+  { nom: 'rire', titre: 'Mort de rire', car: '😂', traits: { 4: '.....#....#.....', 5: '....#.#..#.#....', 6: '..#..........#..', 7: '..#..........#..', 8: '...##########...', 9: '...##########...', 10: '....########....', 11: '.....######.....' } },
+  { nom: 'clin', titre: "Clin d'œil", car: '😉', traits: { 4: '....##..........', 5: '....##...####...', 6: '....##..........', ...SOURIRE } },
+  { nom: 'triste', titre: 'Triste', car: '🙁', traits: { ...YEUX, ...MOUE } },
+  { nom: 'pleure', titre: 'Pleure', car: '😢', traits: { ...YEUX, 7: '............#...', 8: '...........###..', 9: '...........###..', ...MOUE } },
+  { nom: 'colere', titre: 'En colère', car: '😠', traits: { 3: '...#........#...', 4: '....##....##....', 5: '....##....##....', 6: '....##....##....', 10: '....########....', 11: '...#........#...' } },
+  { nom: 'surpris', titre: 'Surpris', car: '😮', traits: { 3: '....##....##....', ...YEUX, 9: '......####......', 10: '.....#....#.....', 11: '.....#....#.....', 12: '......####......' } },
+  { nom: 'amoureux', titre: 'Amoureux', car: '😍', traits: { 3: '...#.#....#.#...', 4: '..#####..#####..', 5: '...###....###...', 6: '....#......#....', ...GRAND_SOURIRE } },
+  { nom: 'bisou', titre: 'Bisou', car: '😘', traits: { 4: '....##..........', 5: '....##...####...', 6: '....##..........', 9: '.......##.......', 10: '.........#......', 11: '.......##.......', 12: '.........#..#.#.', 13: '...........###..' } },
+  { nom: 'langue', titre: 'Tire la langue', car: '😛', traits: { ...YEUX, 9: '...##########...', 10: '........###.....', 11: '........###.....', 12: '.........#......' } },
+  { nom: 'cool', titre: 'Cool (lunettes)', car: '😎', traits: { 4: '..############..', 5: '..#####..#####..', 6: '...###....###...', 10: '....#......#....', 11: '.....######.....' } },
+  { nom: 'neutre', titre: 'Neutre', car: '😐', traits: { ...YEUX, 10: '....########....' } },
+  { nom: 'endormi', titre: 'Endormi', car: '😴', traits: { 2: '.........###....', 3: '..........#.....', 4: '.........###....', 6: '...###....###...', 10: '.......##.......', 11: '.......##.......' } },
+  { nom: 'confus', titre: 'Confus', car: '😕', traits: { ...YEUX, 10: '..........##....', 11: '.......###......', 12: '....###.........' } },
+  { nom: 'masque', titre: 'Masque (malade)', car: '😷', traits: { 4: '....##....##....', 5: '....##....##....', 8: '.##############.', 9: '..#..........#..', 10: '..############..', 11: '...#........#...', 12: '....########....' } },
+];
+function grilleEmoji(e) {
+  const g = vide();
+  for (let r = 0; r < N; r++) {
+    const t = e.traits[r] || '';
+    for (let k = 0; k < N; k++) if (VISAGE[r][k] === '#' || t[k] === '#') g[r * N + k] = 1;
+  }
+  return g;
+}
+const EMOJI_PAR_CAR = {};
+EMOJIS.forEach(e => { e.grille = grilleEmoji(e); EMOJI_PAR_CAR[e.car] = e; });
+
+/* Decoupe un texte en elements affichables : caracteres de la police ou emojis */
+function elementsTexte(texte) {
+  const out = [], inconnus = [];
+  for (let ch of Array.from(String(texte).replace(/[︎️‍]/g, ''))) {
+    if (EMOJI_PAR_CAR[ch]) { out.push({ emoji: EMOJI_PAR_CAR[ch] }); continue; }
+    if (EQUIVALENTS[ch]) { for (const c of EQUIVALENTS[ch]) out.push({ car: c }); continue; }
+    if (ch === '\n' || ch === '\t') ch = ' ';
+    let c = ch.toUpperCase();
+    if (!POLICE[c] && !LETTRES_ACCENTUEES[c]) {
+      const base = c.normalize('NFD').replace(/[̀-ͯ]/g, '');
+      if (POLICE[base]) c = base;
+      else if (c === 'SS' || ch === 'ß') { out.push({ car: 'S' }, { car: 'S' }); continue; }
+      else { inconnus.push(ch); continue; }
+    }
+    out.push({ car: c });
+  }
+  return { elements: out, inconnus: [...new Set(inconnus)] };
+}
+const STYLES_TEXTE = { normal: 'Haute (5×14, comme la banque 2)', gras: 'Grasse (10×14)', petit: 'Petite (5×7)' };
+/* Colonne de 16 LED (bit = ligne) pour chaque element. */
+function glypheColonnes(el, style, avecAccent) {
+  if (el.emoji) {
+    const cols = [];
+    for (let k = 0; k < N; k++) { const c = new Uint8Array(N); for (let r = 0; r < N; r++) c[r] = el.emoji.grille[r * N + k]; cols.push(c); }
+    return cols;
+  }
+  let base = el.car, accent = null;
+  if (LETTRES_ACCENTUEES[base]) [base, accent] = LETTRES_ACCENTUEES[base];
+  const g = POLICE[base], larg = g[0].length, ex = style === 'gras' ? 2 : 1, ey = style === 'petit' ? 1 : 2;
+  const haut = style === 'petit' ? 5 : (avecAccent ? 2 : 1);
+  const cols = [];
+  for (let x = 0; x < larg; x++) for (let rx = 0; rx < ex; rx++) {
+    const c = new Uint8Array(N);
+    for (let y = 0; y < 7; y++) if (g[y][x] === '1') for (let ry = 0; ry < ey; ry++) c[haut + y * ey + ry] = 1;
+    if (accent) {
+      const a = ACCENTS[accent], ax = x - Math.floor((larg - 5) / 2);
+      const r0 = style === 'petit' ? haut - 3 : 0;
+      for (let y = 0; y < 2; y++) if (a[y][ax] === '1') c[r0 + y] = 1;
+    }
+    cols.push(c);
+  }
+  return cols;
+}
+function colonnesTexte(elements, style) {
+  const avecAccent = elements.some(e => e.car && LETTRES_ACCENTUEES[e.car]);
+  const cols = [];
+  elements.forEach((e, i) => {
+    cols.push(...glypheColonnes(e, style, avecAccent));
+    if (i < elements.length - 1) for (let s = 0; s < (style === 'gras' ? 2 : 1); s++) cols.push(new Uint8Array(N));
+  });
+  return { cols, avecAccent };
+}
+function grilleDepuisColonnes(cols, depart) {
+  const g = vide();
+  for (let k = 0; k < N; k++) { const c = cols[depart + k]; if (c) for (let r = 0; r < N; r++) if (c[r]) g[r * N + k] = 1; }
+  return g;
+}
+function completerPuissance2(fr) {
+  const total = fr.reduce((s, f) => s + f.rep, 0);
+  let cible = 1; while (cible < total) cible *= 2;
+  if (fr.length && cible <= IMAGES_PAR_BANQUE) fr[fr.length - 1].rep += cible - total;
+  return fr;
+}
+const EFFETS_TEXTE = { defilement: 'Défilement de droite à gauche', lettre: 'Lettre par lettre', construction: 'Lettre par lettre, construite point par point' };
+/* Animation d'un texte. vitesse : 'auto' ou nombre de colonnes par image (defilement),
+   duree : 'auto' ou images par lettre. Rend { frames, images, vitesse, duree, trop, inconnus }. */
+function animationTexte(texte, opts = {}) {
+  const style = opts.style || 'normal', effet = opts.effet || 'defilement';
+  const { elements, inconnus } = elementsTexte(texte);
+  const res = { frames: [], images: 0, inconnus, elements: elements.length, trop: false };
+  if (!elements.length) return res;
+  const fr = [];
+  if (effet === 'defilement') {
+    const { cols } = colonnesTexte(elements, style);
+    const tout = [...Array(N)].map(() => new Uint8Array(N)).concat(cols, [...Array(N)].map(() => new Uint8Array(N)));
+    const nb = v => Math.floor((tout.length - N) / v) + 1;
+    let v = opts.vitesse === 'auto' || !opts.vitesse ? 1 : +opts.vitesse;
+    if (opts.vitesse === 'auto' || !opts.vitesse) while (v < 8 && nb(v) > IMAGES_PAR_BANQUE) v++;
+    for (let d = 0; d <= tout.length - N; d += v) fr.push({ px: grilleDepuisColonnes(tout, d), rep: 1 });
+    res.vitesse = v;
+  } else {
+    // une lettre (ou un emoji) centree par frame ; les espaces deviennent une pause
+    const parLettre = n => elements.reduce((s, e) => s + (e.car === ' ' ? Math.ceil(n / 2) : (effet === 'construction' ? n + 6 : n) + 1), 0);
+    let d = opts.duree === 'auto' || !opts.duree ? 0 : +opts.duree;
+    if (!d) { d = 2; for (const c of [12, 10, 8, 6, 5, 4, 3]) if (parLettre(c) <= IMAGES_PAR_BANQUE) { d = c; break; } }
+    const { avecAccent } = colonnesTexte(elements, style);
+    for (const e of elements) {
+      if (e.car === ' ') { fr.push({ px: vide(), rep: Math.ceil(d / 2) }); continue; }
+      const cols = glypheColonnes(e, style, avecAccent), g = grilleDepuisColonnes(cols.length >= N ? cols : [...Array(Math.floor((N - cols.length) / 2))].map(() => new Uint8Array(N)).concat(cols), 0);
+      if (effet === 'construction') {
+        // trace rapide point par point (6 images) puis maintien
+        const pts = []; for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) if (g[r * N + k]) pts.push([r, k]);
+        const ordre = ordreTrace(pts), cur = vide(), pas = Math.max(1, Math.ceil(ordre.length / 6));
+        for (let i = 0; i < ordre.length; i++) {
+          cur[ordre[i][0] * N + ordre[i][1]] = 1;
+          if ((i + 1) % pas === 0 && i < ordre.length - 1) fr.push({ px: copie(cur), rep: 1 });
+        }
+      }
+      fr.push({ px: g, rep: d }, { px: vide(), rep: 1 });
+    }
+    res.duree = d;
+  }
+  res.images = fr.reduce((s, f) => s + f.rep, 0);
+  res.trop = res.images > IMAGES_PAR_BANQUE;
+  res.frames = res.trop ? fr : completerPuissance2(fr);
+  return res;
+}
+/* Enchainement de plusieurs grilles (emojis) avec un meme effet. */
+function enchainerAnimations(grilles, type, maintien = 16) {
+  const fr = [];
+  grilles.forEach(g => fr.push(...genererAnimationBrute(g, type, maintien)));
+  const images = fr.reduce((s, f) => s + f.rep, 0);
+  return { frames: images > IMAGES_PAR_BANQUE ? fr : completerPuissance2(fr), images, trop: images > IMAGES_PAR_BANQUE };
+}
+
+const PharmaLED = {
+  N, IMAGES_PAR_BANQUE, DUREE_IMAGE_MS, BLOCS, REGLAGES_DEFAUT, OPTIONS_ANALYSE, ANIMATIONS,
+  vide, copie, versHex, depuisHex, egal, compte, contourDe,
+  analyserImage, genererAnimation, orienter, deroulerBanque, construireEprom,
+  verifierEprom, decoderImage, decoderBanques, compresserSequence, intelHex, creerZip, crc32,
+  POLICE, LETTRES_ACCENTUEES, EMOJIS, STYLES_TEXTE, EFFETS_TEXTE, elementsTexte, animationTexte, enchainerAnimations,
+};
+if (typeof module !== 'undefined') module.exports = PharmaLED;
+</script>
+<script>const DEFAUTS = [{"nom":"Croix de pharmacie","frames":[["0000000000000000000000000000018001800000000000000000000000000000",2],["00000000000000000000000003c003c003c003c0000000000000000000000000",2],["0000000000000000000007e007e007e007e007e007e000000000000000000000",2],["000000000000000007e00ff00ff00ff00ff00ff00ff007e00000000000000000",2],["00000000000007e007e01ff81ff81ff81ff81ff81ff807e007e0000000000000",2],["0000000007e007e007e03ffc3ffc3ffc3ffc3ffc3ffc07e007e007e000000000",2],["000007e007e007e007e07ffe7ffe7ffe7ffe7ffe7ffe07e007e007e007e00000",2],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",14],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["07e00420042004200420f81f8001800180018001f81f042004200420042007e0",9],["07e00420042004200420f81f8001800180018001f81f04200420042007e007e0",1],["07e00420042004200420f81f8001800180018001f81f0420042007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f042007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f07e007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001ffff07e007e007e007e007e0",1],["07e00420042004200420f81f800180018001ffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f80018001ffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f8001ffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81fffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e004200420042007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e0042007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",60]]},{"nom":"Serpent et b\u00e2ton","frames":[["0000000000000000000000000000000000000000000000000000000000000180",1],["0000000000000000000000000000000000000000000000000000000001800180",1],["0000000000000000000000000000000000000000000000000000018001800180",1],["0000000000000000000000000000000000000000000000000180018001800180",1],["0000000000000000000000000000000000000000000001800180018001800180",1],["0000000000000000000000000000000000000000018001800180018001800180",1],["0000000000000000000000000000000000000180018001800180018001800180",1],["0000000000000000000000000000000001800180018001800180018001800180",1],["0000000000000000000000000000018001800180018001800180018001800180",1],["0000000000000000000000000180018001800180018001800180018001800180",1],["0000000000000000000001800180018001800180018001800180018001800180",1],["0000000000000000018001800180018001800180018001800180018001800180",1],["0000000000000180018001800180018001800180018001800180018001800180",1],["0000000001800180018001800180018001800180018001800180018001800180",1],["000003c001800180018001800180018001800180018001800180018001800180",1],["018003c001800180018001800180018001800180018001800180018001800180",5],["018003c001800180018001800180018001800180018001800180018001800184",3],["018003c00180018001800180018001800180018001800180018001800180018c",3],["018003c00180018001800180018001800180018001800180018001800180019c",3],["018003c0018001800180018001800180018001800180018001800180018001bc",3],["018003c001800180018001800180018001800180018001800180018001c001bc",9],["018003c001800180018001800180018001800180018001800180018003c001bc",3],["018003c001800180018001800180018001800180018001800180058003c001bc",3],["018003c0018001800180018001800180018001800180018001800d8003c001bc",3],["018003c0018001800180018001800180018001800180018011800d8003c001bc",3],["018003c0018001800180018001800180018001800180118011800d8003c001bc",3],["018003c0018001800180018001800180018001800980118011800d8003c001bc",3],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",15],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",9],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",11],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",1],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",5],["018003c0018001800180018001800180018001800980118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018001800d8003c001bc",1],["018003c001800180018001800180018001800180018001800180058003c001bc",1],["018003c001800180018001800180018001800180018001800180018003c001bc",1],["018003c001800180018001800180018001800180018001800180018001c001bc",3],["018003c0018001800180018001800180018001800180018001800180018001bc",1],["018003c00180018001800180018001800180018001800180018001800180019c",1],["018003c00180018001800180018001800180018001800180018001800180018c",1],["018003c001800180018001800180018001800180018001800180018001800184",1],["018003c001800180018001800180018001800180018001800180018001800180",6]]},{"nom":"Texte \u00ab PHARMACIE DE GARDE \u00bb","frames":[["0000000000000000000000000000000000000000000000000000000000000000",1],["0000000100010001000100010001000100010001000100010001000100010000",1],["0000000300030002000200020002000300030002000200020002000200020000",1],["0000000700070004000400040004000700070004000400040004000400040000",1],["0000000f000f0008000800080008000f000f0008000800080008000800080000",1],["0000001e001e0011001100110011001e001e0010001000100010001000100000",1],["0000003c003c0022002200220022003c003c0020002000200020002000200000",1],["0000007900790045004500450045007900790041004100410041004100410000",1],["000000f200f2008a008a008a008a00f300f30082008200820082008200820000",1],["000001e401e4011401140114011401e701e70104010401040104010401040000",1],["000003c803c8022802280228022803cf03cf0208020802080208020802080000",1],["0000079107910451045104510451079f079f0411041104110411041104110000",1],["00000f220f2208a208a208a208a20f3e0f3e0822082208220822082208220000",1],["00001e441e4411451145114511451e7d1e7d1045104510451045104510450000",1],["00003c893c89228a228a228a228a3cfb3cfb208a208a208a208a208a208a0000",1],["000079137913451445144514451479f779f74114411441144114411441140000",1],["0000f227f2278a288a288a288a28f3eff3ef8228822882288228822882280000",1],["0000e44ee44e1451145114511451e7dfe7df0451045104510451045104510000",1],["0000c89cc89c28a228a228a228a2cfbecfbe08a208a208a208a208a208a20000",1],["00009139913951455145514551459f7d9f7d1145114511451145114511450000",1],["000022732273a28aa28aa28aa28a3efb3efb228a228a228a228a228a228a0000",1],["000044e744e745144514451445147df77df74515451545144514451445140000",1],["000089cf89cf8a288a288a288a28fbeffbef8a2a8a2a8a298a298a288a280000",1],["0000139e139e1451145114511451f7def7de1454145414521452145114510000",1],["0000273c273c28a228a228a228a2efbcefbc28a828a828a428a428a228a20000",1],["00004e794e795145514551455145df79df795151515151495149514551450000",1],["00009cf29cf2a28ba28ba28aa28abef2bef2a2a2a2a2a292a292a28aa28a0000",1],["000039e439e445164516451545157de57de54544454445244524451445140000",1],["000073c873c88a2d8a2d8a2a8a2afbcafbca8a888a888a488a488a288a280000",1],["0000e791e791145b145b14551455f795f7951511151114911491145114510000",1],["0000cf22cf2228b628b628aa28aaef2aef2a2a222a222922292228a228a20000",1],["00009e449e44516d516d51555155de55de555445544552455245514551450000",1],["00003c893c89a2daa2daa2aaa2aabcabbcaba88aa88aa48aa48aa28aa28a0000",1],["00007913791345b445b445544554795779575114511449144914451445140000",1],["0000f227f2278b688b688aa88aa8f2aff2afa228a228922892288a288a280000",1],["0000e44ee44e16d116d115511551e55fe55f4451445124512451145114510000",1],["0000c89cc89c2da22da22aa22aa2cabecabe88a288a248a248a228a228a20000",1],["0000913891385b455b4555455545957d957d1145114591459145514451440000",1],["000022712271b68ab68aaa8aaa8a2afa2afa228a228a228a228aa289a2890000",1],["000044e344e36d146d145514551455f455f44514451445144514451345130000",1],["000089c789c7da28da28aa28aa28abe8abe88a288a288a288a288a278a270000",1],["0000138e138eb451b4515450545057d057d01450145014511451144e144e0000",1],["0000271c271c68a268a2a8a0a8a0afa0afa028a028a028a228a2289c289c0000",1],["00004e384e38d144d144514051405f405f405140514051445144513851380000",1],["00009c719c71a288a288a280a280be80be80a280a280a288a288a271a2710000",1],["000038e338e345114511450145017d017d01450145014511451144e344e30000",1],["000071c771c78a228a228a028a02fa02fa028a028a028a228a2289c789c70000",1],["0000e38ee38e1444144414041404f404f4041404140414441444138e138e0000",1],["0000c71cc71c2888288828082808e808e8082808280828882888271c271c0000",1],["00008e398e395111511150115011d011d01150115011511151114e394e390000",1],["00001c731c73a222a222a022a022a023a023a022a022a222a2229c739c730000",1],["000038e738e7444444444044404440474047404440444444444438e738e70000",1],["000071cf71cf8888888880888088808f808f808880888888888871cf71cf0000",1],["0000e39fe39f1110111001100110011e011e0110011011101110e39fe39f0000",1],["0000c73ec73e2220222002200220023c023c0220022022202220c73ec73e0000",1],["00008e7c8e7c44404440044004400478047804400440444044408e7c8e7c0000",1],["00001cf81cf8888088800880088008f008f008800880888088801cf81cf80000",1],["000039f039f0110011001100110011e011e0110011001100110039f039f00000",1],["000073e073e0220022002200220023c023c0220022002200220073e073e00000",1],["0000e7c0e7c04400440044004400478047804400440044004400e7c0e7c00000",1],["0000cf80cf8088008800880088008f008f008800880088008800cf80cf800000",1],["00009f019f0110011001100110011e011e0110011001100110019f019f010000",1],["00003e033e0320022002200220023c023c0220022002200220023e033e030000",1],["00007c077c0740044004400440047804780440044004400440047c077c070000",1],["0000f80ff80f8008800880088008f008f0088008800880088008f80ff80f0000",1],["0000f01ef01e0011001100110011e011e0110011001100110011f01ef01e0000",1],["0000e03ce03c0022002200220022c022c0220022002200220022e03ce03c0000",1],["0000c079c0790045004500450045804580450045004500450045c079c0790000",1],["000080f380f3008a008a008a008a008b008b008a008a008a008a80f380f30000",1],["000001e701e7011401140114011401170117011401140114011401e701e70000",1],["000003cf03cf0228022802280228022f022f022802280228022803cf03cf0000",1],["0000079f079f0450045004500450045e045e0450045004500450079f079f0000",1],["00000f3e0f3e08a008a008a008a008bc08bc08a008a008a008a00f3e0f3e0000",1],["00001e7c1e7c11401140114011401178117811401140114011401e7c1e7c0000",1],["00003cf83cf8228022802280228022f022f022802280228022803cf83cf80000",1],["000079f079f0450045004500450045e045e0450045004500450079f079f00000",1],["0000f3e0f3e08a008a008a008a008bc08bc08a008a008a008a00f3e0f3e00000",1],["0000e7c0e7c01400140014001400178017801400140014001400e7c0e7c00000",1],["0000cf80cf8028002800280028002f002f002800280028002800cf80cf800000",1],["00009f009f0050015001500150015e015e0150015001500150019f009f000000",1],["00003e013e01a002a002a002a002bc02bc02a002a002a002a0023e013e010000",1],["00007c037c0340044004400440047805780540044004400440047c037c030000",1],["0000f807f8078008800880088008f00bf00b8008800880088008f807f8070000",1],["0000f00ef00e0011001100100010e017e0170011001100110011f00ff00f0000",1],["0000e01ce01c0022002200200020c02ec02e0022002200220022e01ee01e0000",1],["0000c038c0380045004500410041805d805d0045004500450045c03dc03d0000",1],["000080718071008a008a0082008200bb00bb008a008a008a008a807a807a0000",1],["000000e300e3011401140104010401770177011401140114011400f400f40000",1],["000001c701c7022802280208020802ef02ef022802280228022801e801e80000",1],["0000038e038e045104510411041105df05df045104510451045103d103d10000",1],["0000071c071c08a208a2082208220bbe0bbe08a208a208a208a207a207a20000",1],["00000e390e391145114510451045177d177d11451145114511450f450f450000",1],["00001c731c73228a228a208a208a2efb2efb228a228a228a228a1e8a1e8a0000",1],["000038e738e745144514411441145df75df745154515451445143d143d140000",1],["000071cf71cf8a288a2882288228bbefbbef8a2a8a2a8a298a297a287a280000",1],["0000e39ee39e145114510451045177de77de1454145414521452f451f4510000",1],["0000c73cc73c28a228a208a208a2efbcefbc28a828a828a428a4e8a2e8a20000",1],["00008e798e795145514511451145df79df795151515151495149d145d1450000",1],["00001cf31cf3a28aa28a228a228abef2bef2a2a2a2a2a292a292a28ba28b0000",1],["000039e739e745144514451445147de47de44544454445244524451745170000",1],["000073cf73cf8a288a288a288a28fbc8fbc88a888a888a488a488a2f8a2f0000",1],["0000e79ee79e1451145114511451f791f7911511151114911491145e145e0000",1],["0000cf3ccf3c28a228a228a228a2ef22ef222a222a222922292228bc28bc0000",1],["00009e799e795145514551455145de45de455445544552455245517951790000",1],["00003cf33cf3a28aa28aa28aa28abc8bbc8ba88aa88aa48aa48aa2f3a2f30000",1],["000079e779e7451445144514451479177917511451144914491445e745e70000",1],["0000f3cff3cf8a288a288a288a28f22ff22fa228a228922892288bcf8bcf0000",1],["0000e79fe79f1450145014501450e45ee45e4450445024502450179f179f0000",1],["0000cf3ecf3e28a028a028a028a0c8bcc8bc88a088a048a048a02f3e2f3e0000",1],["00009e7c9e7c51405140514051409178917811401140914091405e7c5e7c0000",1],["00003cf83cf8a280a280a280a28022f022f02280228022802280bcf8bcf80000",1],["000079f079f0450045004500450045e045e0450045004500450079f079f00000",1],["0000f3e0f3e08a008a008a008a008bc08bc08a008a008a008a00f3e0f3e00000",1],["0000e7c0e7c01400140014001400178017801400140014001400e7c0e7c00000",1],["0000cf80cf8028002800280028002f002f002800280028002800cf80cf800000",1],["00009f009f0050005000500050005e005e0050005000500050009f009f000000",1],["00003e003e00a000a000a000a000bc00bc00a000a000a000a0003e003e000000",1],["00007c007c0040004000400040007800780040004000400040007c007c000000",1],["0000f800f8008000800080008000f000f0008000800080008000f800f8000000",1],["0000f000f0000000000000000000e000e0000000000000000000f000f0000000",1],["0000e000e0000000000000000000c000c0000000000000000000e000e0000000",1],["0000c000c0000000000000000000800080000000000000000000c000c0000000",1],["0000800080000000000000000000000000000000000000000000800080000000",1],["0000000000000000000000000000000000000000000000000000000000000000",5]]},{"nom":"Mire de calibration","frames":[["ffff80008000a0308000800080008000800080008000b83c8000800080008000",16],["ff00ff00ff00ff00ff00ff00ff00ff0000000000000000000000000000000000",8],["00ff00ff00ff00ff00ff00ff00ff00ff00000000000000000000000000000000",8],["00000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff00",8],["0000000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff",8],["ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",16]]}];</script>
+<script>/* PharmaLED Studio - interface */
+'use strict';
+(() => {
+const P = PharmaLED, N = P.N;
+const $ = id => document.getElementById(id);
+const NOMS_FICHIERS = ['TL', 'TR', 'BL', 'BR', 'ROW'];
+const CLE_STOCKAGE = 'pharmaled.projet.v1';
+// Icônes intégrées : aucune dépendance réseau pour le fichier autonome.
+const cheminsIcones = {
+  image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+  crayon: '<path d="m4 20 4-.8L20 7a2.8 2.8 0 0 0-4-4L4 15.2 3 21zM14 5l5 5"/>',
+  texte: '<path d="M4 5h16M12 5v14M8 19h8"/>',
+  visage: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
+  gomme: '<path d="m4 15 8-9a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-5 6H9zM8 11l7 7M14 20h7"/>',
+  ligne: '<path d="M5 19 19 5"/>', rectangle: '<rect x="4" y="5" width="16" height="14" rx="1"/>', cercle: '<circle cx="12" cy="12" r="8"/>',
+  annuler: '<path d="M9 8 5 12l4 4M5 12h9a5 5 0 0 1 5 5"/>',
+  gauche: '<path d="m10 5-7 7 7 7M3 12h18"/>', droite: '<path d="m14 5 7 7-7 7M21 12H3"/>',
+  haut: '<path d="m5 10 7-7 7 7M12 3v18"/>', bas: '<path d="m5 14 7 7 7-7M12 21V3"/>',
+  miroirH: '<path d="M12 3v18M9 5 3 12l6 7zM15 5l6 7-6 7z"/>',
+  miroirV: '<path d="M3 12h18M5 9l7-6 7 6zM5 15l7 6 7-6z"/>',
+  rotation: '<path d="M20 11a8 8 0 1 1-2.4-5.7L20 8M20 3v5h-5"/>',
+  lecture: '<path d="m8 5 11 7-11 7z"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
+  telecharger: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/>',
+  lune: '<path d="M20 15A8 8 0 0 1 9 4a8.5 8.5 0 1 0 11 11z"/>',
+  soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  copie: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  fermer: '<path d="M5 5l14 14M19 5 5 19"/>', plus: '<path d="M12 4v16M4 12h16"/>',
+  precedent: '<path d="m14 5-7 7 7 7"/>', suivant: '<path d="m10 5 7 7-7 7"/>',
+  avertissement: '<path d="M12 3 2 20h20L12 3zM12 9v4m0 3h.01"/>',
+  valide: '<path d="m5 12 4 4L19 6"/>', erreur: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>'
+};
+function icone(nom) {
+  return `<svg class="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${cheminsIcones[nom]}</svg>`;
+}
+function boutonIcone(el, nom, libelle) {
+  el.innerHTML = icone(nom) + (libelle ? `<span>${libelle}</span>` : '');
+  if (!libelle && el.title) el.setAttribute('aria-label', el.title);
+}
+[
+  ['[data-onglet="image"]', 'image', 'Image'], ['[data-onglet="dessin"]', 'crayon', 'Dessin'],
+  ['[data-onglet="texte"]', 'texte', 'Texte'], ['[data-onglet="emoji"]', 'visage', 'Émojis'],
+  ['[data-pinceau="crayon"]', 'crayon', 'Crayon'], ['[data-pinceau="gomme"]', 'gomme', 'Gomme'],
+  ['[data-pinceau="ligne"]', 'ligne', 'Trait'], ['[data-pinceau="rect"]', 'rectangle', ''], ['[data-pinceau="ellipse"]', 'cercle', ''],
+  ['#dessinAnnuler', 'annuler', 'Annuler'], ['[data-outil="crayon"]', 'crayon', 'Crayon'], ['[data-outil="gomme"]', 'gomme', 'Gomme'],
+  ...['gauche','haut','bas','droite','miroirH','miroirV','rotation'].map(nom => [`[data-action="${nom}"]`, nom, '']),
+  ['[data-action="annuler"]', 'annuler', 'Annuler'], ['#lire', 'lecture', 'Lire'], ['#telechargerZip', 'telecharger', 'Télécharger les 5 EPROM (.zip)']
+].forEach(([selecteur, nom, libelle]) => boutonIcone(document.querySelector(selecteur), nom, libelle));
+
+/* ------------------------------------------------------------------ */
+/* Etat                                                                */
+/* ------------------------------------------------------------------ */
+const etat = {
+  banques: [], b: 0, f: 0,
+  reglages: JSON.parse(JSON.stringify(P.REGLAGES_DEFAUT)),
+  outil: 'crayon',
+  image: null, resultat: null, onglet: 'image',
+  options: Object.assign({}, P.OPTIONS_ANALYSE),
+  lecture: null,
+  historique: [],
+};
+const banque = () => etat.banques[etat.b];
+const frameCourante = () => banque().frames[etat.f];
+
+function banquesDepuisDefauts() {
+  return DEFAUTS.map(d => ({ nom: d.nom, frames: d.frames.map(([h, r]) => ({ px: P.depuisHex(h), rep: r })) }));
+}
+function serialiser() {
+  return {
+    format: 'pharmaled-1', reglages: etat.reglages,
+    banques: etat.banques.map(b => ({ nom: b.nom, frames: b.frames.map(f => [P.versHex(f.px), f.rep]) })),
+  };
+}
+function charger(obj) {
+  if (!obj || !Array.isArray(obj.banques) || obj.banques.length !== 4) throw new Error('Fichier de projet invalide');
+  etat.banques = obj.banques.map(b => ({ nom: String(b.nom || 'Animation'), frames: b.frames.map(([h, r]) => ({ px: P.depuisHex(h), rep: Math.max(1, Math.min(256, r | 0)) })) }));
+  etat.banques.forEach(b => { if (!b.frames.length) b.frames.push({ px: P.vide(), rep: 8 }); });
+  if (obj.reglages) etat.reglages = Object.assign(JSON.parse(JSON.stringify(P.REGLAGES_DEFAUT)), obj.reglages);
+  etat.b = 0; etat.f = 0;
+}
+let minuterieSauvegarde = null;
+function sauverLocal() {
+  clearTimeout(minuterieSauvegarde);
+  minuterieSauvegarde = setTimeout(() => { try { localStorage.setItem(CLE_STOCKAGE, JSON.stringify(serialiser())); } catch (e) { /* stockage indisponible */ } }, 300);
+}
+function memoriser() {
+  etat.historique.push(JSON.stringify({ b: etat.b, f: etat.f, frames: banque().frames.map(f => [P.versHex(f.px), f.rep]), nom: banque().nom }));
+  if (etat.historique.length > 80) etat.historique.shift();
+}
+function annuler() {
+  const s = etat.historique.pop(); if (!s) return toast('Rien à annuler');
+  const o = JSON.parse(s);
+  etat.banques[o.b].frames = o.frames.map(([h, r]) => ({ px: P.depuisHex(h), rep: r }));
+  etat.banques[o.b].nom = o.nom;
+  etat.b = o.b; etat.f = Math.min(o.f, banque().frames.length - 1);
+  toutRafraichir();
+}
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('visible');
+  clearTimeout(toast.m); toast.m = setTimeout(() => t.classList.remove('visible'), 2600);
+}
+const sec = n => (n * P.DUREE_IMAGE_MS / 1000).toFixed(2).replace('.', ',');
+
+/* ------------------------------------------------------------------ */
+/* Dessin LED                                                          */
+/* ------------------------------------------------------------------ */
+function geometrie(cellule, ecart) { const cote = N * cellule + ecart; return { cellule, ecart, cote }; }
+function posCellule(g, r, c) {
+  return [c * g.cellule + (c >= 8 ? g.ecart : 0), r * g.cellule + (r >= 8 ? g.ecart : 0)];
+}
+function dessinerLED(ctx, grille, g, opt = {}) {
+  const { cellule } = g;
+  ctx.fillStyle = '#05090c'; ctx.fillRect(0, 0, g.cote, g.cote);
+  for (const [r0, c0] of [[0, 0], [0, 8], [8, 0], [8, 8]]) {     // corps des 4 matrices
+    const [x, y] = posCellule(g, r0, c0);
+    ctx.fillStyle = '#0b1410'; ctx.fillRect(x + 1, y + 1, 8 * cellule - 2, 8 * cellule - 2);
+  }
+  const rayon = cellule * 0.36;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const [x, y] = posCellule(g, r, c), cx = x + cellule / 2, cy = y + cellule / 2;
+    const on = grille[r * N + c], fantome = opt.pelure && opt.pelure[r * N + c];
+    ctx.beginPath(); ctx.arc(cx, cy, rayon, 0, Math.PI * 2);
+    if (on) {
+      if (opt.lueur !== false && cellule >= 10) { ctx.shadowColor = 'rgba(57,255,120,.85)'; ctx.shadowBlur = cellule * 0.5; }
+      ctx.fillStyle = '#4dff8a'; ctx.fill(); ctx.shadowBlur = 0;
+      if (cellule >= 14) { ctx.beginPath(); ctx.arc(cx - rayon * .3, cy - rayon * .3, rayon * .32, 0, Math.PI * 2); ctx.fillStyle = 'rgba(230,255,235,.7)'; ctx.fill(); }
+    } else {
+      ctx.fillStyle = fantome ? '#24533a' : '#14281c'; ctx.fill();
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Pastilles des banques (en-tete) et liste (etape 3)                  */
+/* ------------------------------------------------------------------ */
+function dessinerMiniature(canvas, grille) {
+  const ctx = canvas.getContext('2d'), s = canvas.width / N;
+  ctx.fillStyle = '#05090c'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#4dff8a';
+  for (let i = 0; i < N * N; i++) if (grille[i]) ctx.fillRect((i % N) * s, Math.floor(i / N) * s, Math.ceil(s), Math.ceil(s));
+}
+function imageRepresentative(b) {
+  let best = b.frames[0], score = -1;
+  for (const f of b.frames) { const n = P.compte(f.px), v = (n === N * N ? n / 4 : n) * Math.sqrt(f.rep); if (v > score) { score = v; best = f; } }
+  return best.px;
+}
+function afficherBanques() {
+  const zone = $('banques'); zone.innerHTML = '';
+  const liste = $('listeBanques'); liste.innerHTML = '';
+  etat.banques.forEach((b, i) => {
+    const deroule = P.deroulerBanque(b.frames, etat.reglages.remplissage);
+    const el = document.createElement('div');
+    el.className = 'banque' + (i === etat.b ? ' active' : '');
+    const bits = `<i class="${i >> 1 ? 'un' : 'zero'}">${i >> 1}</i> BANK0 <i class="${i & 1 ? 'un' : 'zero'}">${i & 1}</i>`;
+    el.innerHTML = `<canvas width="32" height="32"></canvas><div><div class="nom"></div><div class="bits">BANK1 ${bits}</div></div>`;
+    el.querySelector('.nom').textContent = `Banque ${i} · ${b.nom}`;
+    dessinerMiniature(el.querySelector('canvas'), imageRepresentative(b));
+    el.onclick = () => { arreter(); etat.b = i; etat.f = 0; toutRafraichir(); };
+    zone.appendChild(el);
+
+    const li = document.createElement('div'); li.className = 'ligne-banque';
+    li.innerHTML = `<canvas width="48" height="48"></canvas><div><input><small></small></div>`;
+    const inp = li.querySelector('input'); inp.value = b.nom;
+    inp.onchange = () => { memoriser(); b.nom = inp.value.trim() || `Animation ${i}`; afficherBanques(); sauverLocal(); };
+    li.querySelector('small').textContent =
+      `BANK1=${i >> 1} BANK0=${i & 1} · ${b.frames.length} frame(s) · ${Math.min(deroule.longueur, 256)} images = ${sec(Math.min(deroule.longueur, 256))} s` +
+      (deroule.tronque ? ' · coupée à 256 !' : '');
+    dessinerMiniature(li.querySelector('canvas'), imageRepresentative(b));
+    li.querySelector('canvas').onclick = () => { arreter(); etat.b = i; etat.f = 0; toutRafraichir(); };
+    liste.appendChild(li);
+  });
+  $('aideBanque').textContent = `Banque ${etat.b} · BANK1=${etat.b >> 1} BANK0=${etat.b & 1}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Editeur                                                             */
+/* ------------------------------------------------------------------ */
+const editeur = $('editeur');
+const gEd = geometrie(30, 8);
+editeur.width = editeur.height = gEd.cote;
+const ctxEd = editeur.getContext('2d');
+function dessinerEditeur(grille) {
+  const pel = $('pelure').checked && etat.f > 0 && !etat.lecture ? banque().frames[etat.f - 1].px : null;
+  dessinerLED(ctxEd, grille || frameCourante().px, gEd, { pelure: pel });
+}
+function celluleSous(ev) {
+  const rect = editeur.getBoundingClientRect(), k = editeur.width / rect.width;
+  const x = (ev.clientX - rect.left) * k, y = (ev.clientY - rect.top) * k;
+  const c = x < 8 * gEd.cellule ? Math.floor(x / gEd.cellule) : x < 8 * gEd.cellule + gEd.ecart ? -1 : Math.floor((x - gEd.ecart) / gEd.cellule);
+  const r = y < 8 * gEd.cellule ? Math.floor(y / gEd.cellule) : y < 8 * gEd.cellule + gEd.ecart ? -1 : Math.floor((y - gEd.ecart) / gEd.cellule);
+  return (r < 0 || c < 0 || r >= N || c >= N) ? null : [r, c];
+}
+let peinture = null;
+editeur.addEventListener('contextmenu', e => e.preventDefault());
+editeur.addEventListener('pointerdown', e => {
+  if (etat.lecture) arreter();
+  const cel = celluleSous(e); if (!cel) return;
+  memoriser();
+  const px = frameCourante().px, i = cel[0] * N + cel[1];
+  let v = etat.outil === 'gomme' || e.button === 2 ? 0 : 1;
+  if (v === 1 && px[i] && e.button === 0 && etat.outil === 'crayon' && !e.shiftKey) v = px[i] ? 0 : 1;   // clic sur une LED allumee : l'eteindre
+  peinture = v; px[i] = v;
+  editeur.setPointerCapture(e.pointerId);
+  dessinerEditeur(); rafraichirFrise(false);
+});
+editeur.addEventListener('pointermove', e => {
+  if (peinture === null) return;
+  const cel = celluleSous(e); if (!cel) return;
+  const px = frameCourante().px, i = cel[0] * N + cel[1];
+  if (px[i] !== peinture) { px[i] = peinture; dessinerEditeur(); }
+});
+const finPeinture = () => { if (peinture !== null) { peinture = null; rafraichirFrise(); afficherBanques(); verifier(); sauverLocal(); } };
+editeur.addEventListener('pointerup', finPeinture);
+editeur.addEventListener('pointercancel', finPeinture);
+
+function transformer(action) {
+  const g = frameCourante().px, n = P.vide();
+  const at = (r, c) => (r >= 0 && c >= 0 && r < N && c < N) ? g[r * N + c] : 0;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    let v;
+    switch (action) {
+      case 'gauche': v = at(r, c + 1); break;
+      case 'droite': v = at(r, c - 1); break;
+      case 'haut': v = at(r + 1, c); break;
+      case 'bas': v = at(r - 1, c); break;
+      case 'miroirH': v = at(r, N - 1 - c); break;
+      case 'miroirV': v = at(N - 1 - r, c); break;
+      case 'rotation': v = at(N - 1 - c, r); break;
+      case 'inverser': v = g[r * N + c] ^ 1; break;
+      case 'remplir': v = 1; break;
+      case 'effacer': v = 0; break;
+    }
+    n[r * N + c] = v;
+  }
+  memoriser(); frameCourante().px = n; apresModification();
+}
+document.querySelectorAll('[data-action]').forEach(b => b.onclick = () => {
+  arreter();
+  if (b.dataset.action === 'annuler') annuler(); else transformer(b.dataset.action);
+});
+document.querySelectorAll('[data-outil]').forEach(b => b.onclick = () => {
+  etat.outil = b.dataset.outil;
+  document.querySelectorAll('[data-outil]').forEach(x => x.classList.toggle('actif', x === b));
+});
+$('pelure').onchange = () => dessinerEditeur();
+
+/* ------------------------------------------------------------------ */
+/* Frise des frames                                                    */
+/* ------------------------------------------------------------------ */
+function rafraichirFrise(complet = true) {
+  const frise = $('frise');
+  if (!complet) {      // miniature courante seulement
+    const c = frise.querySelector(`.frame[data-i="${etat.f}"] canvas`);
+    if (c) dessinerLED(c.getContext('2d'), frameCourante().px, geometrie(4.5, 6), { lueur: false });
+    return;
+  }
+  frise.innerHTML = '';
+  const g = geometrie(4.5, 6);
+  banque().frames.forEach((f, i) => {
+    const el = document.createElement('div');
+    el.className = 'frame' + (i === etat.f ? ' sel' : ''); el.dataset.i = i;
+    el.innerHTML = `<canvas width="${g.cote}" height="${g.cote}"></canvas>
+      <div class="ligne"><span>#${i + 1}</span><span><input type="number" min="1" max="256" value="${f.rep}" title="Durée en images de 128 ms"> ×</span></div>
+      <div class="ligne"><span></span><span class="duree">${sec(f.rep)} s</span></div>
+      <div class="mini"><button title="Avancer" aria-label="Avancer">${icone('precedent')}</button><button title="Dupliquer" aria-label="Dupliquer">${icone('copie')}</button><button title="Supprimer" aria-label="Supprimer">${icone('fermer')}</button><button title="Reculer" aria-label="Reculer">${icone('suivant')}</button></div>`;
+    dessinerLED(el.querySelector('canvas').getContext('2d'), f.px, g, { lueur: false });
+    el.onclick = e => { if (e.target.closest('input,button')) return; arreter(); etat.f = i; rafraichirFrise(); dessinerEditeur(); };
+    const inp = el.querySelector('input');
+    inp.onchange = () => { memoriser(); f.rep = Math.max(1, Math.min(256, parseInt(inp.value, 10) || 1)); inp.value = f.rep; el.querySelector('.duree').textContent = sec(f.rep) + ' s'; resumer(); afficherBanques(); verifier(); sauverLocal(); };
+    const [avant, dup, sup, apres] = el.querySelectorAll('.mini button');
+    avant.onclick = () => deplacer(i, -1);
+    apres.onclick = () => deplacer(i, 1);
+    dup.onclick = () => { memoriser(); banque().frames.splice(i + 1, 0, { px: P.copie(f.px), rep: f.rep }); etat.f = i + 1; apresModification(); };
+    sup.onclick = () => {
+      memoriser();
+      if (banque().frames.length === 1) banque().frames[0] = { px: P.vide(), rep: f.rep };
+      else banque().frames.splice(i, 1);
+      etat.f = Math.min(etat.f, banque().frames.length - 1); apresModification();
+    };
+    frise.appendChild(el);
+  });
+  const aj = document.createElement('div'); aj.className = 'ajout';
+  aj.innerHTML = `${icone('plus')}<span>frame vide</span>${icone('copie')}<span>copie</span>`; aj.title = 'Clic : frame vide · Maj+clic : copie de la frame courante';
+  aj.onclick = e => {
+    memoriser();
+    const px = e.shiftKey ? P.copie(frameCourante().px) : P.vide();
+    banque().frames.splice(etat.f + 1, 0, { px, rep: frameCourante().rep });
+    etat.f++; apresModification();
+  };
+  frise.appendChild(aj);
+  const sel = frise.querySelector('.frame.sel'); if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  resumer();
+}
+function deplacer(i, d) {
+  const fr = banque().frames, j = i + d; if (j < 0 || j >= fr.length) return;
+  memoriser(); [fr[i], fr[j]] = [fr[j], fr[i]]; etat.f = j; apresModification();
+}
+function resumer() {
+  const d = P.deroulerBanque(banque().frames, etat.reglages.remplissage);
+  const lib = { boucle: 'répétée pour remplir les 256 images', tenir: 'dernière image tenue jusqu\'au bouclage', eteint: 'écran éteint jusqu\'au bouclage' }[d.mode];
+  $('resume').innerHTML = `<b>${banque().frames.length}</b> frame(s) · <b>${Math.min(d.longueur, 256)}</b> images de 128 ms = <b>${sec(Math.min(d.longueur, 256))} s</b> sur 32,77 s disponibles` +
+    (d.tronque ? ` · <span class="alerte">trop longue : coupée à 256 images</span>` : d.longueur < 256 ? ` · ${lib}` : '') +
+    `<br>Astuce : clic gauche allume/éteint, glisser pour peindre, clic droit efface. <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule.`;
+}
+function apresModification() { rafraichirFrise(); dessinerEditeur(); afficherBanques(); verifier(); sauverLocal(); }
+
+/* ------------------------------------------------------------------ */
+/* Lecture temps reel (comme le montage : 128 ms par image)            */
+/* ------------------------------------------------------------------ */
+function lire() {
+  if (etat.lecture) return arreter();
+  const d = P.deroulerBanque(banque().frames, etat.reglages.remplissage);
+  const indexFrame = [];
+  banque().frames.forEach((f, i) => { for (let k = 0; k < f.rep; k++) indexFrame.push(i); });
+  const total = Math.min(256, Math.max(d.longueur, 1));
+  const cycle = d.mode === 'boucle' ? total : 256;
+  let k = 0;
+  const t0 = performance.now();
+  const pas = () => {
+    k = Math.floor((performance.now() - t0) / P.DUREE_IMAGE_MS) % cycle;
+    dessinerLED(ctxEd, d.images[k], gEd);
+    $('progression').style.width = (100 * (k + 1) / cycle) + '%';
+    $('chrono').textContent = `${sec(k + 1)} s / ${sec(cycle)} s`;
+    const fi = k < indexFrame.length ? indexFrame[k] : -1;
+    document.querySelectorAll('.frame').forEach(el => el.classList.toggle('joue', +el.dataset.i === fi));
+  };
+  etat.lecture = setInterval(pas, 16); pas();
+  boutonIcone($('lire'), 'stop', 'Arrêter');
+}
+function arreter() {
+  if (!etat.lecture) return;
+  clearInterval(etat.lecture); etat.lecture = null;
+  boutonIcone($('lire'), 'lecture', 'Lire');
+  document.querySelectorAll('.frame.joue').forEach(el => el.classList.remove('joue'));
+  dessinerEditeur();
+}
+$('lire').onclick = lire;
+
+/* ------------------------------------------------------------------ */
+/* 1. Image : chargement, analyse, vues                                */
+/* ------------------------------------------------------------------ */
+const TAILLE_ANALYSE = 400;
+function chargerImageElement(img, nom) {
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  if (!W || !H) return toast('Image illisible');
+  const k = TAILLE_ANALYSE / Math.max(W, H);
+  const w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = k < 1 || Math.max(W, H) > 64;        // pixel-art : agrandi sans flou
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, w, h);
+  etat.image = { w, h, data: ctx.getImageData(0, 0, w, h).data, canvas: c, nom: nom || 'image' };
+  if (nom !== 'Dessin') etat.imageSource = { el: img, nom };
+  analyser();
+  ['versFrame', 'nouvelleFrame', 'genererAnim'].forEach(id => $(id).disabled = false);
+}
+function chargerFichier(fichier) {
+  if (!fichier || !/^image\//.test(fichier.type)) return toast('Ce fichier n\'est pas une image');
+  if (etat.onglet !== 'image') changerOnglet('image');
+  const url = URL.createObjectURL(fichier), img = new Image();
+  img.onload = () => { chargerImageElement(img, fichier.name); URL.revokeObjectURL(url); };
+  img.onerror = () => toast('Impossible de lire cette image');
+  img.src = url;
+}
+const depot = $('depot');
+depot.onclick = () => $('fichierImage').click();
+$('fichierImage').onchange = e => chargerFichier(e.target.files[0]);
+['dragenter', 'dragover'].forEach(t => depot.addEventListener(t, e => { e.preventDefault(); depot.classList.add('survol'); }));
+['dragleave', 'drop'].forEach(t => depot.addEventListener(t, e => { e.preventDefault(); depot.classList.remove('survol'); }));
+depot.addEventListener('drop', e => chargerFichier(e.dataTransfer.files[0]));
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) chargerFichier(e.dataTransfer.files[0]); });
+document.addEventListener('paste', e => {
+  const it = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith('image/'));
+  if (it) chargerFichier(it.getAsFile());
+});
+
+let minuterieAnalyse = null;
+function analyser() {
+  if (!etat.image) return;
+  clearTimeout(minuterieAnalyse);
+  minuterieAnalyse = setTimeout(() => {
+    etat.resultat = P.analyserImage(etat.image, etat.options);
+    dessinerAnalyse();
+  }, 60);
+}
+function dessinerAnalyse() {
+  const r = etat.resultat, im = etat.image;
+  const cv = $('vueAnalyse'), ctx = cv.getContext('2d');
+  const k = Math.min(cv.width / im.w, cv.height / im.h), ox = (cv.width - im.w * k) / 2, oy = (cv.height - im.h * k) / 2;
+  ctx.fillStyle = '#0a1015'; ctx.fillRect(0, 0, cv.width, cv.height);
+  // damier sous l'image (transparence)
+  ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, im.w * k, im.h * k); ctx.clip();
+  for (let y = 0; y < cv.height; y += 10) for (let x = 0; x < cv.width; x += 10) { ctx.fillStyle = ((x + y) / 10) % 2 ? '#2a333b' : '#1e262d'; ctx.fillRect(x, y, 10, 10); }
+  ctx.restore();
+  ctx.globalAlpha = 0.55; ctx.drawImage(im.canvas, ox, oy, im.w * k, im.h * k); ctx.globalAlpha = 1;
+  // contour de l'objet et details
+  const ov = ctx.createImageData(im.w, im.h), d = ov.data, { masque, detailPx, w, h } = r;
+  if (!r.photo || r.mode === 'details' || r.mode === 'silhouette' || r.mode === 'contour') {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (detailPx[i]) { d[i * 4] = 255; d[i * 4 + 1] = 181; d[i * 4 + 2] = 71; d[i * 4 + 3] = 170; }
+      else if (masque[i]) {
+        const bordObj = x === 0 || y === 0 || x === w - 1 || y === h - 1 || !masque[i - 1] || !masque[i + 1] || !masque[i - w] || !masque[i + w];
+        if (bordObj) { d[i * 4] = 47; d[i * 4 + 1] = 255; d[i * 4 + 2] = 122; d[i * 4 + 3] = 255; }
+        else { d[i * 4] = 47; d[i * 4 + 1] = 224; d[i * 4 + 2] = 122; d[i * 4 + 3] = 60; }
+      }
+    }
+  }
+  const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h; tmp.getContext('2d').putImageData(ov, 0, 0);
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(tmp, ox, oy, w * k, h * k); ctx.imageSmoothingEnabled = true;
+  // cadrage 16x16
+  const c = r.cadre;
+  ctx.strokeStyle = 'rgba(79,179,255,.35)'; ctx.lineWidth = 1;
+  for (let i = 1; i < N; i++) {
+    ctx.beginPath(); ctx.moveTo(ox + (c.bx + i * c.sx) * k, oy + c.by * k); ctx.lineTo(ox + (c.bx + i * c.sx) * k, oy + (c.by + N * c.sy) * k); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ox + c.bx * k, oy + (c.by + i * c.sy) * k); ctx.lineTo(ox + (c.bx + N * c.sx) * k, oy + (c.by + i * c.sy) * k); ctx.stroke();
+  }
+  ctx.strokeStyle = '#4fb3ff'; ctx.lineWidth = 2;
+  ctx.strokeRect(ox + c.bx * k, oy + c.by * k, N * c.sx * k, N * c.sy * k);
+  // rendu LED
+  dessinerPixels(r);
+  // constat
+  const nomsModes = { fidele: 'pixelisation fidèle', details: 'silhouette + détails', silhouette: 'silhouette pleine', contour: 'contours', trame: 'tramage', lumiere: 'zones claires' };
+  const hex = '#' + r.fond.map(v => v.toString(16).padStart(2, '0')).join('');
+  const src = { alpha: 'transparence de l\'image', fond: `fond ${r.fondUniforme ? 'uni' : 'varié'} <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${hex};vertical-align:-1px"></span> ${hex}`, sombre: 'objet sombre', clair: 'objet clair' }[r.source];
+  $('constat').innerHTML = r.photo && (r.mode === 'trame' || r.mode === 'lumiere')
+    ? `<b>Photo ou scène sans fond uni</b> : rendu « ${nomsModes[r.mode]} ». Pour isoler un objet, choisissez « Objet sombre » ou « Objet clair ».<br><b>${r.leds}</b> LED allumées sur 256.`
+    : `Objet isolé par ${src} : <b>${(r.fractionObjet * 100).toFixed(0)} %</b> de l'image · <b>${r.details}</b> LED de détail · rendu <b>${nomsModes[r.mode]}</b> · <b>${r.leds}</b> LED allumées.`;
+  $('legendeLED').textContent = `Rendu sur les 4 matrices · ${r.leds} LED` + (r.fidelite != null ? ` · fidélité ${(r.fidelite * 100).toFixed(0)} %` : '');
+  if (r.mode === 'fidele') {
+    const quoi = { objet: 'l\'objet', clair: 'les zones claires', sombre: 'les zones sombres' }[r.allumer];
+    $('constat').innerHTML = `<b>Pixelisation fidèle</b> : ${r.cadrage === 'image' ? 'image entière' : 'cadrage sur l\'objet'}, LED allumées pour ${quoi}`
+      + (r.photo ? ' (photo ou scène sans fond uni)' : ` · objet isolé par ${src}`)
+      + `.<br>Ressemblance avec l'image : <b>${(r.fidelite * 100).toFixed(0)} %</b> · <b>${r.leds}</b> LED allumées sur 256`
+      + (r.details ? ` · <b>${r.details}</b> LED éteintes pour les détails` : '') + '.';
+  }
+  demarrerApercu();
+}
+/* Apercu anime : l'animation de construction est definie des que l'image est
+   analysee et jouee en boucle sur la vue LED, a la vitesse du montage. */
+function demarrerApercu() {
+  const r = etat.resultat; if (!r) return;
+  clearInterval(etat.apercu); etat.apercu = null;
+  const ctx = $('vueLED').getContext('2d'), gLED = geometrie(17.75, 16);
+  const fidel = r.fidelite != null ? ` · fidélité ${(r.fidelite * 100).toFixed(0)} %` : '';
+  etat.animImage = P.genererAnimation(r.grille, $('typeAnim').value);
+  const fr = etat.animImage, total = fr.reduce((s, f) => s + f.rep, 0);
+  const nom = $('typeAnim').selectedOptions[0].textContent.replace(/ \(.*\)$/, '');
+  $('resumeAnim').textContent = `${fr.length} frames · ${total} images de 128 ms = ${sec(total)} s`;
+  if (!$('apercuAnime').checked) {
+    dessinerLED(ctx, r.grille, gLED);
+    $('legendeLED').textContent = `Rendu sur les 4 matrices · ${r.leds} LED` + fidel; return;
+  }
+  const images = []; fr.forEach(f => { for (let k = 0; k < f.rep; k++) images.push(f.px); });
+  const t0 = performance.now(); let dernier = -1;
+  const pas = () => {
+    const k = Math.floor((performance.now() - t0) / P.DUREE_IMAGE_MS) % images.length;
+    if (k === dernier) return; dernier = k;
+    dessinerLED(ctx, images[k], gLED);
+    $('legendeLED').textContent = `Aperçu « ${nom} » · ${sec(k + 1)} / ${sec(images.length)} s` + fidel;
+  };
+  etat.apercu = setInterval(pas, 30); pas();
+}
+// image pixelisee 16x16 : couleur moyenne de chaque case du cadrage
+function dessinerPixels(r) {
+  const cv = $('vuePixels'), ctx = cv.getContext('2d'), t = cv.width / N;
+  ctx.fillStyle = '#0a1015'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!r.pixels) {
+    ctx.fillStyle = '#4b6273'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Disponible en pixelisation fidèle', cv.width / 2, cv.height / 2);
+    $('legendePixels').textContent = 'Image pixelisée 16×16'; return;
+  }
+  for (let i = 0; i < N * N; i++) {
+    const p = r.pixels.subarray(i * 3, i * 3 + 3);
+    ctx.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`;
+    ctx.fillRect((i % N) * t, Math.floor(i / N) * t, Math.ceil(t), Math.ceil(t));
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1;
+  for (let k = 1; k < N; k++) { ctx.beginPath(); ctx.moveTo(k * t, 0); ctx.lineTo(k * t, cv.height); ctx.moveTo(0, k * t); ctx.lineTo(cv.width, k * t); ctx.stroke(); }
+  $('legendePixels').textContent = 'Image pixelisée 16×16 (référence)';
+}
+
+// reglages d'analyse
+const CLES_OPTIONS = ['mode', 'cadrage', 'allumer', 'contours', 'lissage', 'source', 'sensibilite', 'remplissage', 'detail', 'marge', 'alignement', 'traitsFins', 'ombres', 'nettoyer', 'proportions', 'inverser'];
+function afficherValeurs() {
+  $('v_sensibilite').textContent = (etat.options.sensibilite > 0 ? '+' : '') + etat.options.sensibilite;
+  $('v_remplissage').textContent = etat.options.remplissage + ' %';
+  $('v_detail').textContent = etat.options.detail + ' %';
+  $('v_marge').textContent = etat.options.marge + ' LED';
+  $('v_contours').textContent = etat.options.contours + ' %';
+  $('v_lissage').textContent = etat.options.lissage + ' %';
+}
+CLES_OPTIONS.forEach(k => {
+  const el = $('o_' + k);
+  if (el.type === 'checkbox') el.checked = !!etat.options[k]; else el.value = etat.options[k];
+  el.addEventListener('input', () => {
+    etat.options[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
+    afficherValeurs(); analyser();
+  });
+});
+afficherValeurs();
+
+$('versFrame').onclick = () => { if (!etat.resultat) return; arreter(); memoriser(); frameCourante().px = P.copie(etat.resultat.grille); apresModification(); toast('Image placée dans la frame #' + (etat.f + 1)); };
+$('nouvelleFrame').onclick = () => {
+  if (!etat.resultat) return; arreter(); memoriser();
+  banque().frames.splice(etat.f + 1, 0, { px: P.copie(etat.resultat.grille), rep: 16 }); etat.f++; apresModification();
+  toast('Nouvelle frame ajoutée');
+};
+for (const [k, v] of Object.entries(P.ANIMATIONS)) {
+  const o = document.createElement('option'); o.value = k;
+  o.textContent = v.replace('Trace', 'Tracé').replace('Eclosion', 'Éclosion'); $('typeAnim').appendChild(o);
+}
+$('typeAnim').value = 'construction';
+$('typeAnim').addEventListener('change', demarrerApercu);
+$('apercuAnime').addEventListener('change', demarrerApercu);
+$('genererAnim').onclick = () => {
+  if (!etat.resultat) return;
+  const fr = P.genererAnimation(etat.resultat.grille, $('typeAnim').value);
+  placerDansBanque(fr, (etat.image.nom || 'Image').replace(/\.[a-z0-9]+$/i, '').slice(0, 24), $('animAjouter').checked);
+};
+
+/* ------------------------------------------------------------------ */
+/* Placement d'une animation dans la banque courante (commun)          */
+/* ------------------------------------------------------------------ */
+function placerDansBanque(fr, nom, ajouter) {
+  if (!fr || !fr.length) return toast('Rien à placer');
+  arreter(); memoriser();
+  fr = fr.map(f => ({ px: P.copie(f.px), rep: f.rep }));
+  if (ajouter) { banque().frames.push(...fr); etat.f = banque().frames.length - fr.length; }
+  else { banque().frames = fr; etat.f = 0; if (nom) banque().nom = nom.slice(0, 28); }
+  apresModification();
+  const n = fr.reduce((s, f) => s + f.rep, 0);
+  toast(`Placé dans la banque ${etat.b} : ${fr.length} frames, ${sec(n)} s — prêt pour l'export EPROM`);
+  lire();
+}
+/* Lecture en boucle d'une suite de frames sur un canevas, a la vitesse du montage */
+const minuteriesApercu = {};
+function jouerApercu(cle, canvas, frames, legende, prefixe) {
+  clearInterval(minuteriesApercu[cle]);
+  const ctx = canvas.getContext('2d'), g = geometrie(17.75, 16);
+  const images = []; frames.forEach(f => { for (let k = 0; k < f.rep; k++) images.push(f.px); });
+  if (!images.length) { dessinerLED(ctx, P.vide(), g); legende.textContent = prefixe; return; }
+  const t0 = performance.now(); let dernier = -1;
+  const pas = () => {
+    const k = Math.floor((performance.now() - t0) / P.DUREE_IMAGE_MS) % images.length;
+    if (k === dernier) return; dernier = k;
+    dessinerLED(ctx, images[k], g);
+    legende.textContent = `${prefixe} · ${sec(k + 1)} / ${sec(images.length)} s`;
+  };
+  minuteriesApercu[cle] = setInterval(pas, 30); pas();
+}
+
+/* ------------------------------------------------------------------ */
+/* Onglets de la colonne 1 : image, dessin, texte, emojis              */
+/* ------------------------------------------------------------------ */
+const TITRES_ONGLETS = {
+  image: ['Analyser une image', 'glisser, cliquer ou <kbd>Ctrl</kbd>+<kbd>V</kbd>'],
+  dessin: ['Dessiner un motif', 'pixelisé automatiquement'],
+  texte: ['Écrire un texte', 'toutes les lettres, chiffres et accents'],
+  emoji: ['Émojis d\'expression', '16 visages en 16×16'],
+};
+function changerOnglet(o) {
+  etat.onglet = o;
+  document.querySelectorAll('.onglet').forEach(b => b.classList.toggle('actif', b.dataset.onglet === o));
+  document.querySelectorAll('[data-p]').forEach(el => { el.hidden = !el.dataset.p.split(' ').includes(o); });
+  $('titreSource').textContent = TITRES_ONGLETS[o][0]; $('aideSource').innerHTML = TITRES_ONGLETS[o][1];
+  if (o === 'image' && etat.imageSource && etat.image && etat.image.nom === 'Dessin') chargerImageElement(etat.imageSource.el, etat.imageSource.nom);
+  if (o === 'dessin' && !dessinVide()) pixeliserDessin();
+  if (o === 'texte') majTexte();
+  if (o === 'emoji') majEmojis();
+}
+document.querySelectorAll('.onglet').forEach(b => b.onclick = () => changerOnglet(b.dataset.onglet));
+
+/* ---------------------------- Dessin libre ---------------------------- */
+const toile = $('toile'), ctxT = toile.getContext('2d');
+const dessin = { outil: 'crayon', annulations: [], trace: null };
+function effacerToile() { ctxT.fillStyle = '#fff'; ctxT.fillRect(0, 0, toile.width, toile.height); }
+effacerToile();
+function dessinVide() {
+  const d = ctxT.getImageData(0, 0, toile.width, toile.height).data;
+  for (let i = 0; i < d.length; i += 16) if (d[i] < 200) return false;
+  return true;
+}
+let minuterieDessin = null;
+function pixeliserDessin() {
+  clearTimeout(minuterieDessin);
+  minuterieDessin = setTimeout(() => {
+    if (dessinVide()) return;
+    chargerImageElement(toile, 'Dessin');
+  }, 120);
+}
+function posToile(e) {
+  const r = toile.getBoundingClientRect();
+  return [(e.clientX - r.left) * toile.width / r.width, (e.clientY - r.top) * toile.height / r.height];
+}
+function formeToile(a, b) {
+  const t = dessin.trace, pleine = $('formesPleines').checked;
+  ctxT.putImageData(t.instantane, 0, 0);
+  ctxT.strokeStyle = ctxT.fillStyle = '#000'; ctxT.lineWidth = +$('epaisseur').value; ctxT.lineCap = ctxT.lineJoin = 'round';
+  ctxT.beginPath();
+  if (dessin.outil === 'ligne') { ctxT.moveTo(t.x0, t.y0); ctxT.lineTo(a, b); ctxT.stroke(); return; }
+  if (dessin.outil === 'rect') ctxT.rect(Math.min(t.x0, a), Math.min(t.y0, b), Math.abs(a - t.x0), Math.abs(b - t.y0));
+  else ctxT.ellipse((t.x0 + a) / 2, (t.y0 + b) / 2, Math.abs(a - t.x0) / 2, Math.abs(b - t.y0) / 2, 0, 0, 2 * Math.PI);
+  pleine ? ctxT.fill() : ctxT.stroke();
+}
+toile.addEventListener('pointerdown', e => {
+  e.preventDefault(); toile.setPointerCapture(e.pointerId);
+  const [x, y] = posToile(e), instantane = ctxT.getImageData(0, 0, toile.width, toile.height);
+  dessin.annulations.push(instantane); if (dessin.annulations.length > 30) dessin.annulations.shift();
+  dessin.trace = { x0: x, y0: y, x, y, instantane, gomme: e.button === 2 || dessin.outil === 'gomme' };
+  if (dessin.outil === 'crayon' || dessin.outil === 'gomme' || e.button === 2) {
+    ctxT.fillStyle = dessin.trace.gomme ? '#fff' : '#000';
+    ctxT.beginPath(); ctxT.arc(x, y, +$('epaisseur').value / 2, 0, 2 * Math.PI); ctxT.fill();
+  }
+});
+toile.addEventListener('pointermove', e => {
+  const t = dessin.trace; if (!t) return;
+  const [x, y] = posToile(e);
+  if (dessin.outil === 'crayon' || t.gomme) {
+    ctxT.strokeStyle = t.gomme ? '#fff' : '#000'; ctxT.lineWidth = +$('epaisseur').value; ctxT.lineCap = ctxT.lineJoin = 'round';
+    ctxT.beginPath(); ctxT.moveTo(t.x, t.y); ctxT.lineTo(x, y); ctxT.stroke();
+  } else formeToile(x, y);
+  t.x = x; t.y = y;
+});
+const finTrace = () => { if (!dessin.trace) return; dessin.trace = null; pixeliserDessin(); };
+toile.addEventListener('pointerup', finTrace);
+toile.addEventListener('pointercancel', finTrace);
+toile.addEventListener('contextmenu', e => e.preventDefault());
+document.querySelectorAll('[data-pinceau]').forEach(b => b.onclick = () => {
+  dessin.outil = b.dataset.pinceau;
+  document.querySelectorAll('[data-pinceau]').forEach(x => x.classList.toggle('actif', x === b));
+});
+$('dessinAnnuler').onclick = () => { const s = dessin.annulations.pop(); if (!s) return toast('Rien à annuler'); ctxT.putImageData(s, 0, 0); pixeliserDessin(); };
+$('dessinEffacer').onclick = () => { dessin.annulations.push(ctxT.getImageData(0, 0, toile.width, toile.height)); effacerToile(); toast('Dessin effacé'); };
+const majEpaisseur = () => { $('v_epaisseur').textContent = (+$('epaisseur').value * 16 / toile.width).toFixed(1).replace('.', ',') + ' LED'; };
+$('epaisseur').oninput = majEpaisseur; majEpaisseur();
+$('grilleGuide').onchange = () => { $('grilleGuideCalque').hidden = !$('grilleGuide').checked; };
+
+/* ------------------------------- Texte -------------------------------- */
+for (const [k, v] of Object.entries(P.STYLES_TEXTE)) $('texteStyle').add(new Option(v, k));
+for (const [k, v] of Object.entries(P.EFFETS_TEXTE)) $('texteEffet').add(new Option(v, k));
+P.EMOJIS.forEach(e => {
+  const b = document.createElement('button'); b.textContent = e.car; b.title = e.titre;
+  b.onclick = () => {
+    const t = $('texteSaisie'), a = t.selectionStart, z = t.selectionEnd;
+    t.value = t.value.slice(0, a) + e.car + t.value.slice(z); t.focus(); t.selectionStart = t.selectionEnd = a + e.car.length; majTexte();
+  };
+  $('paletteTexte').appendChild(b);
+});
+document.querySelectorAll('[data-texte]').forEach(b => b.onclick = () => { $('texteSaisie').value = b.dataset.texte; majTexte(); });
+['texteSaisie', 'texteStyle', 'texteEffet', 'texteVitesse', 'texteDuree'].forEach(id => $(id).addEventListener('input', () => majTexte()));
+function majTexte() {
+  const effet = $('texteEffet').value;
+  $('lblVitesse').hidden = effet !== 'defilement'; $('lblDuree').hidden = effet === 'defilement';
+  const r = P.animationTexte($('texteSaisie').value, { style: $('texteStyle').value, effet, vitesse: $('texteVitesse').value, duree: $('texteDuree').value });
+  etat.animTexte = r;
+  jouerApercu('texte', $('apercuTexte'), r.frames, $('legendeTexte'), 'Aperçu sur les 4 matrices');
+  const info = $('infoTexte');
+  info.classList.toggle('alerte', r.trop || r.inconnus.length > 0);
+  if (!r.elements) { info.textContent = 'Tapez un mot ou une phrase.'; $('placerTexte').disabled = true; return; }
+  let h = `<b>${r.elements}</b> caractères · <b>${r.frames.length}</b> frames · <b>${r.images}</b> images = <b>${sec(r.images)} s</b>`;
+  h += effet === 'defilement' ? ` · défilement de <b>${r.vitesse}</b> colonne${r.vitesse > 1 ? 's' : ''} par image` : ` · <b>${r.duree}</b> images par lettre`;
+  if (r.trop) h += `<br>${icone('avertissement')} Trop long pour une banque (${sec(r.images)} s > ${sec(P.IMAGES_PAR_BANQUE)} s) : raccourcissez le texte, accélérez, ou répartissez-le sur deux banques.`;
+  if (r.inconnus.length) h += `<br>${icone('avertissement')} Caractères non affichables ignorés : ${r.inconnus.map(c => `« ${c} »`).join(' ')}`;
+  info.innerHTML = h; $('placerTexte').disabled = r.trop;
+}
+$('placerTexte').onclick = () => {
+  const r = etat.animTexte; if (!r || r.trop) return;
+  placerDansBanque(r.frames, 'Texte « ' + $('texteSaisie').value.trim().slice(0, 18) + ' »', $('texteAjouter').checked);
+};
+
+/* ------------------------------- Emojis ------------------------------- */
+etat.sequenceEmojis = ['content'];
+for (const [k, v] of Object.entries(P.ANIMATIONS)) $('emojiEffet').add(new Option(v.replace('Trace', 'Tracé').replace('Eclosion', 'Éclosion'), k));
+$('emojiEffet').value = 'construction';
+P.EMOJIS.forEach(e => {
+  const d = document.createElement('div'); d.className = 'carte-emoji'; d.dataset.nom = e.nom; d.title = e.titre + ' ' + e.car;
+  const c = document.createElement('canvas'); c.width = c.height = 120;
+  dessinerLED(c.getContext('2d'), e.grille, geometrie(7, 8));
+  d.append(c, e.titre);
+  d.onclick = () => { etat.sequenceEmojis.push(e.nom); majEmojis(); };
+  $('galerieEmojis').appendChild(d);
+});
+['emojiEffet', 'emojiMaintien'].forEach(id => $(id).addEventListener('input', () => majEmojis()));
+function majEmojis() {
+  const seq = etat.sequenceEmojis, parNom = Object.fromEntries(P.EMOJIS.map(e => [e.nom, e]));
+  document.querySelectorAll('.carte-emoji').forEach(d => d.classList.toggle('choisi', seq.includes(d.dataset.nom)));
+  const s = $('sequenceEmojis'); s.innerHTML = seq.length ? 'Séquence :' : 'Aucun émoji choisi : cliquez sur un visage.';
+  seq.forEach((n, i) => {
+    const p = document.createElement('span'); p.className = 'puce'; p.textContent = `${i + 1}. ${parNom[n].car} ${parNom[n].titre}`;
+    const x = document.createElement('button'); x.innerHTML = icone('fermer'); x.title = 'Retirer'; x.setAttribute('aria-label', `Retirer ${parNom[n].titre}`);
+    x.onclick = () => { seq.splice(i, 1); majEmojis(); };
+    p.appendChild(x); s.appendChild(p);
+  });
+  if (seq.length > 1) { const v = document.createElement('button'); v.className = 'btn'; v.textContent = 'Vider'; v.onclick = () => { seq.length = 0; majEmojis(); }; s.appendChild(v); }
+  const r = P.enchainerAnimations(seq.map(n => parNom[n].grille), $('emojiEffet').value, +$('emojiMaintien').value);
+  etat.animEmoji = r;
+  jouerApercu('emoji', $('apercuEmoji'), r.frames, $('legendeEmoji'), 'Aperçu sur les 4 matrices');
+  const info = $('infoEmoji'); info.classList.toggle('alerte', r.trop);
+  info.innerHTML = !seq.length ? 'Choisissez au moins une expression.'
+    : `<b>${seq.length}</b> émoji${seq.length > 1 ? 's' : ''} · <b>${r.frames.length}</b> frames · <b>${r.images}</b> images = <b>${sec(r.images)} s</b>`
+      + (r.trop ? `<br>${icone('avertissement')} Trop long pour une banque (${sec(P.IMAGES_PAR_BANQUE)} s maximum) : retirez un émoji, réduisez le maintien ou choisissez une animation plus courte.` : '');
+  $('placerEmoji').disabled = !seq.length || r.trop;
+}
+$('placerEmoji').onclick = () => {
+  const r = etat.animEmoji; if (!r || r.trop) return;
+  const parNom = Object.fromEntries(P.EMOJIS.map(e => [e.nom, e]));
+  placerDansBanque(r.frames, 'Émojis ' + etat.sequenceEmojis.map(n => parNom[n].car).join(''), $('emojiAjouter').checked);
+};
+
+/* Exemples dessines dans le navigateur */
+function exemple(nom) {
+  const S = 400, c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d');
+  const fond = (a, b) => { const g = x.createLinearGradient(0, 0, 0, S); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, S, S); };
+  if (nom === 'croix') {
+    fond('#f4f6f7', '#d9dee2');
+    const croix = (m, couleur) => { x.fillStyle = couleur; x.fillRect(140 + m, 40 + m, 120 - 2 * m, 320 - 2 * m); x.fillRect(40 + m, 140 + m, 320 - 2 * m, 120 - 2 * m); };
+    x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 24; x.shadowOffsetX = 10; x.shadowOffsetY = 12; croix(0, '#0a8f3c'); x.restore();
+    croix(10, '#16b04f'); croix(30, '#3fd170');
+  } else if (nom === 'caducee') {
+    fond('#fbf8ef', '#efe7d2');
+    x.fillStyle = '#6b4423'; x.fillRect(188, 40, 24, 330); x.beginPath(); x.arc(200, 40, 22, 0, 7); x.fill();
+    x.strokeStyle = '#1f8a4c'; x.lineWidth = 20; x.lineCap = 'round'; x.beginPath();
+    for (let t = 0; t <= 1.0001; t += 0.01) { const px = 200 + 80 * Math.sin(t * Math.PI * 4.4), py = 345 - t * 255; t ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.stroke(); x.fillStyle = '#1f8a4c'; x.beginPath(); x.ellipse(200 + 80 * Math.sin(4.4 * Math.PI), 82, 26, 18, -0.3, 0, 7); x.fill();
+    x.fillStyle = '#fbf8ef'; x.beginPath(); x.arc(208 + 80 * Math.sin(4.4 * Math.PI), 77, 5, 0, 7); x.fill();
+  } else if (nom === 'gelule') {
+    fond('#e3effa', '#c8dcf0');
+    x.translate(200, 200); x.rotate(-0.6);
+    const capsule = () => { x.beginPath(); x.moveTo(-100, -55); x.lineTo(100, -55); x.arc(100, 0, 55, -Math.PI / 2, Math.PI / 2); x.lineTo(-100, 55); x.arc(-100, 0, 55, Math.PI / 2, Math.PI * 1.5); x.closePath(); };
+    x.save(); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 18; x.shadowOffsetY = 10; capsule(); x.fillStyle = '#fff'; x.fill(); x.restore();
+    x.save(); capsule(); x.clip(); x.fillStyle = '#e23a4a'; x.fillRect(-160, -60, 160, 120); x.fillStyle = '#fafafa'; x.fillRect(0, -60, 160, 120); x.restore();
+    x.fillStyle = '#7a8590'; x.fillRect(-3, -55, 6, 110);
+  } else if (nom === 'coeur') {
+    fond('#ffffff', '#f3f3f3'); x.fillStyle = '#d4183a'; x.beginPath();
+    for (let i = 0; i <= 200; i++) { const t = i / 200 * Math.PI * 2, px = 200 + 10 * 16 * Math.pow(Math.sin(t), 3), py = 190 - 10 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.fill();
+  } else if (nom === 'visage') {
+    fond('#fafafa', '#eeeeee'); x.fillStyle = '#ffcd2e'; x.strokeStyle = '#7a5200'; x.lineWidth = 6;
+    x.beginPath(); x.arc(200, 200, 170, 0, 7); x.fill(); x.stroke();
+    x.fillStyle = '#2a1e14'; x.beginPath(); x.ellipse(145, 150, 24, 40, 0, 0, 7); x.ellipse(255, 150, 24, 40, 0, 0, 7); x.fill();
+    x.strokeStyle = '#2a1e14'; x.lineWidth = 22; x.lineCap = 'round'; x.beginPath(); x.arc(200, 215, 95, 0.25 * Math.PI, 0.75 * Math.PI); x.stroke();
+  }
+  chargerImageElement(c, { croix: 'Croix', caducee: 'Caducée', gelule: 'Gélule', coeur: 'Cœur', visage: 'Visage' }[nom]);
+}
+document.querySelectorAll('[data-exemple]').forEach(b => b.onclick = () => exemple(b.dataset.exemple));
+
+/* ------------------------------------------------------------------ */
+/* 3. EPROM                                                            */
+/* ------------------------------------------------------------------ */
+function construire() {
+  const banques = etat.banques.map(b => P.deroulerBanque(b.frames, etat.reglages.remplissage).images);
+  const roms = P.construireEprom(banques, etat.reglages);
+  return { roms, banques };
+}
+function verifier() {
+  const { roms, banques } = construire();
+  const err = P.verifierEprom(roms, banques, etat.reglages);
+  const v = $('verif');
+  v.className = 'verif ' + (err ? 'ko' : 'ok');
+  v.innerHTML = err
+    ? `${icone('erreur')} ${err} image(s) ne correspondent pas après relecture du montage simulé.`
+    : `${icone('valide')} Auto-vérification : le montage simulé (compteur → EPROM → matrices) affiche exactement les 4 × 256 images. Fichiers de 8 192 octets prêts pour les 27C64.`;
+  return err;
+}
+function telecharger(nom, donnees, type = 'application/octet-stream') {
+  const url = URL.createObjectURL(new Blob([donnees], { type }));
+  const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+}
+function lisezmoi() {
+  const l = ['PharmaLED Studio - EPROM du feu de pharmacie 16x16 (montage v2)', '',
+    'Fichiers : TL.BIN (U1), TR.BIN (U2), BL.BIN (U3), BR.BIN (U4), ROW.BIN (U5) - 27C64, 8192 octets.',
+    'Les .HEX (Intel HEX) contiennent les memes donnees.', '',
+    'Installation : copier ces fichiers dans feu_pharmacie_v2/eproms/ (remplacer),',
+    'puis lancer la simulation dans Proteus.', '', 'Choix de l\'animation :'];
+  etat.banques.forEach((b, i) => {
+    const d = P.deroulerBanque(b.frames, etat.reglages.remplissage);
+    l.push(`  BANK1=${i >> 1} BANK0=${i & 1} : ${b.nom} (${Math.min(256, d.longueur)} images, ${sec(Math.min(256, d.longueur))} s)`);
+  });
+  const m = etat.reglages.miroir;
+  l.push('', `Reglages : miroirs TL=${m.TL || '-'} TR=${m.TR || '-'} BL=${m.BL || '-'} BR=${m.BR || '-'}` +
+    (etat.reglages.flipX ? ', flip X' : '') + (etat.reglages.flipY ? ', flip Y' : '') + (etat.reglages.transpose ? ', transpose' : '') +
+    (etat.reglages.colsActiveBas ? ', colonnes actives a 0' : '') + (etat.reglages.lignesActiveHaut ? ', lignes actives a 1' : ''));
+  l.push('Le fichier projet_pharmaled.json se rouvre dans PharmaLED Studio (bouton "Ouvrir un projet").');
+  return l.join('\r\n') + '\r\n';
+}
+$('telechargerZip').onclick = () => {
+  if (verifier()) return toast('Vérification en échec : export annulé');
+  const { roms } = construire(), enc = new TextEncoder(), f = [];
+  for (const n of NOMS_FICHIERS) f.push({ nom: n + '.BIN', donnees: roms[n] });
+  for (const n of NOMS_FICHIERS) f.push({ nom: n + '.HEX', donnees: enc.encode(P.intelHex(roms[n])) });
+  f.push({ nom: 'projet_pharmaled.json', donnees: enc.encode(JSON.stringify(serialiser())) });
+  f.push({ nom: 'LISEZMOI.txt', donnees: enc.encode(lisezmoi()) });
+  telecharger('eproms_feu_pharmacie.zip', P.creerZip(f), 'application/zip');
+  toast('EPROM téléchargées : décompressez-les dans feu_pharmacie_v2/eproms/');
+};
+NOMS_FICHIERS.forEach(n => {
+  const b = document.createElement('button'); b.className = 'btn'; b.textContent = n + '.BIN';
+  b.title = { TL: 'U1 - matrice haut gauche', TR: 'U2 - haut droite', BL: 'U3 - bas gauche', BR: 'U4 - bas droite', ROW: 'U5 - lignes' }[n];
+  b.onclick = () => telecharger(n + '.BIN', construire().roms[n]);
+  $('fichiers').appendChild(b);
+});
+
+// reglages du montage
+const OPTIONS_MIROIR = [['', 'normale'], ['x', 'miroir X'], ['y', 'miroir Y'], ['xy', 'rotation 180°']];
+const LIB_BLOC = { TL: 'X haut gauche (U1)', TR: 'X haut droite (U2)', BL: 'X bas gauche (U3)', BR: 'X bas droite (U4)' };
+function afficherReglages() {
+  const z = $('miroirs'); z.innerHTML = '';
+  for (const bloc of Object.keys(P.BLOCS)) {
+    const l = document.createElement('label'); l.textContent = 'Matrice ' + LIB_BLOC[bloc];
+    const s = document.createElement('select');
+    OPTIONS_MIROIR.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; s.appendChild(o); });
+    s.value = etat.reglages.miroir[bloc] || '';
+    s.onchange = () => { etat.reglages.miroir[bloc] = s.value; verifier(); sauverLocal(); };
+    l.appendChild(s); z.appendChild(l);
+  }
+  for (const k of ['flipX', 'flipY', 'transpose', 'colsActiveBas', 'lignesActiveHaut']) {
+    const el = $('r_' + k); el.checked = !!etat.reglages[k];
+    el.onchange = () => { etat.reglages[k] = el.checked; verifier(); sauverLocal(); };
+  }
+  $('remplissage').value = etat.reglages.remplissage;
+}
+$('remplissage').onchange = e => { etat.reglages.remplissage = e.target.value; resumer(); afficherBanques(); verifier(); sauverLocal(); };
+$('reglagesDefaut').onclick = () => {
+  const r = etat.reglages.remplissage;
+  etat.reglages = JSON.parse(JSON.stringify(P.REGLAGES_DEFAUT)); etat.reglages.remplissage = r;
+  afficherReglages(); verifier(); sauverLocal(); toast('Réglages du montage v2 rétablis');
+};
+
+// import / projet
+$('importerBin').onclick = () => $('fichierBin').click();
+$('fichierBin').onchange = async e => {
+  const roms = {};
+  for (const f of e.target.files) {
+    const m = f.name.toUpperCase().match(/^(TL|TR|BL|BR|ROW)\b/);
+    if (m) roms[m[1]] = new Uint8Array(await f.arrayBuffer());
+  }
+  e.target.value = '';
+  const manque = ['TL', 'TR', 'BL', 'BR'].filter(n => !roms[n] || roms[n].length < 8192);
+  if (manque.length) return toast('Il manque : ' + manque.join(', ') + '.BIN (8 192 octets)');
+  if (!confirm('Remplacer les 4 animations par le contenu de ces EPROM ?')) return;
+  memoriser();
+  const fr = P.decoderBanques(roms, etat.reglages);
+  fr.forEach((frames, i) => { etat.banques[i].frames = frames; etat.banques[i].nom = 'EPROM importée ' + i; });
+  etat.f = 0; toutRafraichir(); toast('EPROM importées et décodées');
+};
+$('sauverProjet').onclick = () => telecharger('projet_pharmaled.json', JSON.stringify(serialiser(), null, 1), 'application/json');
+$('ouvrirProjet').onclick = () => $('fichierProjet').click();
+$('fichierProjet').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { charger(JSON.parse(await f.text())); etat.historique = []; toutRafraichir(); toast('Projet ouvert'); }
+  catch (err) { toast(err.message); }
+};
+$('reinitialiser').onclick = () => {
+  if (!confirm('Remplacer les 4 banques par les animations d\'origine (croix, serpent, texte, mire) ?')) return;
+  arreter(); etat.banques = banquesDepuisDefauts(); etat.b = 0; etat.f = 0; etat.historique = []; toutRafraichir();
+};
+
+/* ------------------------------------------------------------------ */
+/* Clavier et demarrage                                                */
+/* ------------------------------------------------------------------ */
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, select, textarea')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); arreter(); annuler(); }
+  else if (e.key === ' ') { e.preventDefault(); lire(); }
+  else if (e.key === 'ArrowRight' && !e.ctrlKey) { arreter(); etat.f = Math.min(banque().frames.length - 1, etat.f + 1); rafraichirFrise(); dessinerEditeur(); }
+  else if (e.key === 'ArrowLeft' && !e.ctrlKey) { arreter(); etat.f = Math.max(0, etat.f - 1); rafraichirFrise(); dessinerEditeur(); }
+});
+const themeToggle = $('themeToggle');
+const themeStockee = localStorage.getItem('pharmaled-theme');
+if (themeStockee) document.documentElement.dataset.theme = themeStockee;
+function actualiserTheme() {
+  const sombre = document.documentElement.dataset.theme === 'dark';
+  boutonIcone(themeToggle, sombre ? 'soleil' : 'lune', '');
+  themeToggle.title = sombre ? 'Passer au thème clair' : 'Passer au thème sombre';
+  themeToggle.setAttribute('aria-label', themeToggle.title);
+}
+themeToggle.onclick = () => {
+  const sombre = document.documentElement.dataset.theme === 'dark';
+  document.documentElement.dataset.theme = sombre ? 'light' : 'dark';
+  localStorage.setItem('pharmaled-theme', document.documentElement.dataset.theme);
+  actualiserTheme();
+};
+actualiserTheme();
+const pages = ['creation', 'animation', 'export'];
+function afficherPage() {
+  const nom = location.hash.slice(1);
+  const page = pages.includes(nom) ? nom : 'creation';
+  document.querySelectorAll('.page-espace').forEach(section => {
+    section.hidden = section.id !== 'page-' + page;
+  });
+  document.querySelectorAll('[data-page]').forEach(lien => {
+    if (lien.dataset.page === page) lien.setAttribute('aria-current', 'page');
+    else lien.removeAttribute('aria-current');
+  });
+  if (page !== 'animation') arreter();
+  document.title = ({ creation: 'Création', animation: 'Animation', export: 'Export EPROM' })[page] + ' · PharmaLED Studio';
+}
+window.addEventListener('hashchange', afficherPage);
+afficherPage();
+function toutRafraichir() { afficherReglages(); afficherBanques(); rafraichirFrise(); dessinerEditeur(); verifier(); sauverLocal(); }
+
+try {
+  const s = localStorage.getItem(CLE_STOCKAGE);
+  if (s) charger(JSON.parse(s)); else etat.banques = banquesDepuisDefauts();
+} catch (e) { etat.banques = banquesDepuisDefauts(); }
+toutRafraichir();
+// apercu vide
+dessinerLED($('vueLED').getContext('2d'), P.vide(), geometrie(17.75, 16));
+{ const c = $('vueAnalyse').getContext('2d'); c.fillStyle = '#0a1015'; c.fillRect(0, 0, 300, 300); c.fillStyle = '#4b6273'; c.font = '13px sans-serif'; c.textAlign = 'center'; c.fillText('L\'analyse de l\'image apparaîtra ici', 150, 150); }
+{ const c = $('vuePixels').getContext('2d'); c.fillStyle = '#0a1015'; c.fillRect(0, 0, 300, 300); c.fillStyle = '#4b6273'; c.font = '13px sans-serif'; c.textAlign = 'center'; c.fillText('Image pixelisée 16×16', 150, 150); }
+// adresse de demonstration : ?demo=croix&anim=contour&f=12
+const prm = new URLSearchParams(location.search);
+if (prm.get('onglet')) {
+  if (prm.get('texte') != null) $('texteSaisie').value = prm.get('texte');
+  if (prm.get('effet')) $('texteEffet').value = prm.get('effet');
+  if (prm.get('emojis')) etat.sequenceEmojis = prm.get('emojis').split(',');
+  if (prm.get('trace')) {   // dessin de demonstration : maison au trait
+    ctxT.strokeStyle = '#000'; ctxT.lineWidth = 14; ctxT.lineJoin = ctxT.lineCap = 'round';
+    ctxT.strokeRect(90, 190, 220, 160); ctxT.beginPath(); ctxT.moveTo(70, 200); ctxT.lineTo(200, 70); ctxT.lineTo(330, 200); ctxT.stroke();
+    ctxT.strokeRect(175, 270, 50, 80); ctxT.fillRect(115, 220, 40, 35);
+  }
+  changerOnglet(prm.get('onglet'));
+}
+if (prm.get('demo')) {
+  exemple(prm.get('demo'));
+  if (prm.get('anim')) setTimeout(() => {
+    $('typeAnim').value = prm.get('anim'); $('genererAnim').click(); arreter();
+    etat.f = Math.min(+prm.get('f') || 0, banque().frames.length - 1); rafraichirFrise(); dessinerEditeur();
+  }, 400);
+}
+window.PharmaLEDApp = { etat, exemple, construire, verifier };
+})();
+</script>
+</body>
+</html>

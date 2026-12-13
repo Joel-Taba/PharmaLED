@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PharmaLED Studio</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="logo"></div>
+  <div>
+    <h1>Pharma<span>LED</span> Studio</h1>
+    <div class="sous-titre">Concevez, animez et exportez votre écran LED 16×16</div>
+  </div>
+  <nav class="etapes" aria-label="Navigation principale">
+    <a class="etape" href="#creation" data-page="creation"><b>1</b>Création</a>
+    <a class="etape" href="#animation" data-page="animation"><b>2</b>Animation</a>
+    <a class="etape" href="#export" data-page="export"><b>3</b>Export EPROM</a>
+  </nav>
+  <button class="theme-toggle" id="themeToggle" type="button" aria-label="Changer de thème" title="Changer de thème"></button>
+</header>
+
+<div class="banques" id="banques"></div>
+
+<main>
+  <!-- ================= 1. IMAGE ================= -->
+  <section class="col-image page-espace" id="page-creation" aria-label="Création">
+    <div class="page-intro"><span>ESPACE DE CRÉATION</span><h2>Donnez forme à vos idées.</h2><p>Importez une image, dessinez un motif ou créez un message pour votre écran.</p></div>
+    <div class="carte">
+      <div class="titre-carte"><div class="num">1</div><h2 id="titreSource">Analyser une image</h2><span class="aide" id="aideSource">glisser, cliquer ou <kbd>Ctrl</kbd>+<kbd>V</kbd></span></div>
+      <div class="onglets" id="onglets">
+        <button class="onglet actif" data-onglet="image">Image</button>
+        <button class="onglet" data-onglet="dessin">Dessin</button>
+        <button class="onglet" data-onglet="texte">Texte</button>
+        <button class="onglet" data-onglet="emoji">Émojis</button>
+      </div>
+      <div data-p="image">
+      <div class="depot" id="depot">
+        <strong>Déposez une image ici</strong><br>PNG, JPG, GIF, SVG, WebP… L'objet est détecté et cadré automatiquement.
+        <input type="file" id="fichierImage" accept="image/*" hidden>
+      </div>
+      <div class="exemples">Exemples :
+        <button class="btn" data-exemple="croix">Croix</button>
+        <button class="btn" data-exemple="caducee">Caducée</button>
+        <button class="btn" data-exemple="gelule">Gélule</button>
+        <button class="btn" data-exemple="coeur">Cœur</button>
+        <button class="btn" data-exemple="visage">Visage</button>
+      </div>
+      </div>
+
+      <!-- ---------- Dessin libre ---------- -->
+      <div data-p="dessin" hidden>
+        <div class="outils-dessin">
+          <div class="groupe">
+            <button class="btn actif" data-pinceau="crayon" title="Dessin à main levée">Crayon</button>
+            <button class="btn" data-pinceau="gomme" title="Effacer">Gomme</button>
+            <button class="btn" data-pinceau="ligne" title="Trait droit">Trait</button>
+            <button class="btn" data-pinceau="rect" title="Rectangle">Rectangle</button>
+            <button class="btn" data-pinceau="ellipse" title="Cercle / ellipse">Cercle</button>
+          </div>
+          <div class="groupe">
+            <button class="btn" id="dessinAnnuler" title="Annuler le dernier trait">Annuler</button>
+            <button class="btn danger" id="dessinEffacer">Tout effacer</button>
+          </div>
+        </div>
+        <div class="outils-dessin">
+          <label class="taille">Épaisseur <span class="val" id="v_epaisseur"></span>
+            <input type="range" id="epaisseur" min="4" max="60" step="1" value="22"></label>
+          <label class="cases" style="margin:0"><input type="checkbox" id="formesPleines">Formes pleines</label>
+          <label class="cases" style="margin:0"><input type="checkbox" id="grilleGuide" checked>Grille 16×16</label>
+        </div>
+        <div class="zone-dessin"><canvas id="toile" width="400" height="400"></canvas><div class="grille-guide" id="grilleGuideCalque"></div></div>
+        <div class="aide-anim">Dessinez en noir sur blanc. Le motif est pixelisé dès que vous levez le crayon, puis son animation est créée automatiquement.</div>
+      </div>
+
+      <div data-p="image dessin">
+      <div class="vues">
+        <div class="vue"><canvas id="vueAnalyse" width="300" height="300"></canvas>
+          <div class="legende"><span class="m">■ objet</span> · <span class="d">■ détails</span> · <span class="c">□ cadrage 16×16</span></div></div>
+        <div class="vue"><canvas id="vueLED" width="300" height="300"></canvas>
+          <div class="legende" id="legendeLED">Rendu sur les 4 matrices</div></div>
+        <div class="vue"><canvas id="vuePixels" width="300" height="300"></canvas>
+          <div class="legende" id="legendePixels">Image pixelisée 16×16</div></div>
+      </div>
+      <div class="constat" id="constat">Aucune image chargée.</div>
+
+      <div class="reglages">
+        <label>Rendu
+          <select id="o_mode">
+            <option value="auto">Automatique (pixelisation fidèle)</option>
+            <option value="fidele">Pixelisation fidèle</option>
+            <option value="details">Silhouette + détails</option>
+            <option value="silhouette">Silhouette pleine</option>
+            <option value="contour">Contours</option>
+            <option value="lumiere">Zones claires (photo)</option>
+            <option value="trame">Tramage (photo)</option>
+          </select></label>
+        <label>Objet à isoler
+          <select id="o_source">
+            <option value="auto">Automatique</option>
+            <option value="fond">Différent du fond</option>
+            <option value="sombre">Objet sombre</option>
+            <option value="clair">Objet clair</option>
+          </select></label>
+        <label>Cadrage
+          <select id="o_cadrage">
+            <option value="auto">Automatique</option>
+            <option value="objet">Sur l'objet</option>
+            <option value="image">Image entière</option>
+          </select></label>
+        <label>LED allumées pour
+          <select id="o_allumer">
+            <option value="auto">Automatique</option>
+            <option value="objet">L'objet</option>
+            <option value="clair">Les zones claires</option>
+            <option value="sombre">Les zones sombres</option>
+          </select></label>
+        <label>Netteté des contours <span class="val" id="v_contours"></span>
+          <input type="range" id="o_contours" min="0" max="100" step="5"></label>
+        <label>Nuances (tramage) <span class="val" id="v_lissage"></span>
+          <input type="range" id="o_lissage" min="0" max="100" step="5"></label>
+        <label>Sensibilité de détection <span class="val" id="v_sensibilite"></span>
+          <input type="range" id="o_sensibilite" min="-100" max="100" step="5"></label>
+        <label>Seuil d'allumage / densité <span class="val" id="v_remplissage"></span>
+          <input type="range" id="o_remplissage" min="15" max="85" step="5"></label>
+        <label>Niveau de détails <span class="val" id="v_detail"></span>
+          <input type="range" id="o_detail" min="0" max="100" step="5"></label>
+        <label>Marge autour de l'objet <span class="val" id="v_marge"></span>
+          <input type="range" id="o_marge" min="0" max="3" step="1"></label>
+      </div>
+      <div class="cases">
+        <label><input type="checkbox" id="o_alignement">Calage auto sur la grille</label>
+        <label><input type="checkbox" id="o_traitsFins">Garder les traits fins</label>
+        <label><input type="checkbox" id="o_ombres">Ignorer les ombres</label>
+        <label><input type="checkbox" id="o_nettoyer">Supprimer les points isolés</label>
+        <label><input type="checkbox" id="o_proportions">Garder les proportions</label>
+        <label><input type="checkbox" id="o_inverser">Inverser</label>
+      </div>
+      <div class="rangee">
+        <button class="btn principal" id="versFrame" disabled>Placer dans la frame</button>
+        <button class="btn" id="nouvelleFrame" disabled>+ Nouvelle frame</button>
+      </div>
+      <div class="separateur"></div>
+      <div class="sous-titre-carte">Animer l'image</div>
+      <div class="rangee">
+        <select id="typeAnim" class="btn" style="flex:1"></select>
+      </div>
+      <div class="aide-anim" id="resumeAnim">L'animation est définie automatiquement dès qu'une image est analysée.</div>
+      <div class="rangee">
+        <label class="cases" style="margin:0"><input type="checkbox" id="apercuAnime" checked>Aperçu animé sur la vue LED</label>
+      </div>
+      <div class="rangee">
+        <label class="cases" style="margin:0"><input type="checkbox" id="animAjouter">Ajouter à la suite (sinon remplace la banque)</label>
+      </div>
+      <div class="rangee"><button class="btn ambre pleine" id="genererAnim" disabled>Placer l'animation dans la banque</button></div>
+      </div>
+
+      <!-- ---------- Texte ---------- -->
+      <div data-p="texte" hidden>
+        <textarea id="texteSaisie" rows="2" spellcheck="false">Pharmacie de garde ♥</textarea>
+        <div class="exemples">Remplir :
+          <button class="btn" data-texte="ABCDEFGHIJKLMNOPQRSTUVWXYZ">Alphabet A→Z</button>
+          <button class="btn" data-texte="0123456789">Chiffres</button>
+          <button class="btn" data-texte="ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆ">Accents</button>
+          <button class="btn" data-texte=".,!?'&quot;-+:;/()&amp;@#%=*_<>€°♥">Symboles</button>
+          <button class="btn" data-texte="OUVERT 24H/24 🙂">Exemple</button>
+        </div>
+        <div class="palette-emojis" id="paletteTexte" title="Cliquez pour insérer l'émoji dans le texte"></div>
+        <div class="reglages">
+          <label>Police <select id="texteStyle"></select></label>
+          <label>Animation <select id="texteEffet"></select></label>
+          <label id="lblVitesse">Vitesse du défilement
+            <select id="texteVitesse">
+              <option value="auto">Automatique (tient dans la banque)</option>
+              <option value="1">1 colonne / image (lent)</option>
+              <option value="2">2 colonnes / image</option>
+              <option value="3">3 colonnes / image</option>
+              <option value="4">4 colonnes / image (rapide)</option>
+            </select></label>
+          <label id="lblDuree" hidden>Durée de chaque lettre
+            <select id="texteDuree">
+              <option value="auto">Automatique (tient dans la banque)</option>
+              <option value="4">4 images (0,5 s)</option>
+              <option value="8">8 images (1 s)</option>
+              <option value="12">12 images (1,5 s)</option>
+              <option value="16">16 images (2 s)</option>
+            </select></label>
+        </div>
+        <div class="apercu-bloc">
+          <canvas id="apercuTexte" width="300" height="300"></canvas>
+          <div class="legende" id="legendeTexte"></div>
+        </div>
+        <div class="constat" id="infoTexte"></div>
+        <div class="rangee"><label class="cases" style="margin:0"><input type="checkbox" id="texteAjouter">Ajouter à la suite (sinon remplace la banque)</label></div>
+        <div class="rangee"><button class="btn ambre pleine" id="placerTexte">Placer le texte dans la banque</button></div>
+      </div>
+
+      <!-- ---------- Emojis ---------- -->
+      <div data-p="emoji" hidden>
+        <div class="aide-anim">Cliquez sur une ou plusieurs expressions : elles s'enchaînent dans l'ordre choisi.</div>
+        <div class="galerie-emojis" id="galerieEmojis"></div>
+        <div class="sequence" id="sequenceEmojis"></div>
+        <div class="reglages">
+          <label>Animation de chaque émoji <select id="emojiEffet"></select></label>
+          <label>Maintien de l'émoji complet
+            <select id="emojiMaintien">
+              <option value="8">1 s</option><option value="16" selected>2 s</option><option value="24">3 s</option><option value="40">5 s</option>
+            </select></label>
+        </div>
+        <div class="apercu-bloc">
+          <canvas id="apercuEmoji" width="300" height="300"></canvas>
+          <div class="legende" id="legendeEmoji"></div>
+        </div>
+        <div class="constat" id="infoEmoji"></div>
+        <div class="rangee"><label class="cases" style="margin:0"><input type="checkbox" id="emojiAjouter">Ajouter à la suite (sinon remplace la banque)</label></div>
+        <div class="rangee"><button class="btn ambre pleine" id="placerEmoji">Placer les émojis dans la banque</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 2. ANIMATION ================= -->
+  <section class="col-anim page-espace" id="page-animation" aria-label="Animation">
+    <div class="page-intro"><span>ESPACE D’ANIMATION</span><h2>Animez votre création.</h2><p>Modifiez les images de la banque sélectionnée et prévisualisez votre animation.</p></div>
+    <div class="carte">
+      <div class="titre-carte"><div class="num">2</div><h2>Éditer l'animation</h2><span class="aide" id="aideBanque"></span></div>
+      <div class="outils">
+        <div class="groupe">
+          <button class="btn actif" data-outil="crayon" title="Allumer (clic gauche)">Crayon</button>
+          <button class="btn" data-outil="gomme" title="Éteindre (clic droit aussi)">Gomme</button>
+        </div>
+        <div class="groupe">
+          <button class="btn" data-action="gauche" title="Décaler à gauche">←</button>
+          <button class="btn" data-action="haut" title="Décaler en haut">↑</button>
+          <button class="btn" data-action="bas" title="Décaler en bas">↓</button>
+          <button class="btn" data-action="droite" title="Décaler à droite">→</button>
+        </div>
+        <div class="groupe">
+          <button class="btn" data-action="miroirH" title="Miroir gauche/droite">⇋</button>
+          <button class="btn" data-action="miroirV" title="Miroir haut/bas">⇵</button>
+          <button class="btn" data-action="rotation" title="Rotation 90°">↻</button>
+        </div>
+        <button class="btn" data-action="inverser">Inverser</button>
+        <button class="btn" data-action="remplir">Tout allumer</button>
+        <button class="btn danger" data-action="effacer">Effacer</button>
+        <button class="btn" data-action="annuler" title="Ctrl+Z">Annuler</button>
+        <label class="cases" style="margin:0 0 0 4px"><input type="checkbox" id="pelure">Pelure d'oignon</label>
+      </div>
+      <div class="ecran"><canvas id="editeur"></canvas></div>
+      <div class="lecture">
+        <button class="btn principal" id="lire">Lire</button>
+        <div class="barre"><div id="progression"></div></div>
+        <div class="chrono" id="chrono">0,00 s / 0,00 s</div>
+      </div>
+      <div class="frise" id="frise"></div>
+      <div class="resume" id="resume"></div>
+    </div>
+  </section>
+
+  <!-- ================= 3. EPROM ================= -->
+  <section class="col-eprom page-espace" id="page-export" aria-label="Export EPROM">
+    <div class="page-intro"><span>ESPACE D’EXPORT</span><h2>Votre projet, prêt à prendre vie.</h2><p>Vérifiez vos banques et préparez les fichiers pour votre montage.</p></div>
+    <div class="carte">
+      <div class="titre-carte"><div class="num">3</div><h2>Générer les EPROM</h2></div>
+      <div class="sous-titre-carte">Les 4 animations (interrupteurs BANK1 / BANK0)</div>
+      <div class="liste-banques" id="listeBanques"></div>
+      <label class="champ">Si l'animation fait moins de 256 images (32,8 s)
+        <select id="remplissage">
+          <option value="auto">Automatique (boucle si possible, sinon tenir la dernière image)</option>
+          <option value="boucle">Répéter l'animation</option>
+          <option value="tenir">Tenir la dernière image</option>
+          <option value="eteint">Écran éteint jusqu'au bouclage</option>
+        </select></label>
+      <details class="montage">
+        <summary>Câblage du montage (orientation, polarité)</summary>
+        <div class="miroirs" id="miroirs"></div>
+        <div class="cases">
+          <label><input type="checkbox" id="r_flipX">Miroir X dans chaque matrice</label>
+          <label><input type="checkbox" id="r_flipY">Miroir Y dans chaque matrice</label>
+          <label><input type="checkbox" id="r_transpose">Lignes ↔ colonnes</label>
+          <label><input type="checkbox" id="r_colsActiveBas">Colonnes actives à 0</label>
+          <label><input type="checkbox" id="r_lignesActiveHaut">Lignes actives à 1</label>
+        </div>
+        <button class="btn" id="reglagesDefaut">Réglages du montage v2</button>
+      </details>
+      <div class="verif" id="verif">…</div>
+      <button class="btn principal pleine" id="telechargerZip">Télécharger les 5 EPROM (.zip)</button>
+      <div class="fichiers" id="fichiers"></div>
+      <div class="separateur"></div>
+      <div class="rangee">
+        <button class="btn" id="importerBin">Importer des .BIN</button>
+        <button class="btn" id="sauverProjet">Enregistrer le projet</button>
+        <button class="btn" id="ouvrirProjet">Ouvrir un projet</button>
+        <button class="btn danger" id="reinitialiser">Animations d'origine</button>
+        <input type="file" id="fichierBin" accept=".bin,.BIN" multiple hidden>
+        <input type="file" id="fichierProjet" accept=".json,application/json" hidden>
+      </div>
+      <div class="separateur"></div>
+      <div class="sous-titre-carte">Charger dans Proteus</div>
+      <ol class="marche">
+        <li>Décompressez le .zip dans <code>feu_pharmacie_v2/eproms/</code> et remplacez <code>TL.BIN</code> … <code>ROW.BIN</code>.</li>
+        <li>Ouvrez <code>feu_pharmacie_v2/proteus/Matrice LED.pdsprj</code>, puis lancez la simulation : les EPROM sont relues au démarrage.</li>
+        <li>Choisissez l'animation avec <b>BANK1</b> et <b>BANK0</b> (voir les pastilles ci-dessus). <b>RST</b> 1 puis 0 la fait repartir du début.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+<footer>PharmaLED Studio · écran 16×16 = 4 × MATRIX-8X8-GREEN · 1 image = 128 ms à 1 kHz · 4 banques × 256 images · tout fonctionne hors ligne</footer>
+<div class="toast" id="toast"></div>
+
+<script>/*CORE*/</script>
+<script>const DEFAUTS = /*DEFAUTS*/;</script>
+<script>/*APP*/</script>
+</body>
+</html>
