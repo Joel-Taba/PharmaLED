@@ -1,19 +1,143 @@
 /* PharmaLED Studio - coeur de calcul (sans interface).
+ * - CŒUR : grille 16x16 -> octets -> fichier feu_pharmacie_8192.bin (montage de l'équipe)
  * - Analyse d'image : fond, silhouette, contours, details -> grille 16x16
  * - Animations generees a partir d'une grille
- * - Construction / verification / decodage des EPROM du montage v2
- * Utilisable dans le navigateur et sous Node (tests).
+ * - Effets, scénario de scènes, budget de 256 images, projets
+ * Utilisable dans le navigateur et sous Node (tests : node tests/test_coeur.js).
  */
 'use strict';
 const N = 16;                 // ecran 16x16
-const IMAGES_PAR_BANQUE = 256; // A3-A10 des EPROM de colonnes
-const DUREE_IMAGE_MS = 128;    // 1 kHz : 16 balayages de 8 lignes
-const BLOCS = { TL: [0, 0], TR: [0, 8], BL: [8, 0], BR: [8, 8] };
+
+/* Cadence du montage (projet Proteus) : horloge 1000 Hz ; U4 (numéro d'image) avance à chaque
+ * front descendant de Q4 de U1, soit toutes les 2^5 = 32 horloges. Durées : à calculer d'ici. */
+const HORLOGE_HZ = 1000;
+const HORLOGES_PAR_IMAGE = 32;                                  // 4 balayages de 8 lignes
+const DUREE_IMAGE_MS = HORLOGES_PAR_IMAGE * 1000 / HORLOGE_HZ;  // 32 ms
+const IMAGES_MAX = 256;                                         // A3..A10 : 8 bits d'image
+const BUDGET_MS = IMAGES_MAX * DUREE_IMAGE_MS;                  // 8192 ms = 8,19 s, puis tout recommence
+
+/* ================================================================== */
+/* CŒUR : grille 16×16 -> octets -> fichier de 8192 octets             */
+/* ================================================================== */
+/* Le montage (projet Proteus circuit/pharmacieV2___.pdsprj) :
+ *  - le compteur U1 donne la LIGNE (AD0..AD2 -> A0..A2) ; le 74HC138 allume cette ligne
+ *    (L0..L7, active à 0) sur les 4 matrices en même temps ;
+ *  - le compteur U4 donne le numéro d'IMAGE (AD3..AD10 -> A3..A10), 0 à 255 ;
+ *  - les 4 EPROM 27C64 lisent le MÊME fichier ; A12 A11, câblés en dur, donnent la ZONE
+ *    de 2 Ko propre à chaque matrice ;
+ *  - l'octet lu = les 8 colonnes de la ligne : D0..D7 -> colonnes C1..C8, bit à 1 = LED allumée.
+ *
+ * Donc, pour une LED de l'écran :  matrice -> zone ; ligne de la matrice -> A0..A2 ;
+ * image -> A3..A10 ; colonne de la matrice -> numéro du bit D0..D7.
+ *      adresse = zone × 2048 + image × 8 + ligne        (= zone<<11 | image<<3 | ligne)
+ */
+const TAILLE_ZONE = 2048;                       // 256 images × 8 lignes
+const TAILLE_FICHIER = 4 * TAILLE_ZONE;         // 8192 octets = une 27C64
+const MATRICES = [                              // ligne0 / colonne0 : coin de la matrice sur l'écran 16×16
+  { nom: 'TL', position: 'haut gauche', zone: 0, ligne0: 0, colonne0: 0, eprom: 'U7', colonnes: 'N' },
+  { nom: 'TR', position: 'haut droite', zone: 1, ligne0: 0, colonne0: 8, eprom: 'U2', colonnes: 'M' },
+  { nom: 'BL', position: 'bas gauche',  zone: 2, ligne0: 8, colonne0: 0, eprom: 'U6', colonnes: 'P' },
+  { nom: 'BR', position: 'bas droite',  zone: 3, ligne0: 8, colonne0: 8, eprom: 'U8', colonnes: 'O' },
+];
+const ZONES_FICHIER_UNIQUE = Object.fromEntries(MATRICES.map(m => [m.nom, m.zone]));
+
+/* Adresse, dans le fichier, de l'octet (zone, image, ligne). */
+function adresse(zone, image, ligne) {
+  return zone * TAILLE_ZONE + image * 8 + ligne;
+}
+
+/* Réglages d'orientation : (ligne, colonne) dans la matrice -> (ligne, colonne) réelles.
+ * L'orientation validée dans Proteus le 13/12/2026 est « aucun miroir » : rien ne change. */
+function orienter(r, c, bloc, s) {
+  if (s.transpose) [r, c] = [c, r];
+  if (s.flipY) r = 7 - r;
+  if (s.flipX) c = 7 - c;
+  const m = (s.miroir && s.miroir[bloc]) || '';
+  if (m.includes('y')) r = 7 - r;
+  if (m.includes('x')) c = 7 - c;
+  return [r, c];
+}
+
+/* L'octet d'une ligne d'une matrice : bit k (Dk) = LED de la colonne C(k+1). */
+function octetDeLigne(grille, matrice, ligne, s) {
+  let octet = 0;
+  for (let bit = 0; bit < 8; bit++) {
+    const [r, c] = orienter(ligne, bit, matrice.nom, s);
+    if (grille[(matrice.ligne0 + r) * N + matrice.colonne0 + c]) octet |= 1 << bit;
+  }
+  return s.colsActiveBas ? octet ^ 0xFF : octet;
+}
+
+/* Le fichier complet : pour chaque matrice, chaque image, chaque ligne, un octet.
+ * images : les 256 grilles 16×16 de l'animation, dans l'ordre du compteur. */
+function construireFichierUnique(images, s) {
+  const bin = new Uint8Array(TAILLE_FICHIER);
+  for (const m of MATRICES)
+    for (let image = 0; image < IMAGES_MAX; image++)
+      for (let ligne = 0; ligne < 8; ligne++)
+        bin[adresse(m.zone, image, ligne)] = octetDeLigne(images[image], m, ligne, s);
+  return bin;
+}
+
+/* Chemin inverse : rejoue compteurs -> 74HC138 -> 4 EPROM -> matrices pour une image. */
+function decoderFichierUnique(bin, image, s) {
+  const vu = vide(), allume = s.colsActiveBas ? 0 : 1;
+  for (const m of MATRICES)
+    for (let ligne = 0; ligne < 8; ligne++) {
+      const octet = bin[adresse(m.zone, image, ligne)];
+      for (let bit = 0; bit < 8; bit++) {
+        if (((octet >> bit) & 1) !== allume) continue;
+        const [r, c] = orienter(ligne, bit, m.nom, s);
+        vu[(m.ligne0 + r) * N + m.colonne0 + c] = 1;
+      }
+    }
+  return vu;
+}
+
+/* Cohérence interne : relit chaque image et la compare à l'image voulue.
+ * Encodage et décodage utilisent la même fonction orienter : cela prouve que le fichier
+ * est cohérent, PAS qu'il s'affichera correctement (seul un test dans Proteus le prouve). */
+function verifierFichierUnique(bin, images, s) {
+  let erreurs = 0;
+  for (let image = 0; image < IMAGES_MAX; image++)
+    if (!egal(decoderFichierUnique(bin, image, s), images[image])) erreurs++;
+  return erreurs;
+}
+
+/* Fichiers de test pour Proteus. Ils passent par construireFichierUnique avec les réglages
+ * en cours : ils éprouvent donc toute la chaîne. Sans miroir, ils sont identiques aux
+ * fichiers de référence de tests/ (vérifié par tests/test_coeur.js). */
+
+/* Orientation : dans chaque matrice, une barre de 4 LED en colonne C1 (lignes 0 à 3) et, sur
+ * la ligne 0 à partir de C3, autant de LED que le numéro de la matrice (1 à 4). */
+function imageTestOrientation() {
+  const g = vide();
+  MATRICES.forEach((m, z) => {
+    for (let r = 0; r < 4; r++) g[(m.ligne0 + r) * N + m.colonne0] = 1;
+    for (let k = 0; k <= z; k++) g[m.ligne0 * N + m.colonne0 + 2 + k] = 1;
+  });
+  return g;
+}
+/* Compteur : l'image n affiche n en binaire sur les lignes 0 et 1 de la matrice haut gauche
+ * (bit 7 à gauche) ; la ligne 15 de l'écran (ligne 7 des matrices du bas) est allumée en repère. */
+function imageTestCompteur(n) {
+  const g = vide();
+  for (let c = 0; c < 8; c++) if ((n >> (7 - c)) & 1) g[c] = g[N + c] = 1;
+  for (let c = 0; c < N; c++) g[15 * N + c] = 1;
+  return g;
+}
+const fichierTestOrientation = s => construireFichierUnique(Array.from({ length: IMAGES_MAX }, imageTestOrientation), s);
+const fichierTestCompteur = s => construireFichierUnique(Array.from({ length: IMAGES_MAX }, (_, n) => imageTestCompteur(n)), s);
+/* ================================ fin du CŒUR ====================== */
+
+/* Orientation validée dans Proteus 8.13 le 13/12/2026 (tests/test_orientation_8192.bin) :
+ * L0 = ligne du haut, D0 = colonne de gauche, aucun miroir sur les 4 matrices.
+ * VERSION_REGLAGES marque les projets enregistrés après cette validation. */
+const VERSION_REGLAGES = 2;
 const REGLAGES_DEFAUT = {
-  miroir: { TL: 'xy', TR: 'y', BL: 'x', BR: '' },   // matrices retournees sur le schema
+  miroir: { TL: '', TR: '', BL: '', BR: '' },
   flipX: false, flipY: false, transpose: false,
-  colsActiveBas: false, lignesActiveHaut: false,
-  remplissage: 'auto',
+  colsActiveBas: false,
 };
 
 /* ------------------------------------------------------------------ */
@@ -457,7 +581,7 @@ function analyserImage(img, opts) {
         details = epaissir(detailPx);
       }
       const vDet = Math.max(0, 1 - o.detail / 45);     // 50 % : details nettement eteints
-      for (let i = 0; i < P; i++) T[i] = forme[i] ? (details[i] && masque[i] ? vDet : (details[i] ? vDet : 1)) : 0;
+      for (let i = 0; i < P; i++) T[i] = forme[i] ? (details[i] ? vDet : 1) : 0;   // détail : LED atténuée
     } else {
       // photo : contraste renforce autour du seuil clair / sombre (moins de grain)
       const lo = percentile(gris, 0.02), hi = Math.max(lo + 1, percentile(gris, 0.98)), v = new Float32Array(P);
@@ -648,19 +772,26 @@ function analyserImage(img, opts) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Animations generees                                                 */
+/* Effets : un visuel 16×16 -> une suite d'images                      */
 /* ------------------------------------------------------------------ */
-const ANIMATIONS = {
-  construction: 'Construction progressive (comme la croix)',
-  dessin: 'Dessin point par point (comme le serpent)',
-  fixe: 'Image fixe',
-  contour: 'Trace du contour puis remplissage',
-  balayage: 'Apparition ligne par ligne',
-  centre: 'Eclosion depuis le centre',
-  clignote: 'Clignotement',
-  defile: 'Entree par la droite, sortie par la gauche',
-  pulse: 'Battement (contour / plein)',
-};
+/* Vocabulaire (docs/vision_appli.md) : une IMAGE dure 32 ms ; une ÉTAPE est une grille tenue
+ * pendant un certain nombre d'images ; un EFFET transforme un visuel en une suite d'images
+ * dont on choisit la durée (en images). */
+const etape = (grille, images = 1) => ({ grille, images });
+function deplier(etapes) {                       // étapes -> liste d'images
+  const out = [];
+  for (const e of etapes) for (let k = 0; k < e.images; k++) out.push(e.grille);
+  return out;
+}
+/* Ramène une suite d'étapes à exactement n images, dans l'ordre et en gardant les proportions.
+ * La première et la dernière image sont toujours conservées. */
+function reechantillonner(etapes, n) {
+  const suite = deplier(etapes), T = suite.length;
+  if (!T) return Array.from({ length: n }, vide);
+  if (n === 1) return [suite[T - 1]];
+  return Array.from({ length: n }, (_, k) => suite[Math.round(k * (T - 1) / (n - 1))]);
+}
+
 function contourDe(g) {
   const c = vide();
   for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) {
@@ -694,7 +825,6 @@ function distancesCroissance(g) {
   let cr = 0, ck = 0; for (const i of pts) { cr += (i / N | 0); ck += i % N; }
   cr /= pts.length; ck /= pts.length;
   const dist = new Float32Array(N * N).fill(Infinity), fait = new Uint8Array(N * N);
-  // depart de chaque LED : distance au centre (amorce), puis propagation
   for (const i of pts) dist[i] = Math.hypot((i / N | 0) - cr, i % N - ck) * 1.5;
   for (let n = 0; n < pts.length; n++) {
     let b = -1; for (const i of pts) if (!fait[i] && (b < 0 || dist[i] < dist[b])) b = i;
@@ -708,254 +838,395 @@ function distancesCroissance(g) {
   }
   return d;
 }
-function genererAnimation(g, type, maintien = 16) {
-  // la duree totale est completee jusqu'a un diviseur de 256 (64, 128...) :
-  // l'animation boucle alors sans saut sur le montage
-  const fr = genererAnimationBrute(g, type, maintien);
-  const total = fr.reduce((s, f) => s + f.rep, 0);
-  let cible = 1; while (cible < total) cible *= 2;
-  if (cible <= IMAGES_PAR_BANQUE) fr[fr.length - 1].rep += cible - total;
-  return fr;
+/* Croissance depuis le centre, en suivant les traits du motif (au plus 12 étapes). */
+function etapesCroissance(g) {
+  const d = distancesCroissance(g), out = [];
+  let dmin = Infinity, dmax = 0;
+  for (let i = 0; i < N * N; i++) if (d[i] >= 0) { dmin = Math.min(dmin, d[i]); dmax = Math.max(dmax, d[i]); }
+  if (dmin === Infinity) return [etape(vide())];
+  const etendue = dmax - dmin, nb = Math.max(1, Math.min(12, Math.ceil(etendue) + 1));
+  let prec = null;
+  for (let s = 0; s < nb; s++) {
+    const f = vide(), lim = dmin + etendue * s / Math.max(1, nb - 1) + 1e-6;
+    for (let i = 0; i < N * N; i++) if (d[i] >= 0 && d[i] <= lim) f[i] = 1;
+    if (prec && egal(f, prec)) { out[out.length - 1].images++; continue; }
+    out.push(etape(f)); prec = f;
+  }
+  return out;
 }
-function genererAnimationBrute(g, type, maintien) {
-  const F = (px, rep = 1) => ({ px, rep });
-  const out = [];
+/* Remplissage du motif de bas en haut, à partir de la grille de départ. */
+function etapesRemplissage(g, depart) {
+  const out = [], cur = copie(depart);
+  for (let r = N - 1; r >= 0; r--) {
+    let change = false;
+    for (let k = 0; k < N; k++) if (g[r * N + k] && !cur[r * N + k]) { cur[r * N + k] = 1; change = true; }
+    if (change) out.push(etape(copie(cur)));
+  }
+  return out;
+}
+
+/* Étapes « naturelles » de chaque effet ; imagesEffet les ramène à la durée choisie. */
+function etapesEffet(g, effet) {
   const pts = []; for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) if (g[r * N + k]) pts.push([r, k]);
-  if (type === 'fixe') return [F(copie(g), maintien)];
-  if (type === 'construction') {
-    // meme scenario que la croix de la banque 0 :
-    // croissance, maintien, clignotement x3, contour, remplissage bas -> haut, maintien
-    const d = distancesCroissance(g);
-    let dmin = Infinity, dmax = 0;
-    for (let i = 0; i < N * N; i++) if (d[i] >= 0) { dmin = Math.min(dmin, d[i]); dmax = Math.max(dmax, d[i]); }
-    const etendue = dmax - dmin, etapes = Math.max(1, Math.min(12, Math.ceil(etendue) + 1));
-    let prec = null;
-    for (let s = 0; s < etapes; s++) {
-      const f = vide(), lim = dmin + etendue * s / Math.max(1, etapes - 1) + 1e-6;
-      for (let i = 0; i < N * N; i++) if (d[i] >= 0 && d[i] <= lim) f[i] = 1;
-      if (prec && f.every((v, i) => v === prec[i])) { out[out.length - 1].rep += 2; continue; }
-      out.push(F(f, 2)); prec = f;
+  const tenir = n => etape(copie(g), n);
+  switch (effet) {
+    case 'fixe': return [tenir(1)];
+    case 'apparition': return etapesCroissance(g);
+    case 'disparition': return [...etapesCroissance(g).reverse(), etape(vide())];
+    case 'trace': {
+      const cur = vide(), out = [];
+      for (const [r, k] of ordreTrace(pts)) { cur[r * N + k] = 1; out.push(etape(copie(cur))); }
+      return out.length ? out : [etape(vide())];
     }
-    out.push(F(copie(g), 12));
-    for (let i = 0; i < 3; i++) out.push(F(vide(), 3), F(copie(g), 3));
-    const ct = contourDe(g);
-    out.push(F(copie(ct), 8));
-    for (let r = N - 1; r >= 0; r--) {
-      let change = false; const f = copie(out[out.length - 1].px);
-      for (let k = 0; k < N; k++) if (g[r * N + k] && !f[r * N + k]) { f[r * N + k] = 1; change = true; }
-      if (change) out.push(F(f));
+    case 'construction': {      // scénario de la croix d'origine : croissance, tenue, 3 clignotements, contour, remplissage
+      const out = etapesCroissance(g).map(e => etape(e.grille, 2 * e.images));
+      out.push(tenir(12));
+      for (let i = 0; i < 3; i++) out.push(etape(vide(), 3), tenir(3));
+      const ct = contourDe(g);
+      out.push(etape(ct, 8), ...etapesRemplissage(g, ct), tenir(8));
+      return out;
     }
-    out.push(F(copie(g), 8));
-    return out;
-  }
-  if (type === 'dessin') {
-    // trace continu point par point (comme l'enroulement du serpent)
-    const ordre = ordreTrace(pts), cur = vide();
-    const parFrame = Math.max(1, Math.ceil(ordre.length / 80)), rep = ordre.length / parFrame <= 50 ? 3 : 2;
-    for (let i = 0; i < ordre.length; i++) {
-      cur[ordre[i][0] * N + ordre[i][1]] = 1;
-      if ((i + 1) % parFrame === 0 || i === ordre.length - 1) out.push(F(copie(cur), rep));
+    case 'contour': {
+      const ct = contourDe(g), ordre = ordreTrace(pts.filter(([r, k]) => ct[r * N + k]));
+      const pas = Math.max(1, Math.ceil(ordre.length / 32)), cur = vide(), out = [];
+      ordre.forEach(([r, k], i) => { cur[r * N + k] = 1; if ((i + 1) % pas === 0 || i === ordre.length - 1) out.push(etape(copie(cur))); });
+      out.push(etape(copie(cur), 6), ...etapesRemplissage(g, cur), tenir(16));
+      return out;
     }
-    out.push(F(copie(g), maintien));
-    for (let i = 0; i < 2; i++) out.push(F(vide(), 3), F(copie(g), 3));
-    out.push(F(copie(g), maintien));
-    return out;
-  }
-  if (type === 'contour') {
-    const ct = contourDe(g), ordre = ordreTrace(pts.filter(([r, k]) => ct[r * N + k]));
-    const pas = Math.max(1, Math.ceil(ordre.length / 32)), cur = vide();
-    for (let i = 0; i < ordre.length; i++) {
-      cur[ordre[i][0] * N + ordre[i][1]] = 1;
-      if ((i + 1) % pas === 0 || i === ordre.length - 1) out.push(F(copie(cur)));
+    case 'balayage': {
+      const out = [];
+      for (let r = 0; r < N; r++) { const f = vide(); for (let i = 0; i < (r + 1) * N; i++) f[i] = g[i]; out.push(etape(f)); }
+      return [...out, tenir(16)];
     }
-    out.push(F(copie(cur), 6));
-    for (let r = N - 1; r >= 0; r--) {                 // remplissage bas -> haut
-      let change = false;
-      for (let k = 0; k < N; k++) if (g[r * N + k] && !cur[r * N + k]) { cur[r * N + k] = 1; change = true; }
-      if (change) out.push(F(copie(cur)));
+    case 'eclosion': {
+      let cr = 0, ck = 0; for (const [r, k] of pts) { cr += r; ck += k; }
+      cr /= pts.length || 1; ck /= pts.length || 1;
+      const d = pts.map(([r, k]) => Math.hypot(r - cr, k - ck)), dm = Math.max(1, ...d), out = [];
+      for (let s = 1; s <= 12; s++) { const f = vide(); pts.forEach(([r, k], i) => { if (d[i] <= dm * s / 12) f[r * N + k] = 1; }); out.push(etape(f)); }
+      return [...out, tenir(16)];
     }
-    out.push(F(copie(g), maintien));
-    return out;
+    case 'defilement': {        // entre par la droite, reste, sort par la gauche
+      const decale = dec => { const f = vide(); for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) { const s = k - dec; if (s >= 0 && s < N) f[r * N + k] = g[r * N + s]; } return f; };
+      const out = [];
+      for (let dec = N; dec > 0; dec--) out.push(etape(decale(dec)));
+      out.push(tenir(16));
+      for (let dec = -1; dec >= -N; dec--) out.push(etape(decale(dec)));
+      return out;
+    }
+    case 'battement': {
+      const ct = contourDe(g), out = [];
+      for (let i = 0; i < 4; i++) out.push(tenir(3), etape(ct, 3));
+      return [...out, tenir(16)];
+    }
+    default: throw new Error(`Effet inconnu : ${effet}`);
   }
-  if (type === 'balayage') {
-    for (let r = 0; r < N; r++) { const f = vide(); for (let i = 0; i < (r + 1) * N; i++) f[i] = g[i]; out.push(F(f)); }
-    out.push(F(copie(g), maintien)); return out;
-  }
-  if (type === 'centre') {
-    let cr = 0, ck = 0; for (const [r, k] of pts) { cr += r; ck += k; }
-    cr /= pts.length || 1; ck /= pts.length || 1;
-    const d = pts.map(([r, k]) => Math.hypot(r - cr, k - ck)), dm = Math.max(1, ...d);
-    for (let s = 1; s <= 12; s++) { const f = vide(); pts.forEach(([r, k], i) => { if (d[i] <= dm * s / 12) f[r * N + k] = 1; }); out.push(F(f)); }
-    out.push(F(copie(g), maintien)); return out;
-  }
-  if (type === 'clignote') {
-    for (let i = 0; i < 3; i++) out.push(F(copie(g), 3), F(vide(), 3));
-    out.push(F(copie(g), maintien)); return out;
-  }
-  if (type === 'defile') {
-    const dec = d => { const f = vide(); for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) { const s = k - d; if (s >= 0 && s < N) f[r * N + k] = g[r * N + s]; } return f; };
-    for (let d = N; d > 0; d--) out.push(F(dec(d)));
-    out.push(F(copie(g), maintien));
-    for (let d = -1; d >= -N; d--) out.push(F(dec(d)));
-    return out;
-  }
-  if (type === 'pulse') {
-    const ct = contourDe(g);
-    for (let i = 0; i < 4; i++) out.push(F(copie(g), 3), F(ct, 3));
-    out.push(F(copie(g), maintien)); return out;
-  }
-  return [F(copie(g), maintien)];
+}
+/* Clignotement × fois : 2 × fois demi-périodes égales, en commençant éteint et en finissant allumé. */
+function imagesClignotement(g, n, fois) {
+  const demi = 2 * fois;
+  return Array.from({ length: n }, (_, k) => (Math.min(demi - 1, Math.floor(k * demi / n)) % 2 ? copie(g) : vide()));
+}
+
+/* Catalogue des effets d'un motif. minimum : nombre d'images en dessous duquel l'effet n'est
+ * plus lisible ; defaut : durée proposée (en images de 32 ms). */
+const EFFETS = {
+  fixe: { nom: 'Image fixe', minimum: 1, defaut: 32 },
+  apparition: { nom: 'Apparition progressive', minimum: 2, defaut: 32 },
+  disparition: { nom: 'Disparition progressive', minimum: 2, defaut: 32 },
+  clignotement: { nom: 'Clignotement', minimum: p => 2 * p.fois, defaut: 48, parametres: { fois: 3 } },
+  trace: { nom: 'Tracé point par point', minimum: 2, defaut: 64 },
+  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', minimum: 16, defaut: 64 },
+  construction: { nom: 'Construction progressive (comme la croix)', minimum: 32, defaut: 128 },
+  contour: { nom: 'Tracé du contour puis remplissage', minimum: 8, defaut: 64 },
+  balayage: { nom: 'Apparition ligne par ligne', minimum: 4, defaut: 32 },
+  eclosion: { nom: 'Éclosion depuis le centre', minimum: 4, defaut: 32 },
+  battement: { nom: 'Battement (contour / plein)', minimum: 8, defaut: 48 },
+};
+function parametresEffet(effet, parametres) {
+  const def = EFFETS[effet];
+  if (!def) throw new Error(`Effet inconnu : ${effet}`);
+  const p = Object.assign({}, def.parametres, parametres);
+  if ('fois' in p) p.fois = Math.max(1, Math.min(20, Math.round(+p.fois) || 1));
+  return p;
+}
+function minimumEffet(effet, parametres) {
+  const def = EFFETS[effet], p = parametresEffet(effet, parametres);
+  return typeof def.minimum === 'function' ? def.minimum(p) : def.minimum;
+}
+/* Les n images d'un effet appliqué au motif g. */
+function imagesEffet(g, effet, n, parametres) {
+  const p = parametresEffet(effet, parametres);
+  if (effet === 'clignotement') return imagesClignotement(g, n, p.fois);
+  return reechantillonner(etapesEffet(g, effet), n);
 }
 
 /* ------------------------------------------------------------------ */
-/* EPROM du montage v2                                                 */
+/* Durées                                                              */
 /* ------------------------------------------------------------------ */
-function orienter(r, c, bloc, s) {
-  if (s.transpose) [r, c] = [c, r];
-  if (s.flipY) r = 7 - r;
-  if (s.flipX) c = 7 - c;
-  const m = (s.miroir && s.miroir[bloc]) || '';
-  if (m.includes('y')) r = 7 - r;
-  if (m.includes('x')) c = 7 - c;
-  return [r, c];
-}
+const imagesDepuisSecondes = s => Math.max(1, Math.round(s * 1000 / DUREE_IMAGE_MS));
+const secondesDepuisImages = n => n * DUREE_IMAGE_MS / 1000;
+const formaterSecondes = n => secondesDepuisImages(n).toFixed(2).replace('.', ',') + ' s';
 
-/* Deroule les frames (avec repetitions) sur les 256 images d'une banque. */
-function deroulerBanque(frames, remplissage = 'auto') {
-  let seq = [];
-  for (const f of frames) for (let k = 0; k < f.rep; k++) seq.push(f.px);
-  const longueur = seq.length, tronque = longueur > IMAGES_PAR_BANQUE;
-  if (!longueur) seq = [vide()];
-  seq = seq.slice(0, IMAGES_PAR_BANQUE);
-  let mode = remplissage;
-  if (mode === 'auto') mode = IMAGES_PAR_BANQUE % seq.length === 0 ? 'boucle' : 'tenir';
-  const res = seq.slice();
-  let i = 0;
-  while (res.length < IMAGES_PAR_BANQUE) {
-    if (mode === 'boucle') res.push(seq[i++ % seq.length]);
-    else if (mode === 'eteint') res.push(vide());
-    else res.push(seq[seq.length - 1]);
+/* ------------------------------------------------------------------ */
+/* Scénario : la suite des scènes, déroulée sur les 256 images         */
+/* ------------------------------------------------------------------ */
+/* Un VISUEL :  { type: 'motif',  nom, grille }        un motif 16×16 (image, dessin, émoji)
+ *              { type: 'texte',  texte, police }       un texte, plus large que l'écran
+ *              { type: 'images', nom, images: [...] }  des images personnalisées (retouchées ou importées)
+ * Une SCÈNE :  { visuel, effet, parametres, images }   images = durée choisie (motif seulement)
+ * Un SCÉNARIO: { nom, scenes: [...], fin }             fin : 'boucler' | 'tenir' | 'noir'
+ * La durée d'un texte découle de sa longueur et de sa vitesse ; celle d'images personnalisées,
+ * de leur nombre : seules les scènes de motif se règlent (et s'ajustent au budget). */
+const FINS = { boucler: 'Boucler', tenir: 'Garder la dernière image', noir: 'Écran noir' };
+const visuelMotif = (grille, nom = 'Motif') => ({ type: 'motif', nom, grille: copie(grille) });
+const visuelTexte = (texte, police = 'normal') => ({ type: 'texte', texte: String(texte), police });
+const visuelImages = (images, nom = 'Images personnalisées') => ({ type: 'images', nom, images: images.map(copie) });
+
+function nouvelleScene(visuel, effet, options = {}) {
+  if (visuel.type === 'images') return { visuel, effet: 'images', parametres: {}, images: visuel.images.length };
+  if (visuel.type === 'texte') {
+    effet = effet || 'defilement';
+    if (!EFFETS_TEXTE[effet]) throw new Error(`Effet de texte inconnu : ${effet}`);
+    const vitesse = VITESSES_TEXTE[options.vitesse] ? options.vitesse : 'normale';
+    const scene = { visuel, effet, parametres: { vitesse }, images: 0 };
+    scene.images = dureeScene(scene);
+    return scene;
   }
-  return { images: res, longueur, tronque, mode };
+  if (visuel.type !== 'motif') throw new Error(`Visuel inconnu : ${visuel.type}`);
+  effet = effet || 'fixe';
+  const parametres = parametresEffet(effet, options.parametres);
+  const voulu = options.images != null ? Math.round(options.images) : EFFETS[effet].defaut;
+  return { visuel, effet, parametres, images: Math.max(minimumEffet(effet, parametres), voulu) };
+}
+const ajustable = scene => scene.visuel.type === 'motif';
+function dureeScene(scene) {
+  const v = scene.visuel;
+  if (v.type === 'motif') return scene.images;
+  if (v.type === 'images') return v.images.length;
+  return etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse).etapes.reduce((s, e) => s + e.images, 0);
+}
+const minimumScene = scene => (ajustable(scene) ? minimumEffet(scene.effet, scene.parametres) : dureeScene(scene));
+function imagesDeScene(scene) {
+  const v = scene.visuel;
+  if (v.type === 'motif') return imagesEffet(v.grille, scene.effet, scene.images, scene.parametres);
+  if (v.type === 'images') return v.images.slice();
+  return deplier(etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse).etapes);
+}
+const longueurScenario = scenario => scenario.scenes.reduce((s, sc) => s + dureeScene(sc), 0);
+
+/* Les 256 images vues par le compteur : le scénario, puis la fin choisie s'il reste de la place.
+ * bouclageCoupe : en boucle, la dernière répétition est coupée (256 n'est pas un multiple de la durée). */
+function deroulerScenario(scenario) {
+  let suite = [];
+  for (const scene of scenario.scenes) suite.push(...imagesDeScene(scene));
+  const longueur = suite.length, depasse = longueur > IMAGES_MAX, fin = FINS[scenario.fin] ? scenario.fin : 'boucler';
+  suite = suite.slice(0, IMAGES_MAX);
+  const images = suite.slice();
+  for (let i = 0; images.length < IMAGES_MAX; i++) {
+    if (!suite.length || fin === 'noir') images.push(vide());
+    else images.push(fin === 'boucler' ? suite[i % suite.length] : suite[suite.length - 1]);
+  }
+  const bouclageCoupe = fin === 'boucler' && longueur > 0 && longueur < IMAGES_MAX && IMAGES_MAX % longueur !== 0;
+  return { images, longueur, depasse, fin, bouclageCoupe };
 }
 
-function construireEprom(banques, s) {   // banques : 4 x 256 grilles
-  const roms = {};
-  for (const bloc of Object.keys(BLOCS)) {
-    const [r0, c0] = BLOCS[bloc], rom = new Uint8Array(8192);
-    for (let b = 0; b < 4; b++) for (let fr = 0; fr < IMAGES_PAR_BANQUE; fr++) {
-      const img = banques[b][fr];
-      for (let ligne = 0; ligne < 8; ligne++) {
-        let v = 0;
-        for (let bit = 0; bit < 8; bit++) {
-          const [r, c] = orienter(ligne, bit, bloc, s);
-          if (img[(r0 + r) * N + c0 + c]) v |= 1 << bit;
-        }
-        if (s.colsActiveBas) v ^= 0xFF;
-        rom[(b << 11) | (fr << 3) | ligne] = v;
-      }
+/* Description courte d'un déroulé, pour les messages : « 128 images répétées 2 fois (4,10 s) »,
+ * « 256 images (8,19 s) »… d : résultat de deroulerScenario. */
+function decrireDeroule(d) {
+  const L = d.longueur;
+  if (!L) return 'aucune image (écran noir)';
+  if (L > IMAGES_MAX) return `${L} images (${formaterSecondes(L)}), coupées à ${IMAGES_MAX} (${formaterSecondes(IMAGES_MAX)})`;
+  if (L === IMAGES_MAX) return `${L} images (${formaterSecondes(L)})`;
+  if (d.fin === 'boucler') {
+    return d.bouclageCoupe ? `${L} images (${formaterSecondes(L)}), répétées avec une coupure au bouclage`
+      : `${L} images répétées ${IMAGES_MAX / L} fois (${formaterSecondes(L)})`;
+  }
+  return `${L} images (${formaterSecondes(L)}), puis ${d.fin === 'noir' ? 'écran noir' : 'la dernière image est tenue'}`;
+}
+
+/* Le budget : 256 images = 8,19 s. Orange au-delà de 90 %, rouge en cas de dépassement. */
+function budget(scenario) {
+  const images = longueurScenario(scenario), fraction = images / IMAGES_MAX;
+  return {
+    images, max: IMAGES_MAX, fraction,
+    secondes: secondesDepuisImages(images), maxSecondes: secondesDepuisImages(IMAGES_MAX),
+    etat: images > IMAGES_MAX ? 'depasse' : fraction > 0.9 ? 'attention' : 'ok',
+    texte: `${formaterSecondes(images)} / ${formaterSecondes(IMAGES_MAX)} (${images} / ${IMAGES_MAX} images)`,
+  };
+}
+
+/* Répartit « cible » images entre des scènes, proportionnellement à leurs durées actuelles,
+ * sans descendre sous leurs minimums. Rend des entiers de somme exacte, ou null si impossible. */
+function repartir(valeurs, minimums, cible) {
+  const somMin = minimums.reduce((a, b) => a + b, 0);
+  if (!valeurs.length || cible < somMin) return null;
+  const total = k => valeurs.reduce((s, v, i) => s + Math.max(minimums[i], k * v), 0);
+  let bas = 0, haut = 1;
+  while (total(haut) < cible) haut *= 2;
+  for (let it = 0; it < 200; it++) { const m = (bas + haut) / 2; if (total(m) < cible) bas = m; else haut = m; }
+  const reels = valeurs.map((v, i) => Math.max(minimums[i], haut * v));
+  const entiers = reels.map(Math.floor);
+  let reste = cible - entiers.reduce((a, b) => a + b, 0);
+  const ordre = reels.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  for (let j = 0; reste > 0; j = (j + 1) % ordre.length) { entiers[ordre[j]]++; reste--; }
+  for (let j = 0; reste < 0 && j < 10 * ordre.length; j++) {      // sécurité (arrondis)
+    const i = ordre[ordre.length - 1 - (j % ordre.length)];
+    if (entiers[i] > minimums[i]) { entiers[i]--; reste++; }
+  }
+  return reste === 0 ? entiers : null;
+}
+const copieScenario = sc => Object.assign({}, sc, { scenes: sc.scenes.map(s => Object.assign({}, s)) });
+
+/* Règle les durées des scènes de motif pour que le scénario dure exactement « cible » images. */
+function ajusterDurees(scenario, cible) {
+  const sc = copieScenario(scenario);
+  const reglables = sc.scenes.map((s, i) => (ajustable(s) ? i : -1)).filter(i => i >= 0);
+  const fixe = sc.scenes.reduce((s, scene) => s + (ajustable(scene) ? 0 : dureeScene(scene)), 0);
+  if (!reglables.length) return { scenario: sc, ok: fixe === cible };
+  const res = repartir(reglables.map(i => sc.scenes[i].images), reglables.map(i => minimumScene(sc.scenes[i])), cible - fixe);
+  if (!res) return { scenario: sc, ok: false };
+  reglables.forEach((i, j) => { sc.scenes[i].images = res[j]; });
+  return { scenario: sc, ok: true };
+}
+
+/* « Ajuster au budget » : réduit proportionnellement les scènes de motif pour remplir
+ * exactement les 256 images, sans passer sous leurs minimums. */
+function ajusterAuBudget(scenario) {
+  const L = longueurScenario(scenario);
+  if (L <= IMAGES_MAX) return { scenario, ok: true, change: false, message: `Le scénario tient dans le budget : ${L} / ${IMAGES_MAX} images.` };
+  const r = ajusterDurees(scenario, IMAGES_MAX);
+  if (r.ok) return { scenario: r.scenario, ok: true, change: true, message: `Durées réduites proportionnellement : ${L} → ${IMAGES_MAX} images (${formaterSecondes(IMAGES_MAX)}).` };
+  const sc = copieScenario(scenario);
+  sc.scenes.forEach(s => { if (ajustable(s)) s.images = minimumScene(s); });
+  const L2 = longueurScenario(sc);
+  return {
+    scenario: sc, ok: false, change: L2 !== L,
+    message: `Impossible de tenir dans ${IMAGES_MAX} images : même au minimum, le scénario dure ${L2} images (${formaterSecondes(L2)}). `
+      + 'Les textes et les images personnalisées ont une durée fixe : accélérez un texte ou retirez une scène.',
+  };
+}
+
+/* Bouclage sans coupure : la durée doit diviser 256 (1, 2, 4… 128 ou 256 images).
+ * Propose la durée la plus proche qui le permet, et le scénario ajusté. Rend null si rien à faire. */
+const DUREES_BOUCLE = [1, 2, 4, 8, 16, 32, 64, 128, 256];
+function proposerBouclage(scenario) {
+  const L = longueurScenario(scenario);
+  if ((FINS[scenario.fin] ? scenario.fin : 'boucler') !== 'boucler' || L === 0 || L >= IMAGES_MAX || IMAGES_MAX % L === 0) return null;
+  const constat = `Le scénario dure ${L} images (${formaterSecondes(L)}). ${IMAGES_MAX} n'est pas un multiple de ${L} : `
+    + 'en boucle, la dernière répétition serait coupée.';
+  const candidats = DUREES_BOUCLE.slice().sort((a, b) => Math.abs(a - L) - Math.abs(b - L) || b - a);
+  for (const cible of candidats) {
+    const r = ajusterDurees(scenario, cible);
+    if (r.ok) {
+      const fois = IMAGES_MAX / cible;
+      return {
+        cible, scenario: r.scenario, ok: true,
+        message: `${constat} Durée proposée : ${cible} images (${formaterSecondes(cible)}), `
+          + (fois === 1 ? 'qui remplit exactement le cycle.' : `répétée exactement ${fois} fois par cycle.`),
+      };
     }
-    roms[bloc] = rom;
   }
-  const row = new Uint8Array(8192);
-  for (let a = 0; a < 8192; a++) {
-    const ligne = a & 7, clk = (a >> 3) & 1, on = (a >> 4) & 1;
-    const actif = clk === 1 && on === 1 && (a >> 5) === 0;
-    row[a] = s.lignesActiveHaut ? (actif ? 1 << ligne : 0) : (actif ? 0xFF ^ (1 << ligne) : 0xFF);
-  }
-  roms.ROW = row;
-  return roms;
+  return { cible: null, scenario, ok: false, message: `${constat} Aucune durée possible ne boucle sans coupure (scènes à durée fixe) : choisissez plutôt « ${FINS.tenir} » ou « ${FINS.noir} ».` };
 }
 
-/* Rejoue le montage (compteur -> EPROM -> LED) et compare a l'image voulue. */
-function decoderImage(roms, b, fr, s) {
-  const vu = vide();
-  for (let ligne = 0; ligne < 8; ligne++) {
-    const rowByte = roms.ROW[ligne | (1 << 3) | (1 << 4)];
-    for (const bloc of Object.keys(BLOCS)) {
-      const [r0, c0] = BLOCS[bloc], col = roms[bloc][(b << 11) | (fr << 3) | ligne];
-      for (let rl = 0; rl < 8; rl++) {
-        const ligneOn = ((rowByte >> rl) & 1) === (s.lignesActiveHaut ? 1 : 0);
-        if (!ligneOn) continue;
-        for (let bit = 0; bit < 8; bit++) {
-          if (((col >> bit) & 1) !== (s.colsActiveBas ? 0 : 1)) continue;
-          const [r, c] = orienter(rl, bit, bloc, s);
-          vu[(r0 + r) * N + c0 + c] = 1;
-        }
-      }
-    }
-  }
-  return vu;
-}
-function verifierEprom(roms, banques, s) {
-  let erreurs = 0;
-  for (let b = 0; b < 4; b++) for (let fr = 0; fr < IMAGES_PAR_BANQUE; fr++)
-    if (!egal(decoderImage(roms, b, fr, s), banques[b][fr])) erreurs++;
-  for (let a = 0; a < 32; a++)                      // CLK = 0 ou ON = 0 : tout eteint
-    if (!(((a >> 3) & 1) && ((a >> 4) & 1)) && roms.ROW[a] !== (s.lignesActiveHaut ? 0 : 0xFF)) erreurs++;
-  return erreurs;
-}
-
-/* Decode des EPROM existantes (TL/TR/BL/BR) en 4 banques de frames. */
-function decoderBanques(roms, s) {
-  const r = Object.assign({}, roms);
-  if (!r.ROW) r.ROW = construireEprom([[], [], [], []].map(() => Array(256).fill(vide())), s).ROW;
-  const out = [];
-  for (let b = 0; b < 4; b++) {
-    const seq = [];
-    for (let fr = 0; fr < IMAGES_PAR_BANQUE; fr++) seq.push(decoderImage(r, b, fr, s));
-    out.push(compresserSequence(seq));
-  }
-  return out;
-}
-function compresserSequence(seq) {
-  let periode = seq.length;
-  for (let p = 1; p < seq.length; p++) {
-    if (seq.length % p) continue;
+/* ------------------------------------------------------------------ */
+/* Ouvrir un .bin, enregistrer et rouvrir un projet                    */
+/* ------------------------------------------------------------------ */
+/* Plus petite période p (diviseur de la longueur) telle que la suite se répète tous les p. */
+function periode(suite) {
+  for (let p = 1; p < suite.length; p++) {
+    if (suite.length % p) continue;
     let ok = true;
-    for (let i = p; i < seq.length && ok; i++) if (!egal(seq[i], seq[i - p])) ok = false;
-    if (ok) { periode = p; break; }
+    for (let i = p; i < suite.length && ok; i++) if (!egal(suite[i], suite[i - p])) ok = false;
+    if (ok) return p;
   }
-  const frames = [];
-  for (let i = 0; i < periode; i++) {
-    const last = frames[frames.length - 1];
-    if (last && egal(last.px, seq[i])) last.rep++;
-    else frames.push({ px: copie(seq[i]), rep: 1 });
-  }
-  return frames;
+  return suite.length;
+}
+/* Relit un feu_pharmacie_8192.bin : ses 256 images deviennent une scène d'images personnalisées
+ * (réduite à sa période, avec la fin « boucler », pour retrouver exactement le même fichier). */
+function scenarioDepuisFichier(bin, reglages) {
+  if (!bin || bin.length !== TAILLE_FICHIER) throw new Error(`Fichier de ${bin ? bin.length : 0} octets : il en faut exactement ${TAILLE_FICHIER}.`);
+  const images = Array.from({ length: IMAGES_MAX }, (_, k) => decoderFichierUnique(bin, k, reglages));
+  const p = periode(images);
+  return { nom: 'Fichier importé', scenes: [nouvelleScene(visuelImages(images.slice(0, p), 'Images du fichier importé'))], fin: 'boucler' };
 }
 
-/* Fichiers annexes */
-function intelHex(data) {
-  const l = [];
-  for (let a = 0; a < data.length; a += 16) {
-    const ch = data.slice(a, a + 16), rec = [ch.length, (a >> 8) & 0xFF, a & 0xFF, 0, ...ch];
-    const cs = (-rec.reduce((x, y) => x + y, 0)) & 0xFF;
-    l.push(':' + rec.map(b => b.toString(16).toUpperCase().padStart(2, '0')).join('') + cs.toString(16).toUpperCase().padStart(2, '0'));
+/* Images <-> liste compacte [[grille en hexadécimal, nombre d'images], ...] */
+function compresserImages(images) {
+  const out = [];
+  for (const g of images) {
+    const h = versHex(g), dernier = out[out.length - 1];
+    if (dernier && dernier[0] === h) dernier[1]++; else out.push([h, 1]);
   }
-  l.push(':00000001FF');
-  return l.join('\n') + '\n';
-}
-const TABLE_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
-function crc32(d) { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = TABLE_CRC[(c ^ d[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
-function creerZip(fichiers) {                    // [{nom, donnees: Uint8Array}] - methode "stored"
-  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
-  const u16 = v => [v & 0xFF, (v >> 8) & 0xFF], u32 = v => [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >>> 24) & 0xFF];
-  for (const f of fichiers) {
-    const nom = enc.encode(f.nom), crc = crc32(f.donnees), n = f.donnees.length;
-    const loc = Uint8Array.from([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(n), ...u32(n), ...u16(nom.length), ...u16(0), ...nom]);
-    central.push(Uint8Array.from([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(n), ...u32(n), ...u16(nom.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off), ...nom]));
-    parts.push(loc, f.donnees); off += loc.length + n;
-  }
-  const tailleC = central.reduce((s, c) => s + c.length, 0);
-  const fin = Uint8Array.from([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(fichiers.length), ...u16(fichiers.length), ...u32(tailleC), ...u32(off), ...u16(0)]);
-  const tout = [...parts, ...central, fin], out = new Uint8Array(tout.reduce((s, p) => s + p.length, 0));
-  let p = 0; for (const t of tout) { out.set(t, p); p += t.length; }
   return out;
+}
+function deplierImages(liste, max = 4 * IMAGES_MAX) {
+  if (!Array.isArray(liste)) throw new Error('Liste d\'images invalide');
+  const out = [];
+  for (const [h, n] of liste) for (let k = 0; k < Math.max(1, n | 0) && out.length < max; k++) out.push(depuisHex(String(h)));
+  return out;
+}
+function serialiserScenario(sc) {
+  return {
+    nom: sc.nom, fin: sc.fin,
+    scenes: sc.scenes.map(s => {
+      const v = s.visuel;
+      const visuel = v.type === 'motif' ? { type: 'motif', nom: v.nom, grille: versHex(v.grille) }
+        : v.type === 'images' ? { type: 'images', nom: v.nom, images: compresserImages(v.images) }
+          : { type: 'texte', texte: v.texte, police: v.police };
+      return { visuel, effet: s.effet, parametres: s.parametres, images: s.images };
+    }),
+  };
+}
+function scenarioDepuisDonnees(obj) {
+  if (!obj || !Array.isArray(obj.scenes)) throw new Error('Scénario invalide : liste de scènes absente');
+  const scenes = obj.scenes.map((s, i) => {
+    const v = s && s.visuel;
+    if (!v) throw new Error(`Scène ${i + 1} : visuel absent`);
+    if (v.type === 'images') return nouvelleScene(visuelImages(deplierImages(v.images), v.nom));
+    if (v.type === 'texte') return nouvelleScene(visuelTexte(v.texte, POLICES[v.police] ? v.police : 'normal'), s.effet, s.parametres || {});
+    if (v.type === 'motif') return nouvelleScene(visuelMotif(depuisHex(String(v.grille)), v.nom), s.effet, { parametres: s.parametres, images: s.images });
+    throw new Error(`Scène ${i + 1} : visuel inconnu (${v.type})`);
+  });
+  return { nom: String(obj.nom || 'Scénario'), description: obj.description || '', scenes, fin: FINS[obj.fin] ? obj.fin : 'boucler' };
+}
+const scenariosExemples = donnees => donnees.exemples.map(scenarioDepuisDonnees);
+
+const FORMAT_PROJET = 'pharmaled-2';
+const CLES_ORIENTATION = ['miroir', 'flipX', 'flipY', 'transpose', 'colsActiveBas'];
+function serialiserProjet(scenario, reglages) {
+  const r = {}; for (const k of CLES_ORIENTATION) r[k] = reglages[k];
+  return { format: FORMAT_PROJET, versionReglages: VERSION_REGLAGES, reglages: r, scenario: serialiserScenario(scenario) };
+}
+/* Rouvre un projet. Les réglages d'orientation d'un projet antérieur à la validation dans Proteus
+ * sont ignorés (orientationIgnoree). Un projet de l'ancien format (« pharmaled-1 », 4 animations)
+ * est repris par sa première animation, en images personnalisées. */
+function chargerProjet(obj) {
+  if (!obj || typeof obj !== 'object') throw new Error('Fichier de projet invalide');
+  const reglages = JSON.parse(JSON.stringify(REGLAGES_DEFAUT));
+  let orientationIgnoree = false;
+  if (obj.reglages) {
+    if (obj.versionReglages === VERSION_REGLAGES) { for (const k of CLES_ORIENTATION) if (k in obj.reglages) reglages[k] = obj.reglages[k]; }
+    else orientationIgnoree = true;
+  }
+  if (obj.format === FORMAT_PROJET) return { scenario: scenarioDepuisDonnees(obj.scenario), reglages, orientationIgnoree, avertissements: [] };
+  // ancien format : clés « banques » et « frames » de pharmaled-1, lues ici pour la migration seulement
+  if (obj.format === 'pharmaled-1' && Array.isArray(obj.banques) && obj.banques.length) {
+    const anc = obj.banques[0], nom = String(anc.nom || 'Ancienne animation');
+    const images = deplierImages(anc.frames || []).slice(0, IMAGES_MAX);
+    const choix = obj.reglages && { boucle: 'boucler', tenir: 'tenir', eteint: 'noir' }[obj.reglages.remplissage];
+    const fin = choix || (images.length && IMAGES_MAX % images.length === 0 ? 'boucler' : 'tenir');
+    return {
+      scenario: { nom, description: '', scenes: images.length ? [nouvelleScene(visuelImages(images, nom))] : [], fin },
+      reglages, orientationIgnoree,
+      avertissements: obj.banques.length > 1 ? [`Projet de l'ancien format : seule la première des ${obj.banques.length} animations (« ${nom} ») est reprise.`] : [],
+    };
+  }
+  throw new Error('Format de projet non reconnu');
 }
 
 /* ------------------------------------------------------------------ */
-/* Texte : police 5x7 complete (celle de la banque 2, etendue)         */
+/* Texte : police 5x7 complète et étendue (accents, symboles, émojis) */
 /* ------------------------------------------------------------------ */
 const POLICE = {
   A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
@@ -1030,7 +1301,7 @@ const LETTRES_ACCENTUEES = {
   'Ê': ['E', 'circ'], 'Ë': ['E', 'trema'], 'Î': ['I', 'circ'], 'Ï': ['I', 'trema'], 'Ô': ['O', 'circ'],
   'Ö': ['O', 'trema'], 'Ù': ['U', 'grave'], 'Û': ['U', 'circ'], 'Ü': ['U', 'trema'], 'Ÿ': ['Y', 'trema'],
 };
-const EQUIVALENTS = { '’': "'", '‘': "'", '«': '"', '»': '"', '“': '"', '”': '"', '–': '-', '—': '-', '…': '...', '❤': '♥', '♡': '♥', ' ': ' ' };
+const EQUIVALENTS = { '’': "'", '‘': "'", '«': '"', '»': '"', '“': '"', '”': '"', '–': '-', '—': '-', '…': '...', '❤': '♥', '♡': '♥', '\u00A0': ' ' };   // \u00A0 : espace insécable
 
 /* Emojis d'expressions faciales 16x16 : contour du visage commun + traits */
 const VISAGE = ['.....######.....', '...##......##...', '..#..........#..', '.#............#.', '.#............#.',
@@ -1072,13 +1343,14 @@ EMOJIS.forEach(e => { e.grille = grilleEmoji(e); EMOJI_PAR_CAR[e.car] = e; });
 /* Decoupe un texte en elements affichables : caracteres de la police ou emojis */
 function elementsTexte(texte) {
   const out = [], inconnus = [];
-  for (let ch of Array.from(String(texte).replace(/[︎️‍]/g, ''))) {
+  // \uFE0E \uFE0F : sélecteurs de variante ; \u200D : liant d'émoji (invisibles, ignorés)
+  for (let ch of Array.from(String(texte).replace(/[\uFE0E\uFE0F\u200D]/g, ''))) {
     if (EMOJI_PAR_CAR[ch]) { out.push({ emoji: EMOJI_PAR_CAR[ch] }); continue; }
     if (EQUIVALENTS[ch]) { for (const c of EQUIVALENTS[ch]) out.push({ car: c }); continue; }
     if (ch === '\n' || ch === '\t') ch = ' ';
     let c = ch.toUpperCase();
     if (!POLICE[c] && !LETTRES_ACCENTUEES[c]) {
-      const base = c.normalize('NFD').replace(/[̀-ͯ]/g, '');
+      const base = c.normalize('NFD').replace(/[\u0300-\u036F]/g, '');   // retire les accents combinants
       if (POLICE[base]) c = base;
       else if (c === 'SS' || ch === 'ß') { out.push({ car: 'S' }, { car: 'S' }); continue; }
       else { inconnus.push(ch); continue; }
@@ -1087,9 +1359,9 @@ function elementsTexte(texte) {
   }
   return { elements: out, inconnus: [...new Set(inconnus)] };
 }
-const STYLES_TEXTE = { normal: 'Haute (5×14, comme la banque 2)', gras: 'Grasse (10×14)', petit: 'Petite (5×7)' };
+const POLICES = { normal: 'Haute (5×14)', gras: 'Grasse (10×14)', petit: 'Petite (5×7)' };
 /* Colonne de 16 LED (bit = ligne) pour chaque element. */
-function glypheColonnes(el, style, avecAccent) {
+function glypheColonnes(el, police, avecAccent) {
   if (el.emoji) {
     const cols = [];
     for (let k = 0; k < N; k++) { const c = new Uint8Array(N); for (let r = 0; r < N; r++) c[r] = el.emoji.grille[r * N + k]; cols.push(c); }
@@ -1097,27 +1369,27 @@ function glypheColonnes(el, style, avecAccent) {
   }
   let base = el.car, accent = null;
   if (LETTRES_ACCENTUEES[base]) [base, accent] = LETTRES_ACCENTUEES[base];
-  const g = POLICE[base], larg = g[0].length, ex = style === 'gras' ? 2 : 1, ey = style === 'petit' ? 1 : 2;
-  const haut = style === 'petit' ? 5 : (avecAccent ? 2 : 1);
+  const g = POLICE[base], larg = g[0].length, ex = police === 'gras' ? 2 : 1, ey = police === 'petit' ? 1 : 2;
+  const haut = police === 'petit' ? 5 : (avecAccent ? 2 : 1);
   const cols = [];
   for (let x = 0; x < larg; x++) for (let rx = 0; rx < ex; rx++) {
     const c = new Uint8Array(N);
     for (let y = 0; y < 7; y++) if (g[y][x] === '1') for (let ry = 0; ry < ey; ry++) c[haut + y * ey + ry] = 1;
     if (accent) {
       const a = ACCENTS[accent], ax = x - Math.floor((larg - 5) / 2);
-      const r0 = style === 'petit' ? haut - 3 : 0;
+      const r0 = police === 'petit' ? haut - 3 : 0;
       for (let y = 0; y < 2; y++) if (a[y][ax] === '1') c[r0 + y] = 1;
     }
     cols.push(c);
   }
   return cols;
 }
-function colonnesTexte(elements, style) {
+function colonnesTexte(elements, police) {
   const avecAccent = elements.some(e => e.car && LETTRES_ACCENTUEES[e.car]);
   const cols = [];
   elements.forEach((e, i) => {
-    cols.push(...glypheColonnes(e, style, avecAccent));
-    if (i < elements.length - 1) for (let s = 0; s < (style === 'gras' ? 2 : 1); s++) cols.push(new Uint8Array(N));
+    cols.push(...glypheColonnes(e, police, avecAccent));
+    if (i < elements.length - 1) for (let s = 0; s < (police === 'gras' ? 2 : 1); s++) cols.push(new Uint8Array(N));
   });
   return { cols, avecAccent };
 }
@@ -1126,69 +1398,68 @@ function grilleDepuisColonnes(cols, depart) {
   for (let k = 0; k < N; k++) { const c = cols[depart + k]; if (c) for (let r = 0; r < N; r++) if (c[r]) g[r * N + k] = 1; }
   return g;
 }
-function completerPuissance2(fr) {
-  const total = fr.reduce((s, f) => s + f.rep, 0);
-  let cible = 1; while (cible < total) cible *= 2;
-  if (fr.length && cible <= IMAGES_PAR_BANQUE) fr[fr.length - 1].rep += cible - total;
-  return fr;
-}
-const EFFETS_TEXTE = { defilement: 'Défilement de droite à gauche', lettre: 'Lettre par lettre', construction: 'Lettre par lettre, construite point par point' };
-/* Animation d'un texte. vitesse : 'auto' ou nombre de colonnes par image (defilement),
-   duree : 'auto' ou images par lettre. Rend { frames, images, vitesse, duree, trop, inconnus }. */
-function animationTexte(texte, opts = {}) {
-  const style = opts.style || 'normal', effet = opts.effet || 'defilement';
+
+/* Vitesse du texte (docs/vision_appli.md) : défilement = images par décalage d'une colonne ;
+ * lettre par lettre = images par lettre. */
+const VITESSES_TEXTE = {
+  lente: { nom: 'Lente', parColonne: 3, parLettre: 24 },
+  normale: { nom: 'Normale', parColonne: 2, parLettre: 16 },
+  rapide: { nom: 'Rapide', parColonne: 1, parLettre: 8 },
+};
+const EFFETS_TEXTE = {
+  defilement: 'Défilement de droite à gauche',
+  lettres: 'Lettre par lettre',
+  lettresTracees: 'Lettre par lettre, tracée point par point',
+};
+/* Étapes d'un texte. Sa durée découle de sa longueur et de la vitesse : elle ne se choisit pas.
+ * Exemple : « PHARMACIE » en défilement normal = 70 positions × 2 images = 140 images = 4,48 s. */
+function etapesTexte(texte, police = 'normal', effet = 'defilement', vitesse = 'normale') {
+  const v = VITESSES_TEXTE[vitesse];
+  if (!v) throw new Error(`Vitesse de texte inconnue : ${vitesse}`);
+  if (!EFFETS_TEXTE[effet]) throw new Error(`Effet de texte inconnu : ${effet}`);
   const { elements, inconnus } = elementsTexte(texte);
-  const res = { frames: [], images: 0, inconnus, elements: elements.length, trop: false };
-  if (!elements.length) return res;
-  const fr = [];
-  if (effet === 'defilement') {
-    const { cols } = colonnesTexte(elements, style);
-    const tout = [...Array(N)].map(() => new Uint8Array(N)).concat(cols, [...Array(N)].map(() => new Uint8Array(N)));
-    const nb = v => Math.floor((tout.length - N) / v) + 1;
-    let v = opts.vitesse === 'auto' || !opts.vitesse ? 1 : +opts.vitesse;
-    if (opts.vitesse === 'auto' || !opts.vitesse) while (v < 8 && nb(v) > IMAGES_PAR_BANQUE) v++;
-    for (let d = 0; d <= tout.length - N; d += v) fr.push({ px: grilleDepuisColonnes(tout, d), rep: 1 });
-    res.vitesse = v;
-  } else {
-    // une lettre (ou un emoji) centree par frame ; les espaces deviennent une pause
-    const parLettre = n => elements.reduce((s, e) => s + (e.car === ' ' ? Math.ceil(n / 2) : (effet === 'construction' ? n + 6 : n) + 1), 0);
-    let d = opts.duree === 'auto' || !opts.duree ? 0 : +opts.duree;
-    if (!d) { d = 2; for (const c of [12, 10, 8, 6, 5, 4, 3]) if (parLettre(c) <= IMAGES_PAR_BANQUE) { d = c; break; } }
-    const { avecAccent } = colonnesTexte(elements, style);
+  const etapes = [];
+  if (effet === 'defilement' && elements.length) {
+    const { cols } = colonnesTexte(elements, police);
+    const blancs = () => Array.from({ length: N }, () => new Uint8Array(N));
+    const bande = [...blancs(), ...cols, ...blancs()];          // entre par la droite, sort par la gauche
+    for (let d = 0; d <= bande.length - N; d++) etapes.push(etape(grilleDepuisColonnes(bande, d), v.parColonne));
+  } else if (elements.length) {
+    const { avecAccent } = colonnesTexte(elements, police);
     for (const e of elements) {
-      if (e.car === ' ') { fr.push({ px: vide(), rep: Math.ceil(d / 2) }); continue; }
-      const cols = glypheColonnes(e, style, avecAccent), g = grilleDepuisColonnes(cols.length >= N ? cols : [...Array(Math.floor((N - cols.length) / 2))].map(() => new Uint8Array(N)).concat(cols), 0);
-      if (effet === 'construction') {
-        // trace rapide point par point (6 images) puis maintien
+      if (e.car === ' ') { etapes.push(etape(vide(), Math.ceil(v.parLettre / 2))); continue; }   // espace : pause
+      const cols = glypheColonnes(e, police, avecAccent);
+      const marge = cols.length >= N ? [] : Array.from({ length: Math.floor((N - cols.length) / 2) }, () => new Uint8Array(N));
+      const g = grilleDepuisColonnes(marge.concat(cols), 0);
+      if (effet === 'lettresTracees') {          // tracé rapide (6 images au plus), puis la lettre entière
         const pts = []; for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) if (g[r * N + k]) pts.push([r, k]);
         const ordre = ordreTrace(pts), cur = vide(), pas = Math.max(1, Math.ceil(ordre.length / 6));
-        for (let i = 0; i < ordre.length; i++) {
-          cur[ordre[i][0] * N + ordre[i][1]] = 1;
-          if ((i + 1) % pas === 0 && i < ordre.length - 1) fr.push({ px: copie(cur), rep: 1 });
-        }
+        ordre.forEach(([r, k], i) => { cur[r * N + k] = 1; if ((i + 1) % pas === 0 && i < ordre.length - 1) etapes.push(etape(copie(cur))); });
       }
-      fr.push({ px: g, rep: d }, { px: vide(), rep: 1 });
+      etapes.push(etape(g, v.parLettre), etape(vide(), 1));
     }
-    res.duree = d;
   }
-  res.images = fr.reduce((s, f) => s + f.rep, 0);
-  res.trop = res.images > IMAGES_PAR_BANQUE;
-  res.frames = res.trop ? fr : completerPuissance2(fr);
-  return res;
-}
-/* Enchainement de plusieurs grilles (emojis) avec un meme effet. */
-function enchainerAnimations(grilles, type, maintien = 16) {
-  const fr = [];
-  grilles.forEach(g => fr.push(...genererAnimationBrute(g, type, maintien)));
-  const images = fr.reduce((s, f) => s + f.rep, 0);
-  return { frames: images > IMAGES_PAR_BANQUE ? fr : completerPuissance2(fr), images, trop: images > IMAGES_PAR_BANQUE };
+  return { etapes, inconnus, elements: elements.length };
 }
 
 const PharmaLED = {
-  N, IMAGES_PAR_BANQUE, DUREE_IMAGE_MS, BLOCS, REGLAGES_DEFAUT, OPTIONS_ANALYSE, ANIMATIONS,
+  // circuit et cœur (grille -> octets -> fichier)
+  N, HORLOGE_HZ, HORLOGES_PAR_IMAGE, DUREE_IMAGE_MS, IMAGES_MAX, BUDGET_MS,
+  TAILLE_ZONE, TAILLE_FICHIER, MATRICES, ZONES_FICHIER_UNIQUE, REGLAGES_DEFAUT, VERSION_REGLAGES,
+  adresse, orienter, octetDeLigne, construireFichierUnique, decoderFichierUnique, verifierFichierUnique,
+  imageTestOrientation, imageTestCompteur, fichierTestOrientation, fichierTestCompteur,
+  // grilles
   vide, copie, versHex, depuisHex, egal, compte, contourDe,
-  analyserImage, genererAnimation, orienter, deroulerBanque, construireEprom,
-  verifierEprom, decoderImage, decoderBanques, compresserSequence, intelHex, creerZip, crc32,
-  POLICE, LETTRES_ACCENTUEES, EMOJIS, STYLES_TEXTE, EFFETS_TEXTE, elementsTexte, animationTexte, enchainerAnimations,
+  // visuels : image, texte, émojis
+  OPTIONS_ANALYSE, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
+  // effets et durées
+  EFFETS, imagesEffet, minimumEffet, EFFETS_TEXTE, VITESSES_TEXTE, etapesTexte, deplier,
+  imagesDepuisSecondes, secondesDepuisImages, formaterSecondes,
+  // scénario et budget
+  FINS, visuelMotif, visuelTexte, visuelImages, nouvelleScene, dureeScene, minimumScene, ajustable, imagesDeScene,
+  longueurScenario, deroulerScenario, decrireDeroule, budget, repartir, ajusterDurees, ajusterAuBudget, DUREES_BOUCLE, proposerBouclage,
+  // fichiers et projets
+  periode, scenarioDepuisFichier, compresserImages, deplierImages, serialiserScenario, scenarioDepuisDonnees,
+  scenariosExemples, FORMAT_PROJET, serialiserProjet, chargerProjet,
 };
 if (typeof module !== 'undefined') module.exports = PharmaLED;

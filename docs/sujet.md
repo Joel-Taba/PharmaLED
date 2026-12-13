@@ -1,0 +1,3 @@
+# Sujet
+
+Réaliser un feu de pharmacie à partir des matrices à led, des mémoires et des compteurs. Le compteur va servir à savoir à quelles case mémoire on va accéder. Le compteur servira donc à pointer sur une case mémoire. Les données contenues dans la mémoire seront dirigées vers la matrice à LED. On devra utiliser 4 matrices LED de taille 8x8. Une seule horloge. L'image du feu de pharmacie sera dynamique. Développer une petite application qui va charger les matrices à LED, définir les séquences de trame. L'application sera chargée de générer le jeu de données, dans un fichier binaire qui sera chargé dans la mémoire pour afficher sur le feu, à partir du symbole qui sera fourni (dessiné). L'équipe a choisi d'accepter aussi des images, en plus des dessins.

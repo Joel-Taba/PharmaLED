@@ -1,0 +1,351 @@
+/* Tests du cœur de PharmaLED Studio, sans dépendance.
+ * Lancement : node tests/test_coeur.js
+ * Code de retour 0 si tout passe, 1 sinon.
+ *
+ * Référence de non-régression : tests/feu_pharmacie_8192.bin (la croix), validé dans Proteus
+ * (orientation le 13/12/2026, cadence le 14/12/2026). Sa séquence d'images est dans
+ * tests/croix_reference.json ; elle passe ici par tout le chemin du scénario.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const P = require('../src/core.js');
+
+const ICI = __dirname;
+const lire = nom => new Uint8Array(fs.readFileSync(path.join(ICI, nom)));
+const json = chemin => JSON.parse(fs.readFileSync(path.join(ICI, chemin), 'utf8'));
+let reussis = 0, echecs = 0;
+function test(nom, fn) {
+  try { fn(); reussis++; console.log('  ok   ' + nom); }
+  catch (e) { echecs++; console.log('  ÉCHEC ' + nom + '\n       ' + String(e.message).split('\n').join('\n       ')); }
+}
+const memesOctets = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
+
+/* Orientation validée dans Proteus : aucun miroir, colonnes actives à 1. */
+const SANS_MIROIR = {
+  miroir: { TL: '', TR: '', BL: '', BR: '' },
+  flipX: false, flipY: false, transpose: false, colsActiveBas: false,
+};
+const NB = 256;
+const imagesVides = () => Array.from({ length: NB }, () => P.vide());
+function grilleAvec(...leds) {               // leds : [ligne, colonne] de l'écran 16×16
+  const g = P.vide();
+  for (const [r, c] of leds) g[r * P.N + c] = 1;
+  return g;
+}
+function octetsNonNuls(bin) {
+  const out = [];
+  bin.forEach((v, a) => { if (v) out.push([a, v]); });
+  return out;
+}
+function alea(graine) {                       // générateur pseudo-aléatoire reproductible
+  let s = graine >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+/* Le scénario de référence : la séquence de la croix validée, en images personnalisées, bouclée. */
+function scenarioCroixReference() {
+  const ref = json('croix_reference.json');
+  return { nom: 'Croix', scenes: [P.nouvelleScene(P.visuelImages(P.deplierImages(ref.images)))], fin: 'boucler' };
+}
+const croix = () => P.deroulerScenario(scenarioCroixReference()).images;
+const CROIX = P.depuisHex('07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0');
+const motif = (g = CROIX) => P.visuelMotif(g, 'Croix');
+
+console.log('Fichier unique (feu_pharmacie_8192.bin)');
+
+test('la croix de référence, déroulée par le scénario puis exportée sans miroir, est identique au fichier validé', () => {
+  const bin = P.construireFichierUnique(croix(), SANS_MIROIR);
+  const ref = lire('feu_pharmacie_8192.bin');
+  assert.strictEqual(bin.length, 8192);
+  const diff = [];
+  for (let a = 0; a < 8192; a++) if (bin[a] !== ref[a]) diff.push(a);
+  assert.deepStrictEqual(diff, [], `${diff.length} octet(s) différent(s), premier à l'adresse ${diff[0]}`);
+});
+
+test('les réglages par défaut sont l\'orientation validée : ils reproduisent le fichier de référence', () => {
+  assert.deepStrictEqual(P.REGLAGES_DEFAUT.miroir, { TL: '', TR: '', BL: '', BR: '' });
+  assert.ok(memesOctets(P.construireFichierUnique(croix(), P.REGLAGES_DEFAUT), lire('feu_pharmacie_8192.bin')));
+});
+
+test('exemple de la vision : LED (ligne 3, colonne 10) de l\'image 42 -> adresse 2387, bit D2', () => {
+  const images = imagesVides();
+  images[42] = grilleAvec([3, 10]);
+  const bin = P.construireFichierUnique(images, SANS_MIROIR);
+  // matrice haut droite = zone 1 ; colonne 10 de l'écran = colonne C3 de la matrice = bit D2
+  assert.strictEqual(1 * 2048 + 42 * 8 + 3, 2387);
+  assert.deepStrictEqual(octetsNonNuls(bin), [[2387, 0b00000100]]);
+});
+
+test('adresse() et table des matrices conformes au projet Proteus', () => {
+  assert.strictEqual(P.adresse(1, 42, 3), 2387);
+  assert.strictEqual(P.adresse(3, 255, 7), 8191);
+  assert.deepStrictEqual(P.MATRICES.map(m => [m.nom, m.zone, m.eprom, m.colonnes]),
+    [['TL', 0, 'U7', 'N'], ['TR', 1, 'U2', 'M'], ['BL', 2, 'U6', 'P'], ['BR', 3, 'U8', 'O']]);
+});
+
+test('les 4 coins de l\'écran tombent dans la bonne zone, sur la bonne ligne et le bon bit', () => {
+  const cas = [
+    [[0, 0], 0 * 2048 + 0, 1 << 0],    // haut gauche (U7), ligne 0, D0
+    [[0, 15], 1 * 2048 + 0, 1 << 7],   // haut droite (U2), ligne 0, D7
+    [[15, 0], 2 * 2048 + 7, 1 << 0],   // bas gauche (U6), ligne 7, D0
+    [[15, 15], 3 * 2048 + 7, 1 << 7],  // bas droite (U8), ligne 7, D7
+  ];
+  for (const [led, adr, octet] of cas) {
+    const images = imagesVides();
+    images[0] = grilleAvec(led);
+    assert.deepStrictEqual(octetsNonNuls(P.construireFichierUnique(images, SANS_MIROIR)), [[adr, octet]], `LED ${led}`);
+  }
+});
+
+test('aller-retour : 256 images aléatoires encodées puis relues à l\'identique', () => {
+  const r = alea(2026);
+  const images = Array.from({ length: NB }, () => Uint8Array.from({ length: 256 }, () => (r() < 0.4 ? 1 : 0)));
+  const bin = P.construireFichierUnique(images, SANS_MIROIR);
+  assert.strictEqual(P.verifierFichierUnique(bin, images, SANS_MIROIR), 0);
+  for (const k of [0, 1, 127, 255]) assert.ok(P.egal(P.decoderFichierUnique(bin, k, SANS_MIROIR), images[k]), `image ${k}`);
+});
+
+test('la vérification détecte un octet modifié', () => {
+  const images = croix();
+  const bin = P.construireFichierUnique(images, SANS_MIROIR);
+  bin[2048 + 5 * 8 + 3] ^= 0x10;
+  assert.strictEqual(P.verifierFichierUnique(bin, images, SANS_MIROIR), 1);
+});
+
+test('cadence : 32 horloges à 1000 Hz = 32 ms par image, 256 images = 8,192 s', () => {
+  assert.strictEqual(P.DUREE_IMAGE_MS, 32);
+  assert.strictEqual(P.IMAGES_MAX, 256);
+  assert.strictEqual(P.BUDGET_MS, 8192);
+  assert.strictEqual(P.IMAGES_MAX * P.HORLOGES_PAR_IMAGE, 8192);   // 8192 horloges par cycle complet
+});
+
+console.log('Fichiers de test pour Proteus');
+
+for (const [nom, fabrique] of [['test_orientation_8192.bin', P.fichierTestOrientation], ['test_compteur_8192.bin', P.fichierTestCompteur]]) {
+  test(`${nom} est régénéré à l'identique`, () => assert.ok(memesOctets(fabrique(SANS_MIROIR), lire(nom))));
+}
+
+console.log('Durées et effets');
+
+test('conversions : secondes <-> images de 32 ms', () => {
+  assert.strictEqual(P.imagesDepuisSecondes(1.5), 47);        // 1500 / 32 = 46,9
+  assert.strictEqual(P.imagesDepuisSecondes(0), 1);           // jamais moins d'une image
+  assert.strictEqual(P.formaterSecondes(48), '1,54 s');
+  assert.strictEqual(P.formaterSecondes(256), '8,19 s');
+});
+
+test('chaque effet produit exactement la durée demandée, à toutes les durées utiles', () => {
+  for (const effet of Object.keys(P.EFFETS)) {
+    const mini = P.minimumEffet(effet);
+    for (const n of [mini, P.EFFETS[effet].defaut, 200]) {
+      const imgs = P.imagesEffet(CROIX, effet, n);
+      assert.strictEqual(imgs.length, n, `${effet} sur ${n} images`);
+      assert.ok(imgs.every(g => g instanceof Uint8Array && g.length === 256), `${effet} : grilles invalides`);
+    }
+  }
+});
+
+test('effets : fixe, apparition, tracé finissent sur le motif ; disparition finit éteinte', () => {
+  for (const effet of ['fixe', 'apparition', 'trace', 'construction', 'contour', 'balayage', 'eclosion']) {
+    const imgs = P.imagesEffet(CROIX, effet, 40);
+    assert.ok(P.egal(imgs[imgs.length - 1], CROIX), `${effet} : la dernière image doit être le motif`);
+  }
+  const app = P.imagesEffet(CROIX, 'apparition', 40);
+  assert.ok(P.compte(app[0]) < P.compte(CROIX), 'apparition : commence incomplète');
+  const dis = P.imagesEffet(CROIX, 'disparition', 40);
+  assert.ok(P.egal(dis[0], CROIX) && P.compte(dis[39]) === 0, 'disparition : du motif à l\'écran éteint');
+});
+
+test('clignotement × 3 sur 48 images : 6 demi-périodes de 8, éteint d\'abord, allumé à la fin', () => {
+  const imgs = P.imagesEffet(CROIX, 'clignotement', 48, { fois: 3 });
+  const etats = imgs.map(g => (P.compte(g) ? 1 : 0)).join('');
+  assert.strictEqual(etats, '000000001111111100000000111111110000000011111111');
+  assert.strictEqual(P.minimumEffet('clignotement', { fois: 3 }), 6);
+  assert.strictEqual(P.formaterSecondes(48), '1,54 s');
+});
+
+test('texte : « PHARMACIE » en défilement = 70 positions ; lente / normale / rapide = 3 / 2 / 1 image par colonne', () => {
+  const duree = v => P.dureeScene(P.nouvelleScene(P.visuelTexte('PHARMACIE'), 'defilement', { vitesse: v }));
+  assert.strictEqual(duree('normale'), 140);
+  assert.strictEqual(P.formaterSecondes(140), '4,48 s');      // vision : ≈ 4,5 s
+  assert.strictEqual(duree('lente'), 210);
+  assert.strictEqual(duree('rapide'), 70);
+});
+
+test('texte lettre par lettre : (images par lettre + 1) par lettre, une demi-durée par espace', () => {
+  const s = P.nouvelleScene(P.visuelTexte('AB C'), 'lettres', { vitesse: 'normale' });
+  assert.strictEqual(P.dureeScene(s), 3 * (16 + 1) + 8);
+  assert.strictEqual(P.imagesDeScene(s).length, P.dureeScene(s));
+  const r = P.etapesTexte('A~B', 'normal', 'lettres', 'rapide');
+  assert.deepStrictEqual(r.inconnus, ['~']);
+});
+
+console.log('Scénario et budget');
+
+const sceneMotif = (images, effet = 'fixe') => P.nouvelleScene(motif(), effet, { images });
+const scenario = (scenes, fin = 'boucler') => ({ nom: 'Essai', scenes, fin });
+
+test('déroulé : boucler, garder la dernière image, écran noir ; scénario vide = écran noir', () => {
+  const sc = scenario([P.nouvelleScene(motif(), 'apparition', { images: 100 })]);
+  const boucle = P.deroulerScenario(sc), tenir = P.deroulerScenario({ ...sc, fin: 'tenir' }), noir = P.deroulerScenario({ ...sc, fin: 'noir' });
+  for (const d of [boucle, tenir, noir]) assert.strictEqual(d.images.length, 256);
+  assert.ok(P.egal(boucle.images[100], boucle.images[0]) && boucle.bouclageCoupe, 'boucler : reprend au début, coupé à 256');
+  assert.ok(P.egal(tenir.images[255], CROIX) && !tenir.bouclageCoupe, 'tenir : dernière image');
+  assert.strictEqual(P.compte(noir.images[200]), 0);
+  const vide = P.deroulerScenario(scenario([]));
+  assert.ok(vide.images.every(g => P.compte(g) === 0) && vide.longueur === 0);
+});
+
+test('déroulé : un scénario trop long est coupé à 256 images et signalé', () => {
+  const d = P.deroulerScenario(scenario([sceneMotif(200), sceneMotif(100)]));
+  assert.strictEqual(d.longueur, 300);
+  assert.ok(d.depasse && d.images.length === 256);
+});
+
+test('description des déroulés pour les messages (« 128 images répétées 2 fois (4,10 s) »…)', () => {
+  const decrire = (scenes, fin) => P.decrireDeroule(P.deroulerScenario(scenario(scenes, fin)));
+  assert.strictEqual(P.decrireDeroule(P.deroulerScenario(scenarioCroixReference())), '128 images répétées 2 fois (4,10 s)');
+  assert.strictEqual(decrire([sceneMotif(256)]), '256 images (8,19 s)');
+  assert.strictEqual(decrire([sceneMotif(200)]), '200 images (6,40 s), répétées avec une coupure au bouclage');
+  assert.strictEqual(decrire([sceneMotif(200)], 'tenir'), '200 images (6,40 s), puis la dernière image est tenue');
+  assert.strictEqual(decrire([sceneMotif(200)], 'noir'), '200 images (6,40 s), puis écran noir');
+  assert.strictEqual(decrire([sceneMotif(300)]), '300 images (9,60 s), coupées à 256 (8,19 s)');
+  assert.strictEqual(decrire([]), 'aucune image (écran noir)');
+});
+
+test('budget : vert jusqu\'à 90 %, orange au-delà, rouge en cas de dépassement', () => {
+  assert.strictEqual(P.budget(scenario([sceneMotif(230)])).etat, 'ok');
+  assert.strictEqual(P.budget(scenario([sceneMotif(231)])).etat, 'attention');
+  assert.strictEqual(P.budget(scenario([sceneMotif(256)])).etat, 'attention');
+  assert.strictEqual(P.budget(scenario([sceneMotif(257)])).etat, 'depasse');
+  assert.strictEqual(P.budget(scenario([sceneMotif(163)])).texte, '5,22 s / 8,19 s (163 / 256 images)');
+});
+
+test('répartition : somme exacte, minimums respectés, proportions gardées ; null si impossible', () => {
+  const r = P.repartir([100, 200, 100], [1, 1, 50], 256);
+  assert.strictEqual(r.reduce((a, b) => a + b, 0), 256);
+  assert.ok(r[2] >= 50 && Math.abs(r[1] - 2 * r[0]) <= 2, `proportions : ${r}`);
+  assert.strictEqual(P.repartir([10, 10], [100, 100], 150), null);
+});
+
+test('« Ajuster au budget » : 400 images de motifs ramenées à 256 exactement, minimums respectés', () => {
+  const sc = scenario([P.nouvelleScene(motif(), 'clignotement', { images: 96, parametres: { fois: 3 } }), sceneMotif(200), sceneMotif(104, 'apparition')]);
+  const r = P.ajusterAuBudget(sc);
+  assert.ok(r.ok && r.change, r.message);
+  assert.strictEqual(P.longueurScenario(r.scenario), 256);
+  assert.ok(r.scenario.scenes.every(s => s.images >= P.minimumScene(s)));
+  assert.strictEqual(P.longueurScenario(sc), 400, 'le scénario d\'origine n\'est pas modifié');
+});
+
+test('« Ajuster au budget » : un texte garde sa durée ; impossible -> message clair', () => {
+  const texte = P.nouvelleScene(P.visuelTexte('PHARMACIE DE GARDE'), 'defilement', { vitesse: 'normale' });   // 240 images
+  const r = P.ajusterAuBudget(scenario([texte, sceneMotif(100)]));
+  assert.ok(r.ok && P.longueurScenario(r.scenario) === 256);
+  assert.strictEqual(r.scenario.scenes[0].images, 240);
+  const lent = P.nouvelleScene(P.visuelTexte('PHARMACIE DE GARDE'), 'defilement', { vitesse: 'lente' });       // 360 images
+  const imp = P.ajusterAuBudget(scenario([lent, sceneMotif(50)]));
+  assert.ok(!imp.ok && /Impossible/.test(imp.message) && /accélérez un texte/.test(imp.message), imp.message);
+  const deja = P.ajusterAuBudget(scenario([sceneMotif(100)]));
+  assert.ok(deja.ok && !deja.change);
+});
+
+test('bouclage : propose la durée la plus proche qui divise 256, avec un message', () => {
+  const prop = L => P.proposerBouclage(scenario([sceneMotif(L)]));
+  const p200 = prop(200);
+  assert.strictEqual(p200.cible, 256);
+  assert.strictEqual(P.longueurScenario(p200.scenario), 256);
+  assert.ok(/200 images/.test(p200.message) && /256 images/.test(p200.message), p200.message);
+  assert.strictEqual(prop(100).cible, 128);
+  assert.strictEqual(prop(48).cible, 64);                      // égalité 32 / 64 : la plus longue
+  assert.strictEqual(prop(128), null);                         // 128 divise 256 : rien à faire
+  assert.strictEqual(P.proposerBouclage(scenario([sceneMotif(200)], 'tenir')), null);
+  const fixe = P.proposerBouclage(scenario([P.nouvelleScene(P.visuelImages(Array.from({ length: 100 }, P.vide)))]));
+  assert.ok(!fixe.ok && fixe.cible === null && /Garder la dernière image/.test(fixe.message), fixe.message);
+});
+
+console.log('Fichiers et projets');
+
+test('ouvrir le fichier de référence : une scène de 128 images en boucle, qui réexporte le même fichier', () => {
+  const sc = P.scenarioDepuisFichier(lire('feu_pharmacie_8192.bin'), SANS_MIROIR);
+  assert.strictEqual(sc.scenes.length, 1);
+  assert.strictEqual(P.dureeScene(sc.scenes[0]), 128);
+  assert.ok(memesOctets(P.construireFichierUnique(P.deroulerScenario(sc).images, SANS_MIROIR), lire('feu_pharmacie_8192.bin')));
+  assert.strictEqual(P.dureeScene(P.scenarioDepuisFichier(lire('test_compteur_8192.bin'), SANS_MIROIR).scenes[0]), 256);
+  assert.throws(() => P.scenarioDepuisFichier(new Uint8Array(100), SANS_MIROIR), /8192/);
+});
+
+test('projet : enregistré puis rouvert, le scénario donne exactement les mêmes 256 images', () => {
+  const sc = scenario([P.nouvelleScene(motif(), 'clignotement', { images: 30, parametres: { fois: 2 } }),
+    P.nouvelleScene(P.visuelTexte('ÉTÉ ♥', 'gras'), 'lettres', { vitesse: 'rapide' }),
+    P.nouvelleScene(P.visuelImages(croix().slice(0, 20), 'Retouche'))], 'tenir');
+  const obj = JSON.parse(JSON.stringify(P.serialiserProjet(sc, SANS_MIROIR)));
+  assert.strictEqual(obj.format, 'pharmaled-2');
+  const r = P.chargerProjet(obj);
+  assert.ok(!r.orientationIgnoree);
+  const a = P.deroulerScenario(sc).images, b = P.deroulerScenario(r.scenario).images;
+  assert.ok(a.every((g, i) => P.egal(g, b[i])));
+  assert.strictEqual(r.scenario.fin, 'tenir');
+});
+
+test('projet de l\'ancien format : première animation reprise, orientation non validée ignorée', () => {
+  const ref = json('croix_reference.json');
+  const ancien = { format: 'pharmaled-1', reglages: { miroir: { TL: 'xy', TR: 'y', BL: 'x', BR: '' }, remplissage: 'auto' },
+    banques: [{ nom: 'Croix', frames: ref.images }, { nom: 'Autre', frames: [] }] };
+  const r = P.chargerProjet(ancien);
+  assert.ok(r.orientationIgnoree);
+  assert.deepStrictEqual(r.reglages.miroir, { TL: '', TR: '', BL: '', BR: '' });
+  assert.strictEqual(r.avertissements.length, 1);
+  assert.ok(memesOctets(P.construireFichierUnique(P.deroulerScenario(r.scenario).images, r.reglages), lire('feu_pharmacie_8192.bin')));
+  const valide = P.chargerProjet({ ...P.serialiserProjet(scenario([]), { ...SANS_MIROIR, miroir: { TL: 'x', TR: '', BL: '', BR: '' } }) });
+  assert.strictEqual(valide.reglages.miroir.TL, 'x', 'un projet postérieur à la validation garde ses réglages');
+  assert.throws(() => P.chargerProjet({ format: 'autre' }), /non reconnu/);
+});
+
+test('scénarios d\'exemple : tous valides, dans le budget, sans coupure au bouclage ; la croix de référence redonne le fichier validé', () => {
+  const ex = P.scenariosExemples(JSON.parse(fs.readFileSync(path.join(ICI, '..', 'src', 'defauts.json'), 'utf8')));
+  assert.deepStrictEqual(ex.map(e => e.nom), ['Croix de pharmacie', 'Pharmacie de garde', 'Serpent et bâton', 'Croix animée (référence Proteus)', 'Mire de calibration']);
+  for (const e of ex) {
+    const d = P.deroulerScenario(e);
+    assert.ok(!d.depasse && !d.bouclageCoupe, e.nom);
+  }
+  const reference = ex.find(e => e.nom.startsWith('Croix animée'));
+  assert.ok(memesOctets(P.construireFichierUnique(P.deroulerScenario(reference).images, P.REGLAGES_DEFAUT), lire('feu_pharmacie_8192.bin')));
+});
+
+console.log('Non-régression hors cœur');
+
+function imageSynthetique() {                 // croix verte sur fond clair, détail jaune au centre
+  const w = 120, h = 100, d = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    let rgb = [245, 245, 240];
+    if ((Math.abs(x - 60) < 12 && y > 15 && y < 85) || (Math.abs(y - 50) < 12 && x > 25 && x < 95)) rgb = [20, 150, 60];
+    if (Math.hypot(x - 60, y - 50) < 5) rgb = [250, 200, 40];
+    d.set([...rgb, 255], i);
+  }
+  return { w, h, data: d };
+}
+test('analyse d\'image : résultat inchangé (empreinte)', () => {
+  const attendu = '07e007e007e007e007e0fffffffffe7ffe7fffffffff07e007e007e007e007e0';
+  const auto = P.analyserImage(imageSynthetique(), { mode: 'auto' });
+  assert.strictEqual(P.versHex(auto.grille), attendu);
+  assert.strictEqual(auto.fidelite.toFixed(6), '0.961937');
+  assert.strictEqual(P.versHex(P.analyserImage(imageSynthetique(), { mode: 'details' }).grille), attendu);
+});
+
+test('texte : découpage inchangé (accents, émoji cœur, espace insécable, ß, guillemets, tiret)', () => {
+  const r = P.elementsTexte('É❤️ ß…«a»—️é');
+  assert.deepStrictEqual(r.elements.map(e => e.car), ['É', '♥', ' ', 'S', 'S', '.', '.', '.', '"', 'A', '"', '-', 'É']);
+  assert.deepStrictEqual(r.inconnus, []);
+});
+
+test('vocabulaire : plus de « frame », « rep », « banque », « BANK », « ROW » dans le cœur (hors migration de l\'ancien format)', () => {
+  const interdit = /(?<![\p{L}\d_])(frames?|rep|banques?|bank[01]?|row)(?![\p{L}\d_])/iu;
+  const lignes = fs.readFileSync(path.join(ICI, '..', 'src', 'core.js'), 'utf8').split(/\r?\n/)
+    .map((l, i) => [i + 1, l]).filter(([, l]) => interdit.test(l) && !/ancien format|pharmaled-1|obj\.banques|anc\.frames/.test(l));
+  assert.deepStrictEqual(lignes, []);
+});
+
+console.log(`\n${reussis} réussi(s), ${echecs} échec(s)`);
+process.exit(echecs ? 1 : 0);

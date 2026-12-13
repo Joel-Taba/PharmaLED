@@ -170,21 +170,11 @@
         <div class="reglages">
           <label>Police <select id="texteStyle"></select></label>
           <label>Animation <select id="texteEffet"></select></label>
-          <label id="lblVitesse">Vitesse du défilement
+          <label id="lblVitesse">Vitesse
             <select id="texteVitesse">
-              <option value="auto">Automatique (tient dans la banque)</option>
-              <option value="1">1 colonne / image (lent)</option>
-              <option value="2">2 colonnes / image</option>
-              <option value="3">3 colonnes / image</option>
-              <option value="4">4 colonnes / image (rapide)</option>
-            </select></label>
-          <label id="lblDuree" hidden>Durée de chaque lettre
-            <select id="texteDuree">
-              <option value="auto">Automatique (tient dans la banque)</option>
-              <option value="4">4 images (0,5 s)</option>
-              <option value="8">8 images (1 s)</option>
-              <option value="12">12 images (1,5 s)</option>
-              <option value="16">16 images (2 s)</option>
+              <option value="lente">Lente (3 images par colonne, 24 par lettre)</option>
+              <option value="normale" selected>Normale (2 images par colonne, 16 par lettre)</option>
+              <option value="rapide">Rapide (1 image par colonne, 8 par lettre)</option>
             </select></label>
         </div>
         <div class="apercu-bloc">
@@ -205,7 +195,7 @@
           <label>Animation de chaque émoji <select id="emojiEffet"></select></label>
           <label>Maintien de l'émoji complet
             <select id="emojiMaintien">
-              <option value="8">1 s</option><option value="16" selected>2 s</option><option value="24">3 s</option><option value="40">5 s</option>
+              <option value="8" data-duree>8 images</option><option value="16" selected data-duree>16 images</option><option value="24" data-duree>24 images</option><option value="40" data-duree>40 images</option>
             </select></label>
         </div>
         <div class="apercu-bloc">
@@ -222,6 +212,10 @@
   <!-- ================= 2. ANIMATION ================= -->
   <section class="col-anim page-espace" id="page-animation" aria-label="Animation">
     <div class="page-intro"><span>ESPACE D’ANIMATION</span><h2>Animez votre création.</h2><p>Modifiez les images de la banque sélectionnée et prévisualisez votre animation.</p></div>
+    <div class="carte" id="carteExemples">
+      <div class="titre-carte"><h2>Scénarios d'exemple</h2><span class="aide">un clic charge le scénario dans la banque sélectionnée et lance l'aperçu</span></div>
+      <div class="galerie-scenarios" id="galerieScenarios"></div>
+    </div>
     <div class="carte">
       <div class="titre-carte"><div class="num">2</div><h2>Éditer l'animation</h2><span class="aide" id="aideBanque"></span></div>
       <div class="outils">
@@ -264,7 +258,7 @@
       <div class="titre-carte"><div class="num">3</div><h2>Générer les EPROM</h2></div>
       <div class="sous-titre-carte">Les 4 animations (interrupteurs BANK1 / BANK0)</div>
       <div class="liste-banques" id="listeBanques"></div>
-      <label class="champ">Si l'animation fait moins de 256 images (32,8 s)
+      <label class="champ">Si l'animation fait moins de <span data-budget>256 images</span>
         <select id="remplissage">
           <option value="auto">Automatique (boucle si possible, sinon tenir la dernière image)</option>
           <option value="boucle">Répéter l'animation</option>
@@ -279,33 +273,34 @@
           <label><input type="checkbox" id="r_flipY">Miroir Y dans chaque matrice</label>
           <label><input type="checkbox" id="r_transpose">Lignes ↔ colonnes</label>
           <label><input type="checkbox" id="r_colsActiveBas">Colonnes actives à 0</label>
-          <label><input type="checkbox" id="r_lignesActiveHaut">Lignes actives à 1</label>
         </div>
-        <button class="btn" id="reglagesDefaut">Réglages du montage v2</button>
+        <button class="btn" id="reglagesDefaut">Orientation validée (aucun miroir)</button>
       </details>
       <div class="verif" id="verif">…</div>
-      <button class="btn principal pleine" id="telechargerZip">Télécharger les 5 EPROM (.zip)</button>
-      <div class="fichiers" id="fichiers"></div>
+      <button class="btn principal pleine" id="telechargerUnique" title="Les 4 EPROM 27C64 chargent ce même fichier ; A12 A11 choisissent la zone de chaque matrice">Télécharger feu_pharmacie_8192.bin</button>
+      <div class="fichiers">
+        <button class="btn" id="testOrientation" title="Barre en colonne de gauche et 1 à 4 LED de repère dans chaque matrice">Fichier de test : orientation</button>
+        <button class="btn" id="testCompteur" title="Le numéro d'image en binaire, en haut à gauche">Fichier de test : compteur</button>
+      </div>
       <div class="separateur"></div>
       <div class="rangee">
-        <button class="btn" id="importerBin">Importer des .BIN</button>
+        <button class="btn" id="ouvrirBin">Ouvrir un .bin</button>
         <button class="btn" id="sauverProjet">Enregistrer le projet</button>
         <button class="btn" id="ouvrirProjet">Ouvrir un projet</button>
-        <button class="btn danger" id="reinitialiser">Animations d'origine</button>
-        <input type="file" id="fichierBin" accept=".bin,.BIN" multiple hidden>
+        <input type="file" id="fichierBin" accept=".bin,.BIN" hidden>
         <input type="file" id="fichierProjet" accept=".json,application/json" hidden>
       </div>
       <div class="separateur"></div>
       <div class="sous-titre-carte">Charger dans Proteus</div>
       <ol class="marche">
-        <li>Décompressez le .zip dans <code>feu_pharmacie_v2/eproms/</code> et remplacez <code>TL.BIN</code> … <code>ROW.BIN</code>.</li>
-        <li>Ouvrez <code>feu_pharmacie_v2/proteus/Matrice LED.pdsprj</code>, puis lancez la simulation : les EPROM sont relues au démarrage.</li>
-        <li>Choisissez l'animation avec <b>BANK1</b> et <b>BANK0</b> (voir les pastilles ci-dessus). <b>RST</b> 1 puis 0 la fait repartir du début.</li>
+        <li>Copiez <code>feu_pharmacie_8192.bin</code> dans le dossier lu par les EPROM (<code>circuit\0\</code> pour le projet de <code>circuit\compat\</code>), en remplaçant l'ancien.</li>
+        <li>Ouvrez le projet Proteus et lancez la simulation : les 4 EPROM relisent le fichier à chaque démarrage.</li>
+        <li>L'animation dure au plus 256 images de 32 ms (8,19 s), puis recommence.</li>
       </ol>
     </div>
   </section>
 </main>
-<footer>PharmaLED Studio · écran 16×16 = 4 × MATRIX-8X8-GREEN · 1 image = 128 ms à 1 kHz · 4 banques × 256 images · tout fonctionne hors ligne</footer>
+<footer id="piedDePage">PharmaLED Studio · écran 16×16 = 4 × MATRIX-8X8-GREEN · tout fonctionne hors ligne</footer>
 <div class="toast" id="toast"></div>
 
 <script>/*CORE*/</script>

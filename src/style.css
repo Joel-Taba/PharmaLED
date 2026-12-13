@@ -69,3 +69,22 @@ html { scroll-behavior:auto; }
 .grille-guide[hidden] { display:none; }
 @media (max-width:820px) { header { flex-wrap:wrap; } header > div:nth-child(2) { flex:1; } .theme-toggle { margin-left:0; } .etapes { display:flex; order:3; width:100%; margin:0; justify-content:space-between; overflow-x:auto; } .etape { white-space:nowrap; } .page-intro { padding:24px 5px 20px; } }
 @media (max-width:520px) { .liste-banques { grid-template-columns:1fr; } .etape { padding:7px 6px; font-size:11px; } .etape b { display:none; } .banque { min-width:0; flex:1 1 145px; } }
+
+/* Sélection : chaque clic doit avoir un effet visible. L'élément choisi a une bordure de couleur
+   marquée, un fond différent, une coche et la mention « Sélectionné ». */
+:root { --selection:#1f8f4e; --selection-fond:rgba(31,143,78,.11); }
+html[data-theme="dark"] { --selection:#5fd38d; --selection-fond:rgba(95,211,141,.15); }
+.badge-selection { display:none; align-items:center; gap:3px; margin-left:auto; color:var(--selection); font-size:10px; font-weight:700; white-space:nowrap; }
+.banque, .ligne-banque, .carte-scenario { transition:border-color .15s, background .15s, box-shadow .15s; }
+.banque:hover, .carte-scenario:hover { border-color:var(--line-strong); }
+.banque:focus-visible, .carte-scenario:focus-visible { outline:2px solid var(--selection); outline-offset:2px; }
+.banque.active, .ligne-banque.active, .carte-scenario.choisi { border:2px solid var(--selection); background:var(--selection-fond); box-shadow:0 0 0 3px var(--selection-fond); }
+.banque.active .badge-selection, .ligne-banque.active .badge-selection, .carte-scenario.choisi .badge-selection { display:inline-flex; }
+.banque.active .nom { color:var(--selection); }
+.galerie-scenarios { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; }
+.carte-scenario { display:flex; align-items:flex-start; gap:10px; text-align:left; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--surface-muted); cursor:pointer; color:inherit; font:inherit; }
+.carte-scenario canvas { flex:none; border-radius:6px; }
+.carte-scenario .texte { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.carte-scenario small { color:var(--muted); font-size:11px; line-height:1.4; }
+.carte-scenario .duree { color:var(--ink); font-weight:600; }
+.carte-scenario .badge-selection { align-self:flex-start; }

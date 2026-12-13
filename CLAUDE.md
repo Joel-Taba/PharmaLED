@@ -1,0 +1,74 @@
+# PharmaLED Studio — consignes pour Claude Code
+
+## Le projet
+Projet de groupe « Systèmes temps réel et embarqués » (ENSPY, 5GI, Dr Ngounou) : un feu de pharmacie 16×16 en logique câblée, simulé sous Proteus. Cette application web génère le fichier binaire chargé dans les EPROM du montage.
+
+Exigences du sujet : dessiner un symbole, définir une séquence de trames (animation), visualiser l'animation, générer le fichier binaire pour la mémoire, et rester simple à installer sur la machine de l'enseignant.
+
+## Règle n°1 : le circuit est figé
+L'équipe montage ne modifie pas le circuit. **C'est l'application qui s'adapte au circuit**, jamais l'inverse. En cas de doute sur le câblage, demander à l'utilisateur plutôt que supposer.
+
+## Contrat matériel (montage actuel de l'équipe)
+- Horloge unique : CLOCK à 1000 Hz.
+- 4 EPROM 27C64 (M1 à M4). **Elles chargent toutes le MÊME fichier de 8192 octets.**
+- A12 et A11, câblés en dur, choisissent la zone de 2 Ko de chaque matrice :
+
+| Matrice | Position | A12 A11 | Octets |
+|---|---|---|---|
+| M1 | haut gauche | 0 0 | 0 – 2047 |
+| M2 | haut droite | 0 1 | 2048 – 4095 |
+| M3 | bas gauche | 1 0 | 4096 – 6143 |
+| M4 | bas droite | 1 1 | 6144 – 8191 |
+
+- Dans une zone : **adresse = (image << 3) | ligne**, avec ligne 0–7 (A0–A2) et image 0–255 (A3–A10).
+- Octet = les 8 colonnes de la ligne : D0..D7 → colonnes C1..C8 de la matrice. Bit à 1 = LED allumée (colonnes actives à 1).
+- Lignes : 74HC138, une seule ligne active à la fois, **active à 0** (Y0..Y7 → L0..L7, partagées par les 4 matrices).
+- Cadence (lue dans le projet Proteus `circuit/pharmacieV2___.pdsprj`, qui fait foi) : U1 Q0..Q2 → AD0..AD2 ; U1 Q4 (broche 3) → étiquette CLK2 → horloge de U4 ; U4 Q0..Q7 → AD3..AD10. Une image dure donc 32 horloges, soit **32 ms à 1 kHz** ; 256 images = **8,19 s**.
+- Une seule animation (pas de banques dans ce montage) : 256 images max. **L'horloge reste à 1000 Hz** (décision de l'équipe : on ne touche pas au circuit). Le budget est donc fixe : 256 images = 8,19 s, puis l'animation recommence. Le compteur ne fait qu'avancer : tenir une image ou clignoter coûte des images.
+- Vision de l'application (parcours, vocabulaire, budget) : `docs/vision_appli.md`.
+- Matrices : propriété `INVERT=A..H` (lignes actives à 0), cohérente avec le 74HC138.
+- Correspondance EPROM ↔ matrice : U7 (colonnes N) haut gauche, U2 (M) haut droite, U6 (P) bas gauche, U8 (O) bas droite.
+- **Orientation VALIDÉE dans Proteus 8.13 le 13/12/2026** avec `test_orientation_8192.bin` : L0 = ligne du haut, D0 / colonne 1 = colonne de gauche, pour les 4 matrices. **Aucun miroir** : réglages `miroir = { TL: '', TR: '', BL: '', BR: '' }`, colonnes actives à 1. Les 4 matrices sont à la bonne place (1, 2, 3, 4 LED de repère conformes).
+- **Cadence VALIDÉE dans Proteus 8.13 le 14/12/2026** avec `test_compteur_8192.bin` : à t = 62,05 s de simulation, l'image affichée est la n° 147 (1001 0011), soit exactement t / 32 ms mod 256. Aucun bit d'image n'est sauté.
+- **Le circuit est entièrement validé** : format du fichier (zones, adresses, D0..D7), orientation, polarité (bit à 1 = LED allumée, lignes actives à 0) et cadence (32 ms par image, 256 images = 8,19 s). Le fichier `tests/feu_pharmacie_8192.bin` (la croix, SHA-256 27975fd9…) est la référence de non-régression.
+
+### Sources de vérité
+1. Le projet Proteus `circuit/pharmacieV2___.pdsprj` (le circuit réel, enregistré en Proteus 8.15). Pour l'ouvrir en 8.13 : `circuit/compat/pharmacieV2_compat813.pdsprj`, copie où seuls les champs de version sont abaissés (contenu identique, vérifié avec `outils/decoder_dsn.py --comparer`). Ne jamais modifier l'original. Ses EPROM lisent `..\0\feu_pharmacie_8192.bin`, soit `circuit/0/feu_pharmacie_8192.bin` pour le projet de compat.
+2. Les résultats des tests dans Proteus, rapportés par l'utilisateur.
+3. `docs/description_montage.txt` décrit une AUTRE version du câblage (Q11 de U1 → U4, AD3..AD6 sur U1 Q7..Q10, 128 ms par image). Elle ne fait pas foi tant que l'équipe n'a pas confirmé le contraire.
+
+### Vérification : ce qu'elle prouve et ne prouve pas
+`verifierEprom` et `verifierFichierUnique` encodent et décodent avec la même fonction `orienter` : elles prouvent la cohérence interne du fichier, PAS sa conformité au câblage. Ne jamais les présenter comme une preuve que l'image s'affichera correctement. La validation réelle se fait dans Proteus avec les fichiers de `tests/` :
+- `test_orientation_8192.bin` : dans chaque matrice, barre verticale dans le coin haut-gauche et 1, 2, 3 ou 4 LED sur la ligne du haut (n° de matrice) ;
+- `test_compteur_8192.bin` : chaque image affiche son numéro en binaire (lignes 0-1 de la matrice haut gauche, bit 7 à gauche) ; la ligne 15 (ligne 7 des deux matrices du bas) est entièrement allumée en repère ;
+- `feu_pharmacie_8192.bin` : l'animation de la croix.
+
+## Code
+| Fichier | Rôle |
+|---|---|
+| `src/core.js` | calculs purs, sans DOM, testable sous Node (`module.exports`) |
+| `src/app.js` | interface |
+| `src/index.html`, `src/style.css` | page et thème |
+| `src/defauts.json` | scénarios d'exemple (`{ exemples: [...] }`) : croix, pharmacie de garde, serpent, croix de référence, mire |
+| `construire.py` | assemble `PharmaLED_Studio.html` (fichier unique, hors ligne) |
+| `tests/` | fichiers de test pour Proteus (`*_8192.bin`), séquence de la croix de référence (`croix_reference.json`) et tests Node du cœur (`node tests/test_coeur.js`) |
+| `docs/` | sujet, vision de l'appli, description du montage, fiche de reconstruction Proteus |
+| `outils/decoder_dsn.py` | décodeur en lecture seule du schéma Proteus (`ROOT.DSN`) : rapport, JSON, comparaison de deux projets |
+
+Organisation de `core.js` :
+- **CŒUR** (en tête, commenté pour la soutenance) : `MATRICES`, `adresse(zone, image, ligne)`, `orienter`, `octetDeLigne`, `construireFichierUnique(images, reglages)`, `decoderFichierUnique(bin, image, reglages)`, `verifierFichierUnique(bin, images, reglages)`, fichiers de test (`fichierTestOrientation`, `fichierTestCompteur`).
+- **Effets** : `EFFETS` (catalogue, minimum et durée par défaut en images), `imagesEffet(motif, effet, n, parametres)`.
+- **Scénario** (vocabulaire de `docs/vision_appli.md`) : visuels `motif` / `texte` / `images`, `nouvelleScene`, `deroulerScenario` (256 images + fin `boucler` / `tenir` / `noir`), `budget`, `ajusterAuBudget`, `proposerBouclage` (durée la plus proche qui divise 256).
+- **Fichiers et projets** : `scenarioDepuisFichier` (ouvrir un .bin), `serialiserProjet` / `chargerProjet` (format `pharmaled-2` ; l'ancien format `pharmaled-1` est repris par sa première animation).
+L'ancien montage « v2 » (5 EPROM, ROW.BIN, banques, ZIP) a été retiré du cœur en phase B. Jusqu'à la réécriture de l'interface (phase C), `app.js` garde des banques et contient un bloc « TRANSITION » qui traduit vers le nouveau cœur.
+
+## Conventions
+- Aucune dépendance externe, aucun build npm : le livrable reste un seul fichier HTML qui marche hors ligne.
+- `core.js` ne touche jamais au DOM.
+- Code, commentaires et interface en français.
+- Les fichiers du dépôt sont en fins de ligne CRLF : les conserver.
+- Après chaque modification de `src/` : `python3 construire.py` (sous Windows : `python construire.py`, car `python3` y est le raccourci du Microsoft Store), puis vérifier que l'export du fichier unique repasse `verifierFichierUnique` sans erreur.
+- Ne pas pousser sur GitHub sans l'accord de l'utilisateur (le dépôt appartient à un camarade).
+
+## Soutenance
+L'utilisateur doit pouvoir expliquer le cœur : grille 16×16 → découpage en 4 matrices → octet par ligne (D0..D7) → zone de 2 Ko → adresse (image × 8 + ligne). Privilégier un code lisible et commenté sur ces parties.

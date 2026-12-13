@@ -3,8 +3,51 @@
 (() => {
 const P = PharmaLED, N = P.N;
 const $ = id => document.getElementById(id);
-const NOMS_FICHIERS = ['TL', 'TR', 'BL', 'BR', 'ROW'];
-const CLE_STOCKAGE = 'pharmaled.projet.v1';
+
+/* ================================================================== */
+/* TRANSITION (fin de phase B -> phase C). Le cœur parle désormais en   */
+/* scènes et en images ; cette interface, réécrite en phase C, manipule */
+/* encore des « frames » {px, rep}. Ce bloc fait la traduction et       */
+/* disparaîtra avec la nouvelle interface.                              */
+/* ================================================================== */
+const T = (() => {
+  const versFrames = images => {
+    const out = [];
+    for (const g of images) { const d = out[out.length - 1]; if (d && P.egal(d.px, g)) d.rep++; else out.push({ px: g, rep: 1 }); }
+    return out;
+  };
+  const deplierFrames = frames => { const out = []; frames.forEach(f => { for (let k = 0; k < f.rep; k++) out.push(f.px); }); return out; };
+  const FIN = { boucle: 'boucler', tenir: 'tenir', eteint: 'noir' }, MODE = { boucler: 'boucle', tenir: 'tenir', noir: 'eteint' };
+  function deroulerBanque(frames, remplissage = 'auto') {
+    const images = deplierFrames(frames);
+    const fin = FIN[remplissage] || (images.length && P.IMAGES_MAX % images.length === 0 ? 'boucler' : 'tenir');
+    const scenes = images.length ? [{ visuel: { type: 'images', images }, effet: 'images', parametres: {}, images: images.length }] : [];
+    const d = P.deroulerScenario({ scenes, fin });
+    return { images: d.images, longueur: d.longueur, tronque: d.depasse, mode: MODE[fin], description: P.decrireDeroule(d) };
+  }
+  const ANIMATIONS = Object.fromEntries(Object.entries(P.EFFETS).map(([k, e]) => [k, e.nom]));
+  const genererAnimation = (g, effet) => versFrames(P.imagesEffet(g, effet, P.EFFETS[effet].defaut));
+  function animationTexte(texte, o) {
+    const r = P.etapesTexte(texte, o.police, o.effet, o.vitesse);
+    const frames = r.etapes.map(e => ({ px: e.grille, rep: e.images }));
+    const images = frames.reduce((s, f) => s + f.rep, 0);
+    return { frames, images, inconnus: r.inconnus, elements: r.elements, trop: images > P.IMAGES_MAX };
+  }
+  function enchainerAnimations(grilles, effet, maintien) {
+    const images = [];
+    grilles.forEach(g => images.push(...P.imagesEffet(g, effet, P.EFFETS[effet].defaut), ...P.imagesEffet(g, 'fixe', maintien)));
+    return { frames: versFrames(images), images: images.length, trop: images.length > P.IMAGES_MAX };
+  }
+  // les 4 animations de départ : la croix de référence validée d'abord (banque 0), puis 3 exemples
+  const exemples = P.scenariosExemples(DEFAUTS);
+  const defauts = ['Croix animée (référence Proteus)', 'Croix de pharmacie', 'Pharmacie de garde', 'Serpent et bâton']
+    .map(nom => exemples.find(e => e.nom === nom))
+    .map(e => ({ nom: e.nom, frames: versFrames(P.deroulerScenario(e).images.slice(0, Math.min(P.longueurScenario(e), P.IMAGES_MAX))) }));
+  return { versFrames, deplierFrames, deroulerBanque, ANIMATIONS, genererAnimation, animationTexte, enchainerAnimations, defauts, exemples };
+})();
+// Sauvegarde automatique du navigateur. v3 : après la phase B (nouveaux exemples). Les sauvegardes
+// des versions précédentes (v1, v2) restent dans le navigateur mais ne sont plus relues.
+const CLE_STOCKAGE = 'pharmaled.projet.v3';
 // Icônes intégrées : aucune dépendance réseau pour le fichier autonome.
 const cheminsIcones = {
   image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
@@ -43,7 +86,7 @@ function boutonIcone(el, nom, libelle) {
   ['[data-pinceau="ligne"]', 'ligne', 'Trait'], ['[data-pinceau="rect"]', 'rectangle', ''], ['[data-pinceau="ellipse"]', 'cercle', ''],
   ['#dessinAnnuler', 'annuler', 'Annuler'], ['[data-outil="crayon"]', 'crayon', 'Crayon'], ['[data-outil="gomme"]', 'gomme', 'Gomme'],
   ...['gauche','haut','bas','droite','miroirH','miroirV','rotation'].map(nom => [`[data-action="${nom}"]`, nom, '']),
-  ['[data-action="annuler"]', 'annuler', 'Annuler'], ['#lire', 'lecture', 'Lire'], ['#telechargerZip', 'telecharger', 'Télécharger les 5 EPROM (.zip)']
+  ['[data-action="annuler"]', 'annuler', 'Annuler'], ['#lire', 'lecture', 'Lire'], ['#telechargerUnique', 'telecharger', 'Télécharger feu_pharmacie_8192.bin']
 ].forEach(([selecteur, nom, libelle]) => boutonIcone(document.querySelector(selecteur), nom, libelle));
 
 /* ------------------------------------------------------------------ */
@@ -61,21 +104,42 @@ const etat = {
 const banque = () => etat.banques[etat.b];
 const frameCourante = () => banque().frames[etat.f];
 
+/* Empreinte d'une animation : permet de savoir si l'utilisateur l'a modifiée depuis son
+ * chargement (exemple, .bin, projet), et donc s'il faut confirmer avant de la remplacer. */
+const empreinte = frames => frames.map(f => P.versHex(f.px) + '×' + f.rep).join(',');
+const modifiee = b => b.origine !== empreinte(b.frames);
 function banquesDepuisDefauts() {
-  return DEFAUTS.map(d => ({ nom: d.nom, frames: d.frames.map(([h, r]) => ({ px: P.depuisHex(h), rep: r })) }));
+  return T.defauts.map(d => {
+    const frames = d.frames.map(f => ({ px: P.copie(f.px), rep: f.rep }));
+    return { nom: d.nom, frames, exemple: d.nom, origine: empreinte(frames) };
+  });
 }
+/* État de travail complet (4 banques), pour la sauvegarde automatique du navigateur seulement.
+ * Le fichier « Enregistrer le projet » utilise le format pharmaled-2 du cœur. */
 function serialiser() {
   return {
-    format: 'pharmaled-1', reglages: etat.reglages,
-    banques: etat.banques.map(b => ({ nom: b.nom, frames: b.frames.map(f => [P.versHex(f.px), f.rep]) })),
+    format: 'pharmaled-1', reglages: etat.reglages, versionReglages: P.VERSION_REGLAGES,
+    banques: etat.banques.map(b => ({ nom: b.nom, exemple: b.exemple || null, origine: b.origine, frames: b.frames.map(f => [P.versHex(f.px), f.rep]) })),
   };
 }
 function charger(obj) {
   if (!obj || !Array.isArray(obj.banques) || obj.banques.length !== 4) throw new Error('Fichier de projet invalide');
-  etat.banques = obj.banques.map(b => ({ nom: String(b.nom || 'Animation'), frames: b.frames.map(([h, r]) => ({ px: P.depuisHex(h), rep: Math.max(1, Math.min(256, r | 0)) })) }));
+  etat.banques = obj.banques.map(b => {
+    const frames = b.frames.map(([h, r]) => ({ px: P.depuisHex(h), rep: Math.max(1, Math.min(256, r | 0)) }));
+    return { nom: String(b.nom || 'Animation'), frames, exemple: b.exemple || null, origine: typeof b.origine === 'string' ? b.origine : empreinte(frames) };
+  });
   etat.banques.forEach(b => { if (!b.frames.length) b.frames.push({ px: P.vide(), rep: 8 }); });
-  if (obj.reglages) etat.reglages = Object.assign(JSON.parse(JSON.stringify(P.REGLAGES_DEFAUT)), obj.reglages);
+  etat.reglages = JSON.parse(JSON.stringify(P.REGLAGES_DEFAUT));
+  let orientationIgnoree = false;
+  if (obj.reglages) {
+    if (obj.versionReglages === P.VERSION_REGLAGES) Object.assign(etat.reglages, obj.reglages);
+    else {   // projet antérieur à la validation : ses miroirs n'ont jamais été validés, on les ignore
+      if (obj.reglages.remplissage) etat.reglages.remplissage = obj.reglages.remplissage;
+      orientationIgnoree = true;
+    }
+  }
   etat.b = 0; etat.f = 0;
+  return orientationIgnoree;
 }
 let minuterieSauvegarde = null;
 function sauverLocal() {
@@ -97,9 +161,13 @@ function annuler() {
 
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('visible');
-  clearTimeout(toast.m); toast.m = setTimeout(() => t.classList.remove('visible'), 2600);
+  clearTimeout(toast.m); toast.m = setTimeout(() => t.classList.remove('visible'), Math.max(2600, 55 * String(msg).length));
 }
 const sec = n => (n * P.DUREE_IMAGE_MS / 1000).toFixed(2).replace('.', ',');
+// Durées affichées : toujours calculées à partir de P.DUREE_IMAGE_MS, jamais écrites en dur.
+document.querySelectorAll('option[data-duree]').forEach(o => { o.textContent = `${o.value} images (${sec(+o.value)} s)`; });
+document.querySelectorAll('[data-budget]').forEach(el => { el.textContent = `${P.IMAGES_MAX} images (${sec(P.IMAGES_MAX)} s)`; });
+$('piedDePage').textContent += ` · 1 image = ${P.DUREE_IMAGE_MS} ms à ${P.HORLOGE_HZ} Hz · ${P.IMAGES_MAX} images = ${sec(P.IMAGES_MAX)} s`;
 
 /* ------------------------------------------------------------------ */
 /* Dessin LED                                                          */
@@ -144,32 +212,91 @@ function imageRepresentative(b) {
   for (const f of b.frames) { const n = P.compte(f.px), v = (n === N * N ? n / 4 : n) * Math.sqrt(f.rep); if (v > score) { score = v; best = f; } }
   return best.px;
 }
+/* La miniature de la banque sélectionnée joue son animation à la vitesse réelle (32 ms par image). */
+let minuterieMiniature = null;
+function animerMiniature(canvas, d) {
+  clearInterval(minuterieMiniature);
+  const cycle = d.mode === 'boucle' ? Math.max(1, Math.min(d.longueur, P.IMAGES_MAX)) : P.IMAGES_MAX, t0 = performance.now();
+  let dernier = -1;
+  minuterieMiniature = setInterval(() => {
+    const k = Math.floor((performance.now() - t0) / P.DUREE_IMAGE_MS) % cycle;
+    if (k !== dernier) { dernier = k; dessinerMiniature(canvas, d.images[k]); }
+  }, 30);
+}
+const BADGE_SELECTION = () => `<span class="badge-selection">${icone('valide')}Sélectionné</span>`;
 function afficherBanques() {
   const zone = $('banques'); zone.innerHTML = '';
   const liste = $('listeBanques'); liste.innerHTML = '';
   etat.banques.forEach((b, i) => {
-    const deroule = P.deroulerBanque(b.frames, etat.reglages.remplissage);
+    const deroule = T.deroulerBanque(b.frames, etat.reglages.remplissage), choisie = i === etat.b;
     const el = document.createElement('div');
-    el.className = 'banque' + (i === etat.b ? ' active' : '');
-    const bits = `<i class="${i >> 1 ? 'un' : 'zero'}">${i >> 1}</i> BANK0 <i class="${i & 1 ? 'un' : 'zero'}">${i & 1}</i>`;
-    el.innerHTML = `<canvas width="32" height="32"></canvas><div><div class="nom"></div><div class="bits">BANK1 ${bits}</div></div>`;
-    el.querySelector('.nom').textContent = `Banque ${i} · ${b.nom}`;
-    dessinerMiniature(el.querySelector('canvas'), imageRepresentative(b));
-    el.onclick = () => { arreter(); etat.b = i; etat.f = 0; toutRafraichir(); };
+    el.className = 'banque' + (choisie ? ' active' : '');
+    el.setAttribute('role', 'button'); el.setAttribute('aria-pressed', String(choisie)); el.tabIndex = 0;
+    el.innerHTML = `<canvas width="32" height="32"></canvas><div><div class="nom"></div><div class="bits"></div></div>${BADGE_SELECTION()}`;
+    el.querySelector('.nom').textContent = `Banque ${i} · ${b.nom}` + (modifiee(b) ? ' (modifiée)' : '');
+    el.querySelector('.bits').textContent = deroule.description;
+    const canvas = el.querySelector('canvas');
+    dessinerMiniature(canvas, imageRepresentative(b));
+    if (choisie) animerMiniature(canvas, deroule);
+    el.onclick = () => selectionnerBanque(i);
+    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectionnerBanque(i); } };
     zone.appendChild(el);
 
-    const li = document.createElement('div'); li.className = 'ligne-banque';
-    li.innerHTML = `<canvas width="48" height="48"></canvas><div><input><small></small></div>`;
+    const li = document.createElement('div'); li.className = 'ligne-banque' + (choisie ? ' active' : '');
+    li.innerHTML = `<canvas width="48" height="48"></canvas><div><input><small></small></div>${BADGE_SELECTION()}`;
     const inp = li.querySelector('input'); inp.value = b.nom;
     inp.onchange = () => { memoriser(); b.nom = inp.value.trim() || `Animation ${i}`; afficherBanques(); sauverLocal(); };
-    li.querySelector('small').textContent =
-      `BANK1=${i >> 1} BANK0=${i & 1} · ${b.frames.length} frame(s) · ${Math.min(deroule.longueur, 256)} images = ${sec(Math.min(deroule.longueur, 256))} s` +
-      (deroule.tronque ? ' · coupée à 256 !' : '');
+    li.querySelector('small').textContent = `Banque ${i} · ${deroule.description}` + (deroule.tronque ? ' · coupée à 256 !' : '');
     dessinerMiniature(li.querySelector('canvas'), imageRepresentative(b));
-    li.querySelector('canvas').onclick = () => { arreter(); etat.b = i; etat.f = 0; toutRafraichir(); };
+    li.querySelector('canvas').onclick = () => selectionnerBanque(i);
     liste.appendChild(li);
   });
-  $('aideBanque').textContent = `Banque ${etat.b} · BANK1=${etat.b >> 1} BANK0=${etat.b & 1}`;
+  $('aideBanque').textContent = `Banque ${etat.b} · ${banque().nom}`;
+  afficherExemples();
+}
+/* Clic sur une banque : sélection marquée, miniature animée, aperçu lancé (page Animation) et message. */
+function selectionnerBanque(i) {
+  const deja = i === etat.b;
+  arreter(); etat.b = i; etat.f = 0; toutRafraichir();
+  if (pageCourante() === 'animation') lancerLecture();
+  const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
+  toast(`${deja ? 'Banque déjà sélectionnée' : 'Banque sélectionnée'} : ${banque().nom} — ${d.description}`);
+}
+
+/* Galerie des scénarios d'exemple : un clic charge le scénario dans la banque sélectionnée. */
+function afficherExemples() {
+  const z = $('galerieScenarios'); z.innerHTML = '';
+  for (const e of T.exemples) {
+    const d = P.deroulerScenario(e), b = banque(), choisi = b.exemple === e.nom && !modifiee(b);
+    const c = document.createElement('button'); c.type = 'button';
+    c.className = 'carte-scenario' + (choisi ? ' choisi' : ''); c.setAttribute('aria-pressed', String(choisi));
+    c.innerHTML = `<canvas width="64" height="64"></canvas><span class="texte"><b></b><small class="desc"></small><small class="duree"></small></span>${BADGE_SELECTION()}`;
+    c.querySelector('b').textContent = e.nom;
+    c.querySelector('.desc').textContent = e.description;
+    c.querySelector('.duree').textContent = P.decrireDeroule(d);
+    dessinerMiniature(c.querySelector('canvas'), imageRepresentative({ frames: T.versFrames(d.images.slice(0, Math.max(1, d.longueur))) }));
+    c.onclick = () => chargerExemple(e);
+    z.appendChild(c);
+  }
+}
+/* Remplace l'animation de la banque sélectionnée (après confirmation si elle a été modifiée). */
+function confirmerRemplacement(quoi) {
+  const b = banque();
+  return !modifiee(b) || confirm(`La banque ${etat.b} (« ${b.nom} ») a été modifiée. La remplacer par ${quoi} ? (Ctrl+Z pour revenir en arrière)`);
+}
+function remplacerBanque(images, nom, exemple) {
+  arreter(); memoriser();
+  const b = banque();
+  b.frames = images.length ? T.versFrames(images).map(f => ({ px: P.copie(f.px), rep: f.rep })) : [{ px: P.vide(), rep: 1 }];
+  b.nom = String(nom).slice(0, 60); b.exemple = exemple || null; b.origine = empreinte(b.frames);
+  etat.f = 0; toutRafraichir();
+}
+function chargerExemple(e) {
+  if (!confirmerRemplacement(`le scénario « ${e.nom} »`)) return;
+  const d = P.deroulerScenario(e);
+  remplacerBanque(d.images.slice(0, Math.min(d.longueur, P.IMAGES_MAX)), e.nom, e.nom);
+  montrerApercu();
+  toast(`Scénario chargé : ${e.nom} — ${P.decrireDeroule(d)}`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -260,7 +387,7 @@ function rafraichirFrise(complet = true) {
     const el = document.createElement('div');
     el.className = 'frame' + (i === etat.f ? ' sel' : ''); el.dataset.i = i;
     el.innerHTML = `<canvas width="${g.cote}" height="${g.cote}"></canvas>
-      <div class="ligne"><span>#${i + 1}</span><span><input type="number" min="1" max="256" value="${f.rep}" title="Durée en images de 128 ms"> ×</span></div>
+      <div class="ligne"><span>#${i + 1}</span><span><input type="number" min="1" max="256" value="${f.rep}" title="Durée en images de ${P.DUREE_IMAGE_MS} ms"> ×</span></div>
       <div class="ligne"><span></span><span class="duree">${sec(f.rep)} s</span></div>
       <div class="mini"><button title="Avancer" aria-label="Avancer">${icone('precedent')}</button><button title="Dupliquer" aria-label="Dupliquer">${icone('copie')}</button><button title="Supprimer" aria-label="Supprimer">${icone('fermer')}</button><button title="Reculer" aria-label="Reculer">${icone('suivant')}</button></div>`;
     dessinerLED(el.querySelector('canvas').getContext('2d'), f.px, g, { lueur: false });
@@ -296,20 +423,29 @@ function deplacer(i, d) {
   memoriser(); [fr[i], fr[j]] = [fr[j], fr[i]]; etat.f = j; apresModification();
 }
 function resumer() {
-  const d = P.deroulerBanque(banque().frames, etat.reglages.remplissage);
+  const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
   const lib = { boucle: 'répétée pour remplir les 256 images', tenir: 'dernière image tenue jusqu\'au bouclage', eteint: 'écran éteint jusqu\'au bouclage' }[d.mode];
-  $('resume').innerHTML = `<b>${banque().frames.length}</b> frame(s) · <b>${Math.min(d.longueur, 256)}</b> images de 128 ms = <b>${sec(Math.min(d.longueur, 256))} s</b> sur 32,77 s disponibles` +
+  $('resume').innerHTML = `<b>${banque().frames.length}</b> frame(s) · <b>${Math.min(d.longueur, 256)}</b> images de ${P.DUREE_IMAGE_MS} ms = <b>${sec(Math.min(d.longueur, 256))} s</b> sur ${sec(P.IMAGES_MAX)} s disponibles` +
     (d.tronque ? ` · <span class="alerte">trop longue : coupée à 256 images</span>` : d.longueur < 256 ? ` · ${lib}` : '') +
     `<br>Astuce : clic gauche allume/éteint, glisser pour peindre, clic droit efface. <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule.`;
 }
 function apresModification() { rafraichirFrise(); dessinerEditeur(); afficherBanques(); verifier(); sauverLocal(); }
 
 /* ------------------------------------------------------------------ */
-/* Lecture temps reel (comme le montage : 128 ms par image)            */
+/* Lecture temps reel (comme le montage : P.DUREE_IMAGE_MS par image)  */
 /* ------------------------------------------------------------------ */
+/* (Re)lance la lecture depuis le début, même si elle tournait déjà. */
+function lancerLecture() { arreter(); lire(); }
+/* Passe à la page Animation et lance l'aperçu à la vitesse réelle : effet visible immédiat. */
+function montrerApercu() {
+  if (location.hash !== '#animation') location.hash = 'animation';
+  afficherPage();
+  lancerLecture();
+  const ed = $('editeur'); if (ed.scrollIntoView) ed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
 function lire() {
   if (etat.lecture) return arreter();
-  const d = P.deroulerBanque(banque().frames, etat.reglages.remplissage);
+  const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
   const indexFrame = [];
   banque().frames.forEach((f, i) => { for (let k = 0; k < f.rep; k++) indexFrame.push(i); });
   const total = Math.min(256, Math.max(d.longueur, 1));
@@ -445,10 +581,10 @@ function demarrerApercu() {
   clearInterval(etat.apercu); etat.apercu = null;
   const ctx = $('vueLED').getContext('2d'), gLED = geometrie(17.75, 16);
   const fidel = r.fidelite != null ? ` · fidélité ${(r.fidelite * 100).toFixed(0)} %` : '';
-  etat.animImage = P.genererAnimation(r.grille, $('typeAnim').value);
+  etat.animImage = T.genererAnimation(r.grille, $('typeAnim').value);
   const fr = etat.animImage, total = fr.reduce((s, f) => s + f.rep, 0);
   const nom = $('typeAnim').selectedOptions[0].textContent.replace(/ \(.*\)$/, '');
-  $('resumeAnim').textContent = `${fr.length} frames · ${total} images de 128 ms = ${sec(total)} s`;
+  $('resumeAnim').textContent = `${fr.length} frames · ${total} images de ${P.DUREE_IMAGE_MS} ms = ${sec(total)} s`;
   if (!$('apercuAnime').checked) {
     dessinerLED(ctx, r.grille, gLED);
     $('legendeLED').textContent = `Rendu sur les 4 matrices · ${r.leds} LED` + fidel; return;
@@ -508,7 +644,7 @@ $('nouvelleFrame').onclick = () => {
   banque().frames.splice(etat.f + 1, 0, { px: P.copie(etat.resultat.grille), rep: 16 }); etat.f++; apresModification();
   toast('Nouvelle frame ajoutée');
 };
-for (const [k, v] of Object.entries(P.ANIMATIONS)) {
+for (const [k, v] of Object.entries(T.ANIMATIONS)) {
   const o = document.createElement('option'); o.value = k;
   o.textContent = v.replace('Trace', 'Tracé').replace('Eclosion', 'Éclosion'); $('typeAnim').appendChild(o);
 }
@@ -517,7 +653,7 @@ $('typeAnim').addEventListener('change', demarrerApercu);
 $('apercuAnime').addEventListener('change', demarrerApercu);
 $('genererAnim').onclick = () => {
   if (!etat.resultat) return;
-  const fr = P.genererAnimation(etat.resultat.grille, $('typeAnim').value);
+  const fr = T.genererAnimation(etat.resultat.grille, $('typeAnim').value);
   placerDansBanque(fr, (etat.image.nom || 'Image').replace(/\.[a-z0-9]+$/i, '').slice(0, 24), $('animAjouter').checked);
 };
 
@@ -639,7 +775,7 @@ $('epaisseur').oninput = majEpaisseur; majEpaisseur();
 $('grilleGuide').onchange = () => { $('grilleGuideCalque').hidden = !$('grilleGuide').checked; };
 
 /* ------------------------------- Texte -------------------------------- */
-for (const [k, v] of Object.entries(P.STYLES_TEXTE)) $('texteStyle').add(new Option(v, k));
+for (const [k, v] of Object.entries(P.POLICES)) $('texteStyle').add(new Option(v, k));
 for (const [k, v] of Object.entries(P.EFFETS_TEXTE)) $('texteEffet').add(new Option(v, k));
 P.EMOJIS.forEach(e => {
   const b = document.createElement('button'); b.textContent = e.car; b.title = e.titre;
@@ -650,19 +786,20 @@ P.EMOJIS.forEach(e => {
   $('paletteTexte').appendChild(b);
 });
 document.querySelectorAll('[data-texte]').forEach(b => b.onclick = () => { $('texteSaisie').value = b.dataset.texte; majTexte(); });
-['texteSaisie', 'texteStyle', 'texteEffet', 'texteVitesse', 'texteDuree'].forEach(id => $(id).addEventListener('input', () => majTexte()));
+['texteSaisie', 'texteStyle', 'texteEffet', 'texteVitesse'].forEach(id => $(id).addEventListener('input', () => majTexte()));
 function majTexte() {
   const effet = $('texteEffet').value;
-  $('lblVitesse').hidden = effet !== 'defilement'; $('lblDuree').hidden = effet === 'defilement';
-  const r = P.animationTexte($('texteSaisie').value, { style: $('texteStyle').value, effet, vitesse: $('texteVitesse').value, duree: $('texteDuree').value });
+  const vitesse = $('texteVitesse').value;
+  const r = T.animationTexte($('texteSaisie').value, { police: $('texteStyle').value, effet, vitesse });
   etat.animTexte = r;
   jouerApercu('texte', $('apercuTexte'), r.frames, $('legendeTexte'), 'Aperçu sur les 4 matrices');
   const info = $('infoTexte');
   info.classList.toggle('alerte', r.trop || r.inconnus.length > 0);
   if (!r.elements) { info.textContent = 'Tapez un mot ou une phrase.'; $('placerTexte').disabled = true; return; }
   let h = `<b>${r.elements}</b> caractères · <b>${r.frames.length}</b> frames · <b>${r.images}</b> images = <b>${sec(r.images)} s</b>`;
-  h += effet === 'defilement' ? ` · défilement de <b>${r.vitesse}</b> colonne${r.vitesse > 1 ? 's' : ''} par image` : ` · <b>${r.duree}</b> images par lettre`;
-  if (r.trop) h += `<br>${icone('avertissement')} Trop long pour une banque (${sec(r.images)} s > ${sec(P.IMAGES_PAR_BANQUE)} s) : raccourcissez le texte, accélérez, ou répartissez-le sur deux banques.`;
+  const v = P.VITESSES_TEXTE[vitesse];
+  h += ` · vitesse <b>${v.nom.toLowerCase()}</b> (` + (effet === 'defilement' ? `${v.parColonne} image${v.parColonne > 1 ? 's' : ''} par colonne)` : `${v.parLettre} images par lettre)`);
+  if (r.trop) h += `<br>${icone('avertissement')} Trop long pour une banque (${sec(r.images)} s > ${sec(P.IMAGES_MAX)} s) : raccourcissez le texte, accélérez, ou répartissez-le sur deux banques.`;
   if (r.inconnus.length) h += `<br>${icone('avertissement')} Caractères non affichables ignorés : ${r.inconnus.map(c => `« ${c} »`).join(' ')}`;
   info.innerHTML = h; $('placerTexte').disabled = r.trop;
 }
@@ -673,7 +810,7 @@ $('placerTexte').onclick = () => {
 
 /* ------------------------------- Emojis ------------------------------- */
 etat.sequenceEmojis = ['content'];
-for (const [k, v] of Object.entries(P.ANIMATIONS)) $('emojiEffet').add(new Option(v.replace('Trace', 'Tracé').replace('Eclosion', 'Éclosion'), k));
+for (const [k, v] of Object.entries(T.ANIMATIONS)) $('emojiEffet').add(new Option(v.replace('Trace', 'Tracé').replace('Eclosion', 'Éclosion'), k));
 $('emojiEffet').value = 'construction';
 P.EMOJIS.forEach(e => {
   const d = document.createElement('div'); d.className = 'carte-emoji'; d.dataset.nom = e.nom; d.title = e.titre + ' ' + e.car;
@@ -695,13 +832,13 @@ function majEmojis() {
     p.appendChild(x); s.appendChild(p);
   });
   if (seq.length > 1) { const v = document.createElement('button'); v.className = 'btn'; v.textContent = 'Vider'; v.onclick = () => { seq.length = 0; majEmojis(); }; s.appendChild(v); }
-  const r = P.enchainerAnimations(seq.map(n => parNom[n].grille), $('emojiEffet').value, +$('emojiMaintien').value);
+  const r = T.enchainerAnimations(seq.map(n => parNom[n].grille), $('emojiEffet').value, +$('emojiMaintien').value);
   etat.animEmoji = r;
   jouerApercu('emoji', $('apercuEmoji'), r.frames, $('legendeEmoji'), 'Aperçu sur les 4 matrices');
   const info = $('infoEmoji'); info.classList.toggle('alerte', r.trop);
   info.innerHTML = !seq.length ? 'Choisissez au moins une expression.'
     : `<b>${seq.length}</b> émoji${seq.length > 1 ? 's' : ''} · <b>${r.frames.length}</b> frames · <b>${r.images}</b> images = <b>${sec(r.images)} s</b>`
-      + (r.trop ? `<br>${icone('avertissement')} Trop long pour une banque (${sec(P.IMAGES_PAR_BANQUE)} s maximum) : retirez un émoji, réduisez le maintien ou choisissez une animation plus courte.` : '');
+      + (r.trop ? `<br>${icone('avertissement')} Trop long pour une banque (${sec(P.IMAGES_MAX)} s maximum) : retirez un émoji, réduisez le maintien ou choisissez une animation plus courte.` : '');
   $('placerEmoji').disabled = !seq.length || r.trop;
 }
 $('placerEmoji').onclick = () => {
@@ -751,19 +888,24 @@ document.querySelectorAll('[data-exemple]').forEach(b => b.onclick = () => exemp
 /* ------------------------------------------------------------------ */
 /* 3. EPROM                                                            */
 /* ------------------------------------------------------------------ */
-function construire() {
-  const banques = etat.banques.map(b => P.deroulerBanque(b.frames, etat.reglages.remplissage).images);
-  const roms = P.construireEprom(banques, etat.reglages);
-  return { roms, banques };
+/* L'orientation en cours est-elle celle validée dans Proteus le 13/12/2026 (aucun miroir) ? */
+function orientationValidee(s) {
+  return Object.values(s.miroir || {}).every(m => !m) && !s.flipX && !s.flipY && !s.transpose && !s.colsActiveBas;
 }
+/* Vérification honnête : elle prouve la COHÉRENCE INTERNE du fichier (relu, il redonne les
+ * images voulues), pas qu'il s'affichera correctement : seul un essai dans Proteus le prouve. */
 function verifier() {
-  const { roms, banques } = construire();
-  const err = P.verifierEprom(roms, banques, etat.reglages);
+  const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
+  const err = P.verifierFichierUnique(P.construireFichierUnique(d.images, etat.reglages), d.images, etat.reglages);
   const v = $('verif');
   v.className = 'verif ' + (err ? 'ko' : 'ok');
   v.innerHTML = err
-    ? `${icone('erreur')} ${err} image(s) ne correspondent pas après relecture du montage simulé.`
-    : `${icone('valide')} Auto-vérification : le montage simulé (compteur → EPROM → matrices) affiche exactement les 4 × 256 images. Fichiers de 8 192 octets prêts pour les 27C64.`;
+    ? `${icone('erreur')} Incohérence : ${err} image(s) ne se relisent pas à l'identique. Export bloqué.`
+    : `${icone('valide')} Fichier cohérent : relu, il redonne les ${P.IMAGES_MAX} images de la banque ${etat.b} (cohérence interne du fichier).<br>`
+      + (orientationValidee(etat.reglages)
+        ? 'Orientation des matrices validée dans Proteus le 13/12/2026 (aucun miroir).'
+        : `${icone('avertissement')} Orientation modifiée : elle n'a pas été validée dans Proteus. Testez-la avec test_orientation_8192.bin.`)
+      + ' Seul un essai dans Proteus prouve l\'affichage réel.';
   return err;
 }
 function telecharger(nom, donnees, type = 'application/octet-stream') {
@@ -771,93 +913,84 @@ function telecharger(nom, donnees, type = 'application/octet-stream') {
   const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
 }
-function lisezmoi() {
-  const l = ['PharmaLED Studio - EPROM du feu de pharmacie 16x16 (montage v2)', '',
-    'Fichiers : TL.BIN (U1), TR.BIN (U2), BL.BIN (U3), BR.BIN (U4), ROW.BIN (U5) - 27C64, 8192 octets.',
-    'Les .HEX (Intel HEX) contiennent les memes donnees.', '',
-    'Installation : copier ces fichiers dans feu_pharmacie_v2/eproms/ (remplacer),',
-    'puis lancer la simulation dans Proteus.', '', 'Choix de l\'animation :'];
-  etat.banques.forEach((b, i) => {
-    const d = P.deroulerBanque(b.frames, etat.reglages.remplissage);
-    l.push(`  BANK1=${i >> 1} BANK0=${i & 1} : ${b.nom} (${Math.min(256, d.longueur)} images, ${sec(Math.min(256, d.longueur))} s)`);
-  });
-  const m = etat.reglages.miroir;
-  l.push('', `Reglages : miroirs TL=${m.TL || '-'} TR=${m.TR || '-'} BL=${m.BL || '-'} BR=${m.BR || '-'}` +
-    (etat.reglages.flipX ? ', flip X' : '') + (etat.reglages.flipY ? ', flip Y' : '') + (etat.reglages.transpose ? ', transpose' : '') +
-    (etat.reglages.colsActiveBas ? ', colonnes actives a 0' : '') + (etat.reglages.lignesActiveHaut ? ', lignes actives a 1' : ''));
-  l.push('Le fichier projet_pharmaled.json se rouvre dans PharmaLED Studio (bouton "Ouvrir un projet").');
-  return l.join('\r\n') + '\r\n';
-}
-$('telechargerZip').onclick = () => {
-  if (verifier()) return toast('Vérification en échec : export annulé');
-  const { roms } = construire(), enc = new TextEncoder(), f = [];
-  for (const n of NOMS_FICHIERS) f.push({ nom: n + '.BIN', donnees: roms[n] });
-  for (const n of NOMS_FICHIERS) f.push({ nom: n + '.HEX', donnees: enc.encode(P.intelHex(roms[n])) });
-  f.push({ nom: 'projet_pharmaled.json', donnees: enc.encode(JSON.stringify(serialiser())) });
-  f.push({ nom: 'LISEZMOI.txt', donnees: enc.encode(lisezmoi()) });
-  telecharger('eproms_feu_pharmacie.zip', P.creerZip(f), 'application/zip');
-  toast('EPROM téléchargées : décompressez-les dans feu_pharmacie_v2/eproms/');
+$('telechargerUnique').onclick = () => {
+  const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
+  const bin = P.construireFichierUnique(d.images, etat.reglages);
+  const err = P.verifierFichierUnique(bin, d.images, etat.reglages);
+  if (err) return toast(`Vérification en échec (${err} image(s)) : export annulé`);
+  telecharger('feu_pharmacie_8192.bin', bin);
+  toast(`feu_pharmacie_8192.bin : banque ${etat.b}, ${Math.min(P.IMAGES_MAX, d.longueur)} images. Remplacez le fichier chargé par les 4 EPROM.`);
 };
-NOMS_FICHIERS.forEach(n => {
-  const b = document.createElement('button'); b.className = 'btn'; b.textContent = n + '.BIN';
-  b.title = { TL: 'U1 - matrice haut gauche', TR: 'U2 - haut droite', BL: 'U3 - bas gauche', BR: 'U4 - bas droite', ROW: 'U5 - lignes' }[n];
-  b.onclick = () => telecharger(n + '.BIN', construire().roms[n]);
-  $('fichiers').appendChild(b);
-});
+// fichiers de test pour Proteus (avec les réglages d'orientation en cours)
+[['testOrientation', 'test_orientation_8192.bin', P.fichierTestOrientation], ['testCompteur', 'test_compteur_8192.bin', P.fichierTestCompteur]]
+  .forEach(([id, nom, fabrique]) => { $(id).onclick = () => telecharger(nom, fabrique(etat.reglages)); });
 
 // reglages du montage
 const OPTIONS_MIROIR = [['', 'normale'], ['x', 'miroir X'], ['y', 'miroir Y'], ['xy', 'rotation 180°']];
-const LIB_BLOC = { TL: 'X haut gauche (U1)', TR: 'X haut droite (U2)', BL: 'X bas gauche (U3)', BR: 'X bas droite (U4)' };
 function afficherReglages() {
   const z = $('miroirs'); z.innerHTML = '';
-  for (const bloc of Object.keys(P.BLOCS)) {
-    const l = document.createElement('label'); l.textContent = 'Matrice ' + LIB_BLOC[bloc];
+  for (const m of P.MATRICES) {
+    const l = document.createElement('label'); l.textContent = `Matrice ${m.position} (${m.eprom}, colonnes ${m.colonnes})`;
     const s = document.createElement('select');
     OPTIONS_MIROIR.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; s.appendChild(o); });
-    s.value = etat.reglages.miroir[bloc] || '';
-    s.onchange = () => { etat.reglages.miroir[bloc] = s.value; verifier(); sauverLocal(); };
+    s.value = etat.reglages.miroir[m.nom] || '';
+    s.onchange = () => { etat.reglages.miroir[m.nom] = s.value; verifier(); sauverLocal(); };
     l.appendChild(s); z.appendChild(l);
   }
-  for (const k of ['flipX', 'flipY', 'transpose', 'colsActiveBas', 'lignesActiveHaut']) {
+  for (const k of ['flipX', 'flipY', 'transpose', 'colsActiveBas']) {
     const el = $('r_' + k); el.checked = !!etat.reglages[k];
     el.onchange = () => { etat.reglages[k] = el.checked; verifier(); sauverLocal(); };
   }
+  if (!etat.reglages.remplissage) etat.reglages.remplissage = 'auto';
   $('remplissage').value = etat.reglages.remplissage;
 }
 $('remplissage').onchange = e => { etat.reglages.remplissage = e.target.value; resumer(); afficherBanques(); verifier(); sauverLocal(); };
 $('reglagesDefaut').onclick = () => {
   const r = etat.reglages.remplissage;
   etat.reglages = JSON.parse(JSON.stringify(P.REGLAGES_DEFAUT)); etat.reglages.remplissage = r;
-  afficherReglages(); verifier(); sauverLocal(); toast('Réglages du montage v2 rétablis');
+  afficherReglages(); verifier(); sauverLocal(); toast('Orientation validée rétablie : aucun miroir');
 };
 
-// import / projet
-$('importerBin').onclick = () => $('fichierBin').click();
+// ouvrir un .bin / projet : le contenu remplace la banque sélectionnée (confirmation si elle a été
+// modifiée), puis l'aperçu se lance aussitôt à la vitesse réelle, avec un message qui décrit la durée.
+$('ouvrirBin').onclick = () => $('fichierBin').click();
 $('fichierBin').onchange = async e => {
-  const roms = {};
-  for (const f of e.target.files) {
-    const m = f.name.toUpperCase().match(/^(TL|TR|BL|BR|ROW)\b/);
-    if (m) roms[m[1]] = new Uint8Array(await f.arrayBuffer());
-  }
-  e.target.value = '';
-  const manque = ['TL', 'TR', 'BL', 'BR'].filter(n => !roms[n] || roms[n].length < 8192);
-  if (manque.length) return toast('Il manque : ' + manque.join(', ') + '.BIN (8 192 octets)');
-  if (!confirm('Remplacer les 4 animations par le contenu de ces EPROM ?')) return;
-  memoriser();
-  const fr = P.decoderBanques(roms, etat.reglages);
-  fr.forEach((frames, i) => { etat.banques[i].frames = frames; etat.banques[i].nom = 'EPROM importée ' + i; });
-  etat.f = 0; toutRafraichir(); toast('EPROM importées et décodées');
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const sc = P.scenarioDepuisFichier(new Uint8Array(await f.arrayBuffer()), etat.reglages);
+    if (!confirmerRemplacement(`le contenu de ${f.name}`)) return;
+    const d = P.deroulerScenario(sc);
+    remplacerBanque(d.images.slice(0, d.longueur), `Images importées (${f.name})`, null);
+    montrerApercu();
+    toast(`${f.name} ouvert : ${P.decrireDeroule(d)}`);
+  } catch (err) { toast(err.message); }
 };
-$('sauverProjet').onclick = () => telecharger('projet_pharmaled.json', JSON.stringify(serialiser(), null, 1), 'application/json');
+/* Le projet enregistré (format pharmaled-2) contient l'animation de la banque sélectionnée,
+ * en images personnalisées, et les réglages d'orientation. */
+const FIN_DE_REMPLISSAGE = { boucle: 'boucler', tenir: 'tenir', eteint: 'noir' };
+const REMPLISSAGE_DE_FIN = { boucler: 'boucle', tenir: 'tenir', noir: 'eteint' };
+function scenarioDeLaBanque() {
+  const b = banque(), images = T.deplierFrames(b.frames);
+  const fin = FIN_DE_REMPLISSAGE[etat.reglages.remplissage] || (images.length && P.IMAGES_MAX % images.length === 0 ? 'boucler' : 'tenir');
+  return { nom: b.nom, scenes: images.length ? [P.nouvelleScene(P.visuelImages(images, b.nom))] : [], fin };
+}
+$('sauverProjet').onclick = () => {
+  telecharger('projet_pharmaled.json', JSON.stringify(P.serialiserProjet(scenarioDeLaBanque(), etat.reglages), null, 1), 'application/json');
+  toast(`Projet enregistré (format ${P.FORMAT_PROJET}) : ${banque().nom}`);
+};
 $('ouvrirProjet').onclick = () => $('fichierProjet').click();
 $('fichierProjet').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { charger(JSON.parse(await f.text())); etat.historique = []; toutRafraichir(); toast('Projet ouvert'); }
-  catch (err) { toast(err.message); }
-};
-$('reinitialiser').onclick = () => {
-  if (!confirm('Remplacer les 4 banques par les animations d\'origine (croix, serpent, texte, mire) ?')) return;
-  arreter(); etat.banques = banquesDepuisDefauts(); etat.b = 0; etat.f = 0; etat.historique = []; toutRafraichir();
+  try {
+    const r = P.chargerProjet(JSON.parse(await f.text()));
+    if (!confirmerRemplacement(`le projet ${f.name}`)) return;
+    Object.assign(etat.reglages, r.reglages, { remplissage: REMPLISSAGE_DE_FIN[r.scenario.fin] });
+    const d = P.deroulerScenario(r.scenario);
+    remplacerBanque(d.images.slice(0, Math.min(d.longueur, P.IMAGES_MAX)), r.scenario.nom, null);
+    montrerApercu();
+    toast([`Projet ouvert : ${r.scenario.nom} — ${P.decrireDeroule(d)}.`, ...r.avertissements,
+      r.orientationIgnoree ? 'Ancienne orientation ignorée : orientation validée appliquée (aucun miroir).' : ''].filter(Boolean).join(' '));
+  } catch (err) { toast(err.message); }
 };
 
 /* ------------------------------------------------------------------ */
@@ -887,9 +1020,9 @@ themeToggle.onclick = () => {
 };
 actualiserTheme();
 const pages = ['creation', 'animation', 'export'];
+const pageCourante = () => { const nom = location.hash.slice(1); return pages.includes(nom) ? nom : 'creation'; };
 function afficherPage() {
-  const nom = location.hash.slice(1);
-  const page = pages.includes(nom) ? nom : 'creation';
+  const page = pageCourante();
   document.querySelectorAll('.page-espace').forEach(section => {
     section.hidden = section.id !== 'page-' + page;
   });
@@ -933,5 +1066,5 @@ if (prm.get('demo')) {
     etat.f = Math.min(+prm.get('f') || 0, banque().frames.length - 1); rafraichirFrise(); dessinerEditeur();
   }, 400);
 }
-window.PharmaLEDApp = { etat, exemple, construire, verifier };
+window.PharmaLEDApp = { etat, exemple, verifier, selectionnerBanque, chargerExemple, modifiee: () => modifiee(banque()) };   // pour les essais et la console
 })();

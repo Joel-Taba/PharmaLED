@@ -1,0 +1,19 @@
+Description du montage envoyée par l'équipe montage : ELLE NE FAIT PAS FOI
+==========================================================================
+
+La description envoyée par l'équipe montage indique :
+  - U4 (second 74HC4040) cadencé par la sortie Q11 de U1 ;
+  - AD3..AD6 pris sur les sorties Q7..Q10 de U1 ;
+  - donc 128 ms par image (256 images = 32,8 s).
+
+Cette description correspond à une AUTRE version du schéma.
+
+Ce qui fait foi, c'est le projet Proteus circuit/pharmacieV2___.pdsprj
+(lu avec outils/decoder_dsn.py et recoupé avec la photo du schéma) :
+  - U1 Q0..Q2 -> AD0..AD2 (numéro de ligne, vers le 74HC138 et A0..A2 des EPROM) ;
+  - U1 Q4 (broche 3) -> étiquette CLK2 -> horloge de U4 ; Q3 et Q5..Q11 de U1 ne sont pas reliés ;
+  - U4 Q0..Q7 -> AD3..AD10 (numéro d'image, vers A3..A10 des EPROM) ;
+  - donc 32 horloges par image : 32 ms à 1000 Hz, 256 images = 8,19 s.
+
+Si l'équipe confirme un jour que le circuit réel suit la description ci-dessus,
+il faudra le signaler : l'application devra alors être revue (CLAUDE.md, « Sources de vérité »).
