@@ -459,7 +459,8 @@ dialog p { margin: 8px 0 16px; }
 .carte-effet b { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
 .carte-effet .cout { font-size: 13px; color: var(--encre-2); }
 .carte-effet .depasse { font-size: 13px; font-weight: 650; color: var(--rouge); }
-.reglage-carte { display: flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13px; color: var(--encre-2); }
+.reglage-carte { display: flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13px; color: var(--encre-2); white-space: nowrap; }
+.carte-effet .sens { font-size: 13px; font-style: italic; color: var(--encre-2); }
 .reglage-carte input { width: 56px; min-height: 30px; padding: 2px 6px; }
 .reglage-carte select { min-height: 30px; padding: 2px 6px; font-size: 13px; }
 .carte-effet .note { font-size: 13px; font-weight: 600; color: var(--ambre); }

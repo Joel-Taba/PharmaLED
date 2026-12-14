@@ -465,7 +465,8 @@ dialog p { margin: 8px 0 16px; }
 .carte-effet b { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
 .carte-effet .cout { font-size: 13px; color: var(--encre-2); }
 .carte-effet .depasse { font-size: 13px; font-weight: 650; color: var(--rouge); }
-.reglage-carte { display: flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13px; color: var(--encre-2); }
+.reglage-carte { display: flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13px; color: var(--encre-2); white-space: nowrap; }
+.carte-effet .sens { font-size: 13px; font-style: italic; color: var(--encre-2); }
 .reglage-carte input { width: 56px; min-height: 30px; padding: 2px 6px; }
 .reglage-carte select { min-height: 30px; padding: 2px 6px; font-size: 13px; }
 .carte-effet .note { font-size: 13px; font-weight: 600; color: var(--ambre); }
@@ -1753,24 +1754,25 @@ function imagesRetournement(g, n) {
   });
 }
 
-/* Catalogue des effets d'un motif. minimum : nombre d'images en dessous duquel l'effet n'est
- * plus lisible ; defaut : durée proposée (en images de 32 ms).
- * entree : utilisable en entrée de scène (false : non). sortie : 'inverse' (joué à l'envers en
- * sortie), 'tel' (joué tel quel) ou false (pas de sens en sortie). */
+/* Catalogue des effets d'un motif. nom : nom complet ; court : nom affiché sur les cartes.
+ * minimum : nombre d'images en dessous duquel l'effet n'est plus lisible ; defaut : durée
+ * proposée (en images de 32 ms). entree : utilisable en entrée de scène (false : non).
+ * sortie : 'inverse' (joué à l'envers en sortie), 'tel' (joué tel quel), 'fin' (seule la fin
+ * de l'effet : le défilement ne fait que sortir à gauche) ou false (pas de sens en sortie). */
 const EFFETS = {
-  fixe: { nom: 'Image fixe', minimum: 1, defaut: 32, sortie: false },   // en sortie, ce serait une tenue plus longue
-  apparition: { nom: 'Apparition progressive', minimum: 2, defaut: 32, sortie: false },
-  disparition: { nom: 'Disparition progressive', minimum: 2, defaut: 32, entree: false, sortie: 'tel' },
-  clignotement: { nom: 'Clignotement', minimum: p => 2 * p.fois, defaut: 48, parametres: { fois: 3 }, sortie: 'tel' },
-  trace: { nom: 'Tracé point par point', minimum: 2, defaut: 64, sortie: 'inverse' },
-  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', minimum: 16, defaut: 64, sortie: 'tel' },
-  construction: { nom: 'Construction progressive (comme la croix)', minimum: 32, defaut: 128, sortie: 'inverse' },
-  contour: { nom: 'Tracé du contour puis remplissage', minimum: 8, defaut: 64, sortie: 'inverse' },
-  balayage: { nom: 'Apparition ligne par ligne', minimum: 4, defaut: 32, sortie: 'inverse' },
-  eclosion: { nom: 'Éclosion depuis le centre', minimum: 4, defaut: 32, sortie: 'inverse' },
-  battement: { nom: 'Battement (contour / plein)', minimum: 8, defaut: 48, sortie: 'tel' },
-  rotation: { nom: 'Rotation', minimum: 4, defaut: 64, parametres: { mode: 'quarts', tours: 1 }, sortie: 'tel' },
-  retournement: { nom: 'Retournement (comme une carte)', minimum: 8, defaut: 48, sortie: 'tel' },
+  fixe: { nom: 'Image fixe', court: 'Image fixe', minimum: 1, defaut: 32, sortie: false },   // en sortie, ce serait une tenue plus longue
+  apparition: { nom: 'Apparition progressive', court: 'Apparition', minimum: 2, defaut: 32, sortie: false },
+  disparition: { nom: 'Disparition progressive', court: 'Disparition', minimum: 2, defaut: 32, entree: false, sortie: 'tel' },
+  clignotement: { nom: 'Clignotement', court: 'Clignotement', minimum: p => 2 * p.fois, defaut: 48, parametres: { fois: 3 }, sortie: 'tel' },
+  trace: { nom: 'Tracé point par point', court: 'Tracé', minimum: 2, defaut: 64, sortie: 'inverse' },
+  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', court: 'Défilement', minimum: 16, defaut: 64, sortie: 'fin' },
+  construction: { nom: 'Construction progressive (comme la croix)', court: 'Construction', minimum: 32, defaut: 128, sortie: 'inverse' },
+  contour: { nom: 'Tracé du contour puis remplissage', court: 'Contour', minimum: 8, defaut: 64, sortie: 'inverse' },
+  balayage: { nom: 'Apparition ligne par ligne', court: 'Balayage', minimum: 4, defaut: 32, sortie: 'inverse' },
+  eclosion: { nom: 'Éclosion depuis le centre', court: 'Éclosion', minimum: 4, defaut: 32, sortie: 'inverse' },
+  battement: { nom: 'Battement (contour / plein)', court: 'Battement', minimum: 8, defaut: 48, sortie: 'tel' },
+  rotation: { nom: 'Rotation', court: 'Rotation', minimum: 4, defaut: 64, parametres: { mode: 'quarts', tours: 1 }, sortie: 'tel' },
+  retournement: { nom: 'Retournement (comme une carte)', court: 'Retournement', minimum: 8, defaut: 48, sortie: 'tel' },
 };
 /* Effets qui se répètent : sous un calque, ils sont bouclés par défaut (les autres sont ramenés). */
 const EFFETS_REPETES = ['fixe', 'clignotement', 'battement', 'rotation', 'retournement', 'defilement'];
@@ -1798,9 +1800,23 @@ function imagesEffet(g, effet, n, parametres) {
 }
 /* Les n images d'un effet de SORTIE : à l'envers pour les effets d'apparition, tel quel sinon. */
 function imagesSortie(g, effet, n, parametres) {
-  if (!EFFETS[effet] || !EFFETS[effet].sortie) throw new Error(`Effet sans sortie : ${effet}`);
+  const mode = EFFETS[effet] && EFFETS[effet].sortie;
+  if (!mode) throw new Error(`Effet sans sortie : ${effet}`);
+  if (mode === 'fin') return sortieDefilement(g, n);
   const imgs = imagesEffet(g, effet, n, parametres);
-  return EFFETS[effet].sortie === 'inverse' ? imgs.reverse() : imgs;
+  return mode === 'inverse' ? imgs.reverse() : imgs;
+}
+/* Défilement en sortie : seule la partie « sort à gauche ». Le motif part de sa place
+ * (1re image) et glisse vers la gauche jusqu'à disparaître (dernière image : éteinte). */
+function sortieDefilement(g, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const dec = n === 1 ? N : Math.round(i * N / (n - 1));      // colonnes déjà sorties
+    const f = vide();
+    for (let r = 0; r < N; r++) for (let k = 0; k + dec < N; k++) f[r * N + k] = g[r * N + k + dec];
+    out.push(f);
+  }
+  return out;
 }
 /* Vrai si l'effet ne change rien à l'écran sur ce motif (ex. : rotation par quarts de la croix). */
 function sansEffetVisible(g, effet, parametres, n) {
@@ -2857,17 +2873,45 @@ function afficherEffetsScene() {
   const actuel = role === 'sortie' ? s.sortie : { effet: s.effet, parametres: s.parametres };
   const p = (actuel && actuel.parametres) || {};
   creerGalerieEffets($('galerieEffetsScene'), {
-    role, grille: s.visuel.grille, restant: Infinity,
+    role, grille: s.visuel.grille, restant: Infinity, trop: (effet, parametres) => tropScene(i, sceneAvec(s, role, effet, parametres)),
     duree: (effet, parametres) => P.partiesScene(sceneAvec(s, role, effet, parametres))[role === 'sortie' ? 'sortie' : 'entree'],
     choisi: actuel ? actuel.effet : null, fois: p.fois || 3, modeRotation: p.mode || 'quarts', onChoix: choisirEffetScene,
   });
 }
+/* Images de trop qu'apporterait la scène i remplacée par « sc » : 0 si elle tient dans le budget,
+ * ou si elle ne rallonge pas (un scénario déjà trop long n'est pas aggravé). */
+function tropScene(i, sc) {
+  const avant = P.dureeScene(etat.scenario.scenes[i]), apres = P.dureeScene(sc);
+  return Math.max(0, Math.min(apres - avant, P.longueurScenario(etat.scenario) - avant + apres - P.IMAGES_MAX));
+}
 function choisirEffetScene(effet, parametres = {}, depuisReglage = false) {
-  const i = etat.sceneEffets, role = etat.roleEffets || 'entree';
+  const i = etat.sceneEffets, role = etat.roleEffets || 'entree', s = etat.scenario.scenes[i];
+  const nouvelle = sceneAvec(s, role, effet, parametres), trop = tropScene(i, nouvelle);
+  if (trop > 0) {                                  // même avertissement qu'à l'ajout : Ajuster ou Annuler
+    const essai = Object.assign({}, etat.scenario, { scenes: etat.scenario.scenes.slice() }); essai.scenes[i] = nouvelle;
+    const possible = P.ajusterAuBudget(essai).ok, avant = P.dureeScene(s), apres = P.dureeScene(nouvelle);
+    etat.ajoutEnAttente = { changement: { i, role, effet, parametres, depuisReglage } };
+    $('dialogueAjoutTitre').textContent = 'Ce changement ne tient pas dans le budget';
+    $('dialogueAjoutTexte').textContent = `Avec ${role === 'sortie' ? 'la sortie' : 'l\'entrée'} « ${nomEffetDe(effet, parametres)} », la scène ${i + 1} passerait de ${fmtImages(avant)} à ${fmtImages(apres)}, soit ${fmtImages(trop)} de trop. `
+      + (possible ? '« Ajuster au budget » raccourcit les scènes de motif pour tout faire tenir.'
+        : 'Même en raccourcissant les scènes de motif au minimum, le scénario ne tiendrait pas (les textes ont une durée fixe) : choisissez un effet plus court.');
+    $('ajoutAjuster').disabled = !possible; $('ajoutRemplacer').hidden = true;
+    const d = $('dialogueAjout'); if (d.showModal && !d.open) d.showModal();
+    return;
+  }
+  appliquerEffetScene(i, role, effet, parametres, depuisReglage, false);
+}
+function appliquerEffetScene(i, role, effet, parametres, depuisReglage, ajuster) {
   modifierScene(i, sc => Object.assign(sc, sceneAvec(sc, role, effet, parametres)));
+  let suite = '';
+  if (ajuster) {
+    const r = P.ajusterAuBudget(etat.scenario);
+    if (r.change) { etat.scenario = r.scenario; apresModification(); }
+    suite = `. ${r.message}`;
+  }
   const s = etat.scenario.scenes[i];
   if (depuisReglage) afficherEffetsScene(); else fermerEffets();
-  toast(`Scène ${i + 1} : ${role === 'sortie' ? 'sortie' : 'entrée'} ${nomEffetDe(effet, parametres)}, ${sec(P.dureeScene(s))} s`);
+  toast(`Scène ${i + 1} : ${role === 'sortie' ? 'sortie' : 'entrée'} ${nomEffetDe(effet, parametres)}, ${sec(P.dureeScene(s))} s${suite}`);
 }
 
 /* Texte en calque : il défile par-dessus le motif pendant que celui-ci joue son effet. */
@@ -2951,6 +2995,8 @@ function ajouterScenes(scenes, libelle) {
   const avant = P.longueurScenario(etat.scenario), ajout = scenes.reduce((t, s) => t + P.dureeScene(s), 0);
   if (avant + ajout > P.IMAGES_MAX) {
     etat.ajoutEnAttente = { scenes, libelle };
+    $('dialogueAjoutTitre').textContent = 'Cet ajout ne tient pas dans le budget';
+    $('ajoutAjuster').disabled = false; $('ajoutRemplacer').hidden = false;
     const reste = P.IMAGES_MAX - avant;
     $('dialogueAjoutTexte').textContent = (reste > 0 ? `Il reste ${fmtImages(reste)} dans le budget` : reste === 0 ? 'Le budget est déjà plein' : 'Le budget est déjà dépassé')
       + ` ; l'ajout (${libelle}) dure ${fmtImages(ajout)}, soit ${fmtImages(avant + ajout - Math.max(avant, P.IMAGES_MAX))} de trop.`
@@ -2977,6 +3023,12 @@ function fermerAjout(mode) {
   const a = etat.ajoutEnAttente; etat.ajoutEnAttente = null;
   const d = $('dialogueAjout'); if (d.open && d.close) d.close();
   if (!a) return;
+  if (a.changement) {                              // changement d'effet d'une scène
+    const c = a.changement;
+    if (mode === 'ajuster') appliquerEffetScene(c.i, c.role, c.effet, c.parametres, c.depuisReglage, true);
+    else { if (c.depuisReglage) afficherEffetsScene(); toast('Changement annulé : le scénario n\'a pas changé'); }
+    return;
+  }
   if (mode) appliquerAjout(a.scenes, a.libelle, mode); else toast('Ajout annulé : le scénario n\'a pas changé');
 }
 $('ajoutAjuster').onclick = () => fermerAjout('ajuster');
@@ -3217,7 +3269,7 @@ function creerGalerieEffets(conteneur, o) {
     const carte = document.createElement('div');
     carte.className = 'carte-effet' + (choisi ? ' choisi' : '');
     carte.setAttribute('role', 'button'); carte.tabIndex = 0; carte.setAttribute('aria-pressed', String(choisi));
-    carte.innerHTML = `<canvas width="${gCarte.cote}" height="${gCarte.cote}"></canvas><b></b><small class="cout"></small><small class="depasse"></small><small class="note"></small>`;
+    carte.innerHTML = `<canvas width="${gCarte.cote}" height="${gCarte.cote}"></canvas><b></b><small class="sens" hidden></small><small class="cout"></small><small class="depasse" hidden></small><small class="note" hidden></small>`;
     let images;
     if (!effet) {                                  // pas de sortie : l'entrée occupe toute la scène
       images = [o.grille];
@@ -3226,23 +3278,30 @@ function creerGalerieEffets(conteneur, o) {
     } else {
       const n = o.duree(effet, parametres), cout = texteCout(n, o.restant);
       images = role === 'sortie' ? P.imagesSortie(o.grille, effet, n, parametres) : P.imagesEffet(o.grille, effet, n, parametres);
-      carte.querySelector('b').textContent = nomEffetDe(effet, parametres) + (role === 'sortie' && P.EFFETS[effet].sortie === 'inverse' ? ', à l\'envers' : '');
+      // nom court sur la carte, nom complet en bulle d'aide ; en sortie, la façon de jouer sur une 2e ligne
+      const mode = role === 'sortie' ? P.EFFETS[effet].sortie : null;
+      const sens = mode === 'inverse' ? 'à l\'envers' : mode === 'fin' ? 'sort à gauche' : '';
+      carte.querySelector('b').textContent = P.EFFETS[effet].court;
+      carte.title = mode === 'fin' ? `${P.EFFETS[effet].court} : le motif part de sa place et sort à gauche` : nomEffetDe(effet, parametres) + (mode === 'inverse' ? ', joué à l\'envers' : '');
+      const ligneSens = carte.querySelector('.sens'); ligneSens.textContent = sens; ligneSens.hidden = !sens;
       carte.querySelector('.cout').textContent = cout.cout;
-      const dep = carte.querySelector('.depasse'); dep.textContent = cout.depasse; dep.hidden = !cout.depasse;
-      const invisible = images.every(x => P.egal(x, images[0]));
+      const trop = o.trop ? o.trop(effet, parametres) : 0;
+      const dep = carte.querySelector('.depasse'); dep.textContent = o.trop ? (trop > 0 ? `dépasse de ${sec(trop)} s` : '') : cout.depasse; dep.hidden = !dep.textContent;
+      const invisible = effet !== 'fixe' && images.every(x => P.egal(x, images[0]));   // l'image fixe ne bouge pas : c'est son principe
       const note = carte.querySelector('.note');
       note.hidden = !invisible;
-      note.textContent = !invisible ? '' : 'sans effet visible sur ce motif' + (effet === 'rotation' && parametres.mode === 'quarts' ? ' : essayez « En continu »' : '');
+      note.textContent = !invisible ? '' : 'sans effet visible sur ce motif' + (effet === 'rotation' && parametres.mode === 'quarts' ? ' : essayez « Continu »' : '');
       if (effet === 'clignotement') {              // le nombre de fois se règle sur la carte
-        const l = document.createElement('label'); l.className = 'reglage-carte';
-        l.innerHTML = 'Nombre de fois <input type="number" min="1" max="20" step="1">';
+        const l = document.createElement('label'); l.className = 'reglage-carte'; l.title = 'Nombre de clignotements';
+        l.innerHTML = '× <input type="number" min="1" max="20" step="1" aria-label="Nombre de clignotements">';
         const inp = l.querySelector('input'); inp.value = parametres.fois;
         inp.onchange = () => o.onChoix('clignotement', { fois: Math.max(1, Math.min(20, Math.round(+inp.value) || 1)) }, true);
         carte.appendChild(l);
       }
       if (effet === 'rotation') {                  // par quarts de tour ou en continu
         const l = document.createElement('label'); l.className = 'reglage-carte';
-        l.innerHTML = '<select aria-label="Type de rotation"><option value="quarts">Par quarts de tour</option><option value="continu">En continu</option></select>';
+        l.title = 'Par quarts de tour, ou en continu';
+        l.innerHTML = '<select aria-label="Rotation par quarts de tour ou en continu"><option value="quarts">Quarts</option><option value="continu">Continu</option></select>';
         const sel = l.querySelector('select'); sel.value = parametres.mode;
         sel.onchange = () => o.onChoix('rotation', { mode: sel.value }, true);
         carte.appendChild(l);
@@ -3752,7 +3811,7 @@ if (prm.get('demo')) {
   if (prm.get('anim') && P.EFFETS[prm.get('anim')]) setTimeout(() => { choisirEffetCreer(prm.get('anim')); $('genererAnim').click(); }, 400);
 }
 window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
-  choisirEffetCreer, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte };   // pour les essais et la console
+  choisirEffetCreer, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte, tropScene };   // pour les essais et la console
 })();
 </script>
 </body>

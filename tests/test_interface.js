@@ -208,6 +208,33 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   verifie('exemple « Croix et texte » : 256 images, texte en découpe au milieu', P.deroulerScenario(etat.scenario).longueur === 256 && etat.scenario.scenes[0].calque.mode === 'decoupe' && etat.scenario.scenes[0].calque.hauteur === 'milieu');
   verifie('exemple « Croix et texte » : export vérifié sans erreur', P.verifierFichierUnique(exporter(), P.deroulerScenario(etat.scenario).images, etat.reglages) === 0);
 
+  console.log('Budget de la fenêtre Entrée / Sortie');
+  const texteDialogue = () => String(elements.dialogueAjoutTexte.textContent);
+  verifie('« Croix et texte » : budget plein (256 images)', longueur() === 256);
+  app.ouvrirEffetsScene(1, 'sortie');
+  const avecConstruction = Object.assign({}, etat.scenario.scenes[1], { sortie: { effet: 'construction', parametres: {} }, images: 33 });
+  verifie('carte « Construction » : 17 images de trop (« dépasse de 0,54 s »)', app.tropScene(1, avecConstruction) === 17, `${app.tropScene(1, avecConstruction)}`);
+  app.choisirEffetScene('construction');
+  verifie('sortie « Construction » sur budget plein : rien ne change sans avertissement', etat.scenario.scenes[1].sortie === null && etat.scenario.scenes[1].images === 16 && longueur() === 256
+    && String(elements.dialogueAjoutTitre.textContent) === 'Ce changement ne tient pas dans le budget'
+    && /la scène 2 passerait de 0,51 s \(16 images\) à 1,06 s \(33 images\), soit 0,54 s \(17 images\) de trop/.test(texteDialogue()), texteDialogue());
+  verifie('impossible même en ajustant (texte à durée fixe) : « Ajuster » désactivé et expliqué, « Remplacer » caché', elements.ajoutAjuster.disabled === true && elements.ajoutRemplacer.hidden === true && /choisissez un effet plus court/.test(texteDialogue()));
+  elements.ajoutAnnuler.onclick();
+  verifie('« Annuler » : scénario inchangé, message', etat.scenario.scenes[1].sortie === null && longueur() === 256 && message() === 'Changement annulé : le scénario n\'a pas changé', message());
+  etat.scenario.scenes = [motif(240), motif(16)]; app.rafraichir();
+  app.ouvrirEffetsScene(1, 'sortie'); app.choisirEffetScene('construction');
+  verifie('ajustement possible : « Ajuster au budget » actif', elements.ajoutAjuster.disabled === false && /« Ajuster au budget » raccourcit/.test(texteDialogue()), texteDialogue());
+  elements.ajoutAjuster.onclick();
+  verifie('« Ajuster au budget » : sortie appliquée, 256 images', etat.scenario.scenes[1].sortie.effet === 'construction' && etat.scenario.scenes[1].images >= 33 && longueur() === 256
+    && /Scène 2 : sortie Construction progressive \(comme la croix\), .* Durées réduites proportionnellement/.test(message()), message());
+  app.annuler();
+  verifie('Ctrl+Z annule le changement et l\'ajustement d\'un coup', etat.scenario.scenes[1].sortie === null && etat.scenario.scenes[0].images === 240 && longueur() === 256);
+  app.ouvrirEffetsScene(1, 'entree'); app.choisirEffetScene('eclosion');
+  verifie('changement qui ne rallonge pas : appliqué sans fenêtre', etat.scenario.scenes[1].effet === 'eclosion' && etat.scenario.scenes[1].images === 16, message());
+  elements.genererAnim.onclick();
+  verifie('un ajout qui dépasse reprend le titre et les boutons de l\'ajout', String(elements.dialogueAjoutTitre.textContent) === 'Cet ajout ne tient pas dans le budget' && elements.ajoutRemplacer.hidden === false && elements.ajoutAjuster.disabled === false);
+  elements.ajoutAnnuler.onclick();
+
   console.log('Statut de l\'export');
   const v = elements.verif;
   app.verifier();

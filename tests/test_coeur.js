@@ -402,6 +402,23 @@ test('rôles : « Disparition » absente des entrées, « Apparition » absente 
   assert.throws(() => P.imagesSortie(CROIX, 'apparition', 10));
 });
 
+test('défilement en sortie : seule la partie « sort à gauche », de la place du motif jusqu\'au noir', () => {
+  const decale = d => { const f = P.vide(); for (let r = 0; r < 16; r++) for (let k = 0; k + d < 16; k++) f[r * 16 + k] = CROIX[r * 16 + k + d]; return f; };
+  for (const n of [16, 33, 64]) {
+    const s = P.imagesSortie(CROIX, 'defilement', n);
+    assert.strictEqual(s.length, n);
+    assert.ok(P.egal(s[0], CROIX) && s[n - 1].every(v => !v), `n = ${n} : part de sa place et finit éteint`);
+    let prec = 0;                                   // chaque image : le motif décalé vers la gauche, jamais vers la droite
+    s.forEach((g, k) => { const d = [...Array(17).keys()].find(x => x >= prec && P.egal(g, decale(x))); assert.ok(d !== undefined, `n = ${n}, image ${k}`); prec = d; });
+  }
+});
+
+test('noms courts des cartes : un pour chaque effet, sans parenthèse', () => {
+  const attendus = { fixe: 'Image fixe', apparition: 'Apparition', disparition: 'Disparition', clignotement: 'Clignotement', trace: 'Tracé', defilement: 'Défilement',
+    construction: 'Construction', contour: 'Contour', balayage: 'Balayage', eclosion: 'Éclosion', battement: 'Battement', rotation: 'Rotation', retournement: 'Retournement' };
+  assert.deepStrictEqual(Object.fromEntries(Object.entries(P.EFFETS).map(([k, e]) => [k, e.court])), attendus);
+});
+
 test('entrée, tenue, sortie : entrée et sortie à leur défaut, la tenue prend le reste ; minimums respectés', () => {
   const s = P.nouvelleScene(motif(), 'apparition', { images: 100, sortie: { effet: 'eclosion' } });
   assert.deepStrictEqual(P.partiesScene(s), { entree: 32, tenue: 36, sortie: 32 });

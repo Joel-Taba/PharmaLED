@@ -971,24 +971,25 @@ function imagesRetournement(g, n) {
   });
 }
 
-/* Catalogue des effets d'un motif. minimum : nombre d'images en dessous duquel l'effet n'est
- * plus lisible ; defaut : durée proposée (en images de 32 ms).
- * entree : utilisable en entrée de scène (false : non). sortie : 'inverse' (joué à l'envers en
- * sortie), 'tel' (joué tel quel) ou false (pas de sens en sortie). */
+/* Catalogue des effets d'un motif. nom : nom complet ; court : nom affiché sur les cartes.
+ * minimum : nombre d'images en dessous duquel l'effet n'est plus lisible ; defaut : durée
+ * proposée (en images de 32 ms). entree : utilisable en entrée de scène (false : non).
+ * sortie : 'inverse' (joué à l'envers en sortie), 'tel' (joué tel quel), 'fin' (seule la fin
+ * de l'effet : le défilement ne fait que sortir à gauche) ou false (pas de sens en sortie). */
 const EFFETS = {
-  fixe: { nom: 'Image fixe', minimum: 1, defaut: 32, sortie: false },   // en sortie, ce serait une tenue plus longue
-  apparition: { nom: 'Apparition progressive', minimum: 2, defaut: 32, sortie: false },
-  disparition: { nom: 'Disparition progressive', minimum: 2, defaut: 32, entree: false, sortie: 'tel' },
-  clignotement: { nom: 'Clignotement', minimum: p => 2 * p.fois, defaut: 48, parametres: { fois: 3 }, sortie: 'tel' },
-  trace: { nom: 'Tracé point par point', minimum: 2, defaut: 64, sortie: 'inverse' },
-  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', minimum: 16, defaut: 64, sortie: 'tel' },
-  construction: { nom: 'Construction progressive (comme la croix)', minimum: 32, defaut: 128, sortie: 'inverse' },
-  contour: { nom: 'Tracé du contour puis remplissage', minimum: 8, defaut: 64, sortie: 'inverse' },
-  balayage: { nom: 'Apparition ligne par ligne', minimum: 4, defaut: 32, sortie: 'inverse' },
-  eclosion: { nom: 'Éclosion depuis le centre', minimum: 4, defaut: 32, sortie: 'inverse' },
-  battement: { nom: 'Battement (contour / plein)', minimum: 8, defaut: 48, sortie: 'tel' },
-  rotation: { nom: 'Rotation', minimum: 4, defaut: 64, parametres: { mode: 'quarts', tours: 1 }, sortie: 'tel' },
-  retournement: { nom: 'Retournement (comme une carte)', minimum: 8, defaut: 48, sortie: 'tel' },
+  fixe: { nom: 'Image fixe', court: 'Image fixe', minimum: 1, defaut: 32, sortie: false },   // en sortie, ce serait une tenue plus longue
+  apparition: { nom: 'Apparition progressive', court: 'Apparition', minimum: 2, defaut: 32, sortie: false },
+  disparition: { nom: 'Disparition progressive', court: 'Disparition', minimum: 2, defaut: 32, entree: false, sortie: 'tel' },
+  clignotement: { nom: 'Clignotement', court: 'Clignotement', minimum: p => 2 * p.fois, defaut: 48, parametres: { fois: 3 }, sortie: 'tel' },
+  trace: { nom: 'Tracé point par point', court: 'Tracé', minimum: 2, defaut: 64, sortie: 'inverse' },
+  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', court: 'Défilement', minimum: 16, defaut: 64, sortie: 'fin' },
+  construction: { nom: 'Construction progressive (comme la croix)', court: 'Construction', minimum: 32, defaut: 128, sortie: 'inverse' },
+  contour: { nom: 'Tracé du contour puis remplissage', court: 'Contour', minimum: 8, defaut: 64, sortie: 'inverse' },
+  balayage: { nom: 'Apparition ligne par ligne', court: 'Balayage', minimum: 4, defaut: 32, sortie: 'inverse' },
+  eclosion: { nom: 'Éclosion depuis le centre', court: 'Éclosion', minimum: 4, defaut: 32, sortie: 'inverse' },
+  battement: { nom: 'Battement (contour / plein)', court: 'Battement', minimum: 8, defaut: 48, sortie: 'tel' },
+  rotation: { nom: 'Rotation', court: 'Rotation', minimum: 4, defaut: 64, parametres: { mode: 'quarts', tours: 1 }, sortie: 'tel' },
+  retournement: { nom: 'Retournement (comme une carte)', court: 'Retournement', minimum: 8, defaut: 48, sortie: 'tel' },
 };
 /* Effets qui se répètent : sous un calque, ils sont bouclés par défaut (les autres sont ramenés). */
 const EFFETS_REPETES = ['fixe', 'clignotement', 'battement', 'rotation', 'retournement', 'defilement'];
@@ -1016,9 +1017,23 @@ function imagesEffet(g, effet, n, parametres) {
 }
 /* Les n images d'un effet de SORTIE : à l'envers pour les effets d'apparition, tel quel sinon. */
 function imagesSortie(g, effet, n, parametres) {
-  if (!EFFETS[effet] || !EFFETS[effet].sortie) throw new Error(`Effet sans sortie : ${effet}`);
+  const mode = EFFETS[effet] && EFFETS[effet].sortie;
+  if (!mode) throw new Error(`Effet sans sortie : ${effet}`);
+  if (mode === 'fin') return sortieDefilement(g, n);
   const imgs = imagesEffet(g, effet, n, parametres);
-  return EFFETS[effet].sortie === 'inverse' ? imgs.reverse() : imgs;
+  return mode === 'inverse' ? imgs.reverse() : imgs;
+}
+/* Défilement en sortie : seule la partie « sort à gauche ». Le motif part de sa place
+ * (1re image) et glisse vers la gauche jusqu'à disparaître (dernière image : éteinte). */
+function sortieDefilement(g, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const dec = n === 1 ? N : Math.round(i * N / (n - 1));      // colonnes déjà sorties
+    const f = vide();
+    for (let r = 0; r < N; r++) for (let k = 0; k + dec < N; k++) f[r * N + k] = g[r * N + k + dec];
+    out.push(f);
+  }
+  return out;
 }
 /* Vrai si l'effet ne change rien à l'écran sur ce motif (ex. : rotation par quarts de la croix). */
 function sansEffetVisible(g, effet, parametres, n) {
