@@ -446,6 +446,36 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
     verifie('bulle d\'aide de la carte : les deux modes en une phrase', /Retournement : \$\{P\.AIDE_RETOURNEMENT\}/.test(srcApp) && /Sur lui-même/.test(P.AIDE_RETOURNEMENT));
   }
 
+  console.log('Onglet Image : réglages simplifiés (C4c)');
+  {
+    const html = fs.readFileSync(path.join(RACINE, 'src', 'index.html'), 'utf8');
+    const essentiels = html.slice(html.indexOf('id="reglagesImage"'), html.indexOf('id="avancesImage"'));
+    const avances = html.slice(html.indexOf('id="avancesImage"'), html.indexOf('</details>', html.indexOf('id="avancesImage"')));
+    verifie('3 réglages visibles : Rendu, Épaisseur, Marge', (essentiels.match(/class="reglage"/g) || []).length === 3 && /id="o_rendu"/.test(essentiels) && /id="o_epaisseur"/.test(essentiels) && /id="o_marge"/.test(essentiels) && /plus fin<\/span><span>plus épais/.test(essentiels));
+    verifie('le reste est dans « Réglages avancés », replié', /<details class="avances-image" id="avancesImage">\s*<summary>Réglages avancés<\/summary>/.test(html)
+      && ['o_mode', 'o_source', 'o_cadrage', 'o_allumer', 'o_contours', 'o_lissage', 'o_sensibilite', 'o_detail', 'o_alignement', 'o_traitsFins', 'o_ombres', 'o_nettoyer', 'o_proportions', 'o_inverser'].every(id => avances.includes('id="' + id + '"')) && !/o_remplissage/.test(html));
+    const bulles = (html.match(/class="bulle"/g) || []).length, aides = [...html.matchAll(/<p class="aide-reglage" hidden>([^<]+)<\/p>/g)].map(m => m[1]);
+    verifie('chaque réglage a sa bulle d\'aide (17)', bulles === 17 && aides.length === 17, `${bulles} bulles, ${aides.length} aides`);
+    verifie('bulle « Objet à isoler » : quand s\'en servir', aides.includes('Si le fond est pris pour l\'objet, choisissez Objet sombre ou Objet clair.'));
+    const auto = () => elements.reglagesAuto.disabled === true;
+    verifie('au départ : Rendu automatique, épaisseur normale, bouton « Revenir… » sans effet donc désactivé',
+      elements.o_rendu.value === 'auto' && +elements.o_epaisseur.value === 50 && String(elements.v_epaisseurImage.textContent) === 'normale' && auto() && P.optionsParDefaut(etat.options));
+    app.choisirRendu('photo');
+    verifie('Rendu « Photo » = zones claires, repris dans les réglages avancés ; bouton « Revenir… » actif',
+      etat.options.mode === 'lumiere' && elements.o_mode.value === 'lumiere' && elements.reglagesAuto.disabled === false);
+    app.choisirEpaisseur(70);
+    verifie('« plus épais » : seuil abaissé (remplissage 30), valeur « +4 »', etat.options.remplissage === 30 && String(elements.v_epaisseurImage.textContent) === '+4');
+    app.choisirEpaisseur(35);
+    verifie('« plus fin » : seuil relevé (remplissage 65), valeur « −3 »', etat.options.remplissage === 65 && String(elements.v_epaisseurImage.textContent) === '−3');
+    app.changerOption('mode', 'trame');
+    verifie('un rendu réglé dans les avancés s\'affiche « Réglage avancé » en haut', elements.o_rendu.value === 'autre');
+    app.changerOption('marge', 2); app.changerOption('inverser', true);
+    app.reglagesAutomatiques();
+    verifie('« Revenir aux réglages automatiques » : toutes les options par défaut, commandes remises, bouton désactivé',
+      P.optionsParDefaut(etat.options) && elements.o_rendu.value === 'auto' && +elements.o_epaisseur.value === 50 && elements.o_mode.value === 'auto'
+      && String(elements.o_marge.value) === '0' && String(elements.v_marge.textContent) === '0 LED' && auto());
+  }
+
   console.log('Statut de l\'export');
   const v = elements.verif;
   app.verifier();

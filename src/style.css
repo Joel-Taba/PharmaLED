@@ -164,6 +164,22 @@ input[type="range"] { width: 100%; }
 .val { color: var(--encre); font-weight: 650; }
 .cases { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--encre-2); }
 .cases label { display: flex; align-items: center; gap: 6px; }
+/* Réglages de l'analyse d'image : 3 essentiels, le reste replié ; chaque « ? » ouvre une aide « quand s'en servir » */
+.reglages.essentiels { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; }
+.reglage { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; color: var(--encre-2); }
+.tete-reglage { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.tete-reglage label { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.tete-reglage .bulle { margin-left: auto; }
+.bulle {
+  flex: none; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid var(--filet-fort);
+  background: var(--surface-2); color: var(--encre-2); font-size: 13px; font-weight: 700; line-height: 1; cursor: pointer;
+}
+.bulle[aria-expanded="true"] { background: var(--vert); border-color: var(--vert); color: #fff; }
+.aide-reglage { margin: 2px 0 0; padding: 8px 10px; border-left: 3px solid var(--vert); background: var(--surface-2); border-radius: 4px; font-size: 13px; line-height: 1.4; color: var(--encre); }
+.bornes { display: flex; justify-content: space-between; font-size: 13px; color: var(--encre-2); }
+.avances-image { margin-top: 16px; border-top: 1px solid var(--filet); padding-top: 12px; }
+.avances-image > summary { cursor: pointer; font-weight: 650; font-size: 15px; }
+.avances-image .reglages { margin: 12px 0 0; }
 .taille { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--encre-2); min-width: 200px; }
 
 /* ------------------------------------------------------------------ */
@@ -437,7 +453,7 @@ details.panneau[open] > summary { margin-bottom: 12px; }
   .export-apercu { max-width: 260px; }
 }
 @media (max-width: 560px) {
-  .vues, .reglages, .miroirs { grid-template-columns: 1fr; }
+  .vues, .reglages, .reglages.essentiels, .miroirs { grid-template-columns: 1fr; }
   .scene { grid-template-columns: auto 40px minmax(0, 1fr); }
   .scene-duree, .scene-actions { grid-column: 2 / -1; justify-items: start; }
 }

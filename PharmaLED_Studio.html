@@ -170,6 +170,22 @@ input[type="range"] { width: 100%; }
 .val { color: var(--encre); font-weight: 650; }
 .cases { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--encre-2); }
 .cases label { display: flex; align-items: center; gap: 6px; }
+/* Réglages de l'analyse d'image : 3 essentiels, le reste replié ; chaque « ? » ouvre une aide « quand s'en servir » */
+.reglages.essentiels { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; }
+.reglage { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; color: var(--encre-2); }
+.tete-reglage { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.tete-reglage label { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.tete-reglage .bulle { margin-left: auto; }
+.bulle {
+  flex: none; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid var(--filet-fort);
+  background: var(--surface-2); color: var(--encre-2); font-size: 13px; font-weight: 700; line-height: 1; cursor: pointer;
+}
+.bulle[aria-expanded="true"] { background: var(--vert); border-color: var(--vert); color: #fff; }
+.aide-reglage { margin: 2px 0 0; padding: 8px 10px; border-left: 3px solid var(--vert); background: var(--surface-2); border-radius: 4px; font-size: 13px; line-height: 1.4; color: var(--encre); }
+.bornes { display: flex; justify-content: space-between; font-size: 13px; color: var(--encre-2); }
+.avances-image { margin-top: 16px; border-top: 1px solid var(--filet); padding-top: 12px; }
+.avances-image > summary { cursor: pointer; font-weight: 650; font-size: 15px; }
+.avances-image .reglages { margin: 12px 0 0; }
 .taille { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--encre-2); min-width: 200px; }
 
 /* ------------------------------------------------------------------ */
@@ -443,7 +459,7 @@ details.panneau[open] > summary { margin-bottom: 12px; }
   .export-apercu { max-width: 260px; }
 }
 @media (max-width: 560px) {
-  .vues, .reglages, .miroirs { grid-template-columns: 1fr; }
+  .vues, .reglages, .reglages.essentiels, .miroirs { grid-template-columns: 1fr; }
   .scene { grid-template-columns: auto 40px minmax(0, 1fr); }
   .scene-duree, .scene-actions { grid-column: 2 / -1; justify-items: start; }
 }
@@ -631,58 +647,96 @@ dialog p { margin: 8px 0 16px; }
       </div>
       <div class="constat" id="constat">Aucune image chargée.</div>
 
-      <div class="reglages">
-        <label>Rendu
-          <select id="o_mode">
-            <option value="auto">Automatique (pixelisation fidèle)</option>
-            <option value="fidele">Pixelisation fidèle</option>
-            <option value="details">Silhouette + détails</option>
-            <option value="silhouette">Silhouette pleine</option>
-            <option value="contour">Contours</option>
-            <option value="lumiere">Zones claires (photo)</option>
-            <option value="trame">Tramage (photo)</option>
-          </select></label>
-        <label>Objet à isoler
-          <select id="o_source">
-            <option value="auto">Automatique</option>
-            <option value="fond">Différent du fond</option>
-            <option value="sombre">Objet sombre</option>
-            <option value="clair">Objet clair</option>
-          </select></label>
-        <label>Cadrage
-          <select id="o_cadrage">
-            <option value="auto">Automatique</option>
-            <option value="objet">Sur l'objet</option>
-            <option value="image">Image entière</option>
-          </select></label>
-        <label>LED allumées pour
-          <select id="o_allumer">
-            <option value="auto">Automatique</option>
-            <option value="objet">L'objet</option>
-            <option value="clair">Les zones claires</option>
-            <option value="sombre">Les zones sombres</option>
-          </select></label>
-        <label>Netteté des contours <span class="val" id="v_contours"></span>
-          <input type="range" id="o_contours" min="0" max="100" step="5"></label>
-        <label>Nuances (tramage) <span class="val" id="v_lissage"></span>
-          <input type="range" id="o_lissage" min="0" max="100" step="5"></label>
-        <label>Sensibilité de détection <span class="val" id="v_sensibilite"></span>
-          <input type="range" id="o_sensibilite" min="-100" max="100" step="5"></label>
-        <label>Seuil d'allumage / densité <span class="val" id="v_remplissage"></span>
-          <input type="range" id="o_remplissage" min="15" max="85" step="5"></label>
-        <label>Niveau de détails <span class="val" id="v_detail"></span>
-          <input type="range" id="o_detail" min="0" max="100" step="5"></label>
-        <label>Marge autour de l'objet <span class="val" id="v_marge"></span>
-          <input type="range" id="o_marge" min="0" max="3" step="1"></label>
+      <div class="reglages essentiels" id="reglagesImage">
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_rendu">Rendu</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <select id="o_rendu"><option value="auto">Automatique</option><option value="silhouette">Silhouette pleine</option><option value="contour">Contours</option><option value="photo">Photo</option><option value="autre" disabled>Réglage avancé</option></select>
+            <p class="aide-reglage" hidden>Automatique convient à la plupart des images. Silhouette pleine pour un logo ou une forme simple qui doit se lire de loin ; Contours si l'objet plein ne fait qu'une tache ; Photo pour une photo sans fond uni.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_epaisseur">Épaisseur</label> <span class="val" id="v_epaisseurImage"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <input type="range" id="o_epaisseur" min="15" max="85" step="5">
+            <div class="bornes" aria-hidden="true"><span>plus fin</span><span>plus épais</span></div>
+            <p class="aide-reglage" hidden>Si des traits fins disparaissent, épaississez ; si les formes se collent entre elles ou font une tache, affinez.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_marge">Marge</label> <span class="val" id="v_marge"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <input type="range" id="o_marge" min="0" max="3" step="1">
+            <p class="aide-reglage" hidden>Si l'objet touche les bords de l'écran, laissez 1 ou 2 LED éteintes autour de lui.</p>
+          </div>
       </div>
-      <div class="cases">
-        <label><input type="checkbox" id="o_alignement">Calage auto sur la grille</label>
-        <label><input type="checkbox" id="o_traitsFins">Garder les traits fins</label>
-        <label><input type="checkbox" id="o_ombres">Ignorer les ombres</label>
-        <label><input type="checkbox" id="o_nettoyer">Supprimer les points isolés</label>
-        <label><input type="checkbox" id="o_proportions">Garder les proportions</label>
-        <label><input type="checkbox" id="o_inverser">Inverser</label>
-      </div>
+      <div class="rangee"><button type="button" class="btn" id="reglagesAuto">Revenir aux réglages automatiques</button></div>
+      <details class="avances-image" id="avancesImage">
+        <summary>Réglages avancés</summary>
+        <div class="reglages">
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_mode">Rendu détaillé</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <select id="o_mode"><option value="auto">Automatique</option><option value="fidele">Pixelisation fidèle</option><option value="details">Silhouette + détails</option><option value="silhouette">Silhouette pleine</option><option value="contour">Contours</option><option value="lumiere">Zones claires (photo)</option><option value="trame">Tramage (photo)</option></select>
+            <p class="aide-reglage" hidden>Pour un rendu absent de la liste du haut : Pixelisation fidèle pour un dessin détaillé, Silhouette + détails pour garder les yeux ou les lettres d'une silhouette, Tramage pour les dégradés d'une photo.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_source">Objet à isoler</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <select id="o_source"><option value="auto">Automatique</option><option value="fond">Différent du fond</option><option value="sombre">Objet sombre</option><option value="clair">Objet clair</option></select>
+            <p class="aide-reglage" hidden>Si le fond est pris pour l'objet, choisissez Objet sombre ou Objet clair.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_cadrage">Cadrage</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <select id="o_cadrage"><option value="auto">Automatique</option><option value="objet">Sur l'objet</option><option value="image">Image entière</option></select>
+            <p class="aide-reglage" hidden>Si l'objet est trop petit ou coupé à l'écran, choisissez Sur l'objet ou Image entière (rendus Automatique et Pixelisation fidèle).</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_allumer">LED allumées pour</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <select id="o_allumer"><option value="auto">Automatique</option><option value="objet">L'objet</option><option value="clair">Les zones claires</option><option value="sombre">Les zones sombres</option></select>
+            <p class="aide-reglage" hidden>Si l'écran montre le négatif (le fond allumé autour d'un objet éteint), choisissez l'autre réglage (rendus Automatique et Pixelisation fidèle).</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_contours">Netteté des contours</label> <span class="val" id="v_contours"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <input type="range" id="o_contours" min="0" max="100" step="5">
+            <p class="aide-reglage" hidden>Montez-la si les bords de l'objet sont flous ou baveux ; baissez-la si des contours parasites apparaissent.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_lissage">Nuances (tramage)</label> <span class="val" id="v_lissage"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <input type="range" id="o_lissage" min="0" max="100" step="5">
+            <p class="aide-reglage" hidden>Montez-les pour rendre un dégradé par un semis de points ; baissez-les pour un dessin net.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_sensibilite">Sensibilité de détection</label> <span class="val" id="v_sensibilite"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <input type="range" id="o_sensibilite" min="-100" max="100" step="5">
+            <p class="aide-reglage" hidden>Si une partie de l'objet manque, montez-la ; si des morceaux du fond sont pris avec l'objet, baissez-la.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_detail">Niveau de détails</label> <span class="val" id="v_detail"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <input type="range" id="o_detail" min="0" max="100" step="5">
+            <p class="aide-reglage" hidden>Montez-le pour garder les yeux, les lettres ou les motifs intérieurs ; baissez-le si l'intérieur est brouillé.</p>
+          </div>
+        </div>
+        <div class="reglages cases-avancees">
+          <div class="reglage case">
+            <div class="tete-reglage"><label><input type="checkbox" id="o_alignement">Calage auto sur la grille</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <p class="aide-reglage" hidden>Décochez si l'objet est décalé d'une LED par rapport à ce que vous attendiez.</p>
+          </div>
+          <div class="reglage case">
+            <div class="tete-reglage"><label><input type="checkbox" id="o_traitsFins">Garder les traits fins</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <p class="aide-reglage" hidden>Décochez si de fins traits parasites apparaissent autour de l'objet.</p>
+          </div>
+          <div class="reglage case">
+            <div class="tete-reglage"><label><input type="checkbox" id="o_ombres">Ignorer les ombres</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <p class="aide-reglage" hidden>Décochez si une partie sombre de l'objet est effacée comme une ombre.</p>
+          </div>
+          <div class="reglage case">
+            <div class="tete-reglage"><label><input type="checkbox" id="o_nettoyer">Supprimer les points isolés</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <p class="aide-reglage" hidden>Décochez si de petits points voulus (un œil, un point) disparaissent.</p>
+          </div>
+          <div class="reglage case">
+            <div class="tete-reglage"><label><input type="checkbox" id="o_proportions">Garder les proportions</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <p class="aide-reglage" hidden>Décochez pour étirer l'objet sur toute la largeur et toute la hauteur.</p>
+          </div>
+          <div class="reglage case">
+            <div class="tete-reglage"><label><input type="checkbox" id="o_inverser">Inverser</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <p class="aide-reglage" hidden>Cochez pour allumer le fond et éteindre l'objet.</p>
+          </div>
+        </div>
+      </details>
       </div>
       <div data-p="image dessin picto">
       <div class="sous-titre-carte">Effet de la scène</div>
@@ -1328,6 +1382,20 @@ const OPTIONS_ANALYSE = {
   inverser: false,
 };
 
+/* Réglages simplifiés de l'onglet Image (C4c). Trois réglages visibles, traduits ici en options d'analyse :
+ * - « Rendu » choisit un mode (Photo = zones claires) ; un mode réglé dans les réglages avancés s'affiche « autre » ;
+ * - « Épaisseur » est le seuil d'allumage à l'envers : plus épais = seuil plus bas = plus de LED allumées
+ *   (épaisseur 50 = remplissage 50 : les réglages par défaut donnent exactement le même résultat qu'avant) ;
+ * - « Marge » est l'option marge telle quelle. */
+const RENDUS_IMAGE = { auto: 'auto', silhouette: 'silhouette', contour: 'contour', photo: 'lumiere' };
+function renduDeMode(mode) {
+  const r = Object.keys(RENDUS_IMAGE).find(k => RENDUS_IMAGE[k] === mode);
+  return r || 'autre';
+}
+const epaisseurDeRemplissage = r => 100 - r;
+const remplissageDEpaisseur = e => 100 - e;
+const optionsParDefaut = o => Object.keys(OPTIONS_ANALYSE).every(k => o[k] === OPTIONS_ANALYSE[k]);
+
 function analyserImage(img, opts) {
   const o = Object.assign({}, OPTIONS_ANALYSE, opts || {});
   const { w, h, data } = img, P = w * h;
@@ -1463,11 +1531,18 @@ function analyserImage(img, opts) {
   if (o.proportions) csx = csy = Math.max(bw, bh) / dispo; else { csx = bw / dispo; csy = bh / dispo; }
   let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
 
+  /* « Épaisseur » (réglage remplissage, C4c) : en plus du seuil de couverture, la forme est épaissie
+   * (ou amincie) d'au plus une demi-LED de chaque côté, sinon un dessin net ne changerait jamais.
+   * Le cadrage reste celui de la forme d'origine. À 50 (défaut), rayon 0 : rien ne change. */
+  const ecartEp = (50 - o.remplissage) / 35;                 // -1 plus fin .. +1 plus épais
+  const rayonEp = Math.round(Math.abs(ecartEp) * 0.5 * Math.min(csx, csy));
+  const formeEp = rayonEp ? morpho(masque, w, h, rayonEp, ecartEp > 0) : masque;
+
   // image integrale du masque (couverture rapide)
   const I = new Float64Array((w + 1) * (h + 1));
   for (let y = 0; y < h; y++) {
     let ligne = 0;
-    for (let x = 0; x < w; x++) { ligne += masque[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + ligne; }
+    for (let x = 0; x < w; x++) { ligne += formeEp[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + ligne; }
   }
   const rectCellule = (bx, by, sx, sy, r, c) => {
     const xa = bx + c * sx, ya = by + r * sy;
@@ -1489,7 +1564,7 @@ function analyserImage(img, opts) {
     const T = new Float32Array(P);
     if (allumer === 'objet') {
       // traits plus fins qu'une LED : epaissis pour rester continus sur l'ecran
-      let forme = masque, details = detailPx;
+      let forme = formeEp, details = detailPx;
       if (o.traitsFins) {
         const r = Math.max(1, Math.round(0.3 * Math.min(csx, csy)));
         const epaissir = m => {
@@ -1499,7 +1574,7 @@ function analyserImage(img, opts) {
           const out = Uint8Array.from(m); for (let i = 0; i < P; i++) if (large[i]) out[i] = 1;
           return out;
         };
-        forme = epaissir(masque);
+        forme = epaissir(formeEp);
         details = epaissir(detailPx);
       }
       const vDet = Math.max(0, 1 - o.detail / 45);     // 50 % : details nettement eteints
@@ -1624,7 +1699,7 @@ function analyserImage(img, opts) {
       n++;
       if (x < 0 || y < 0 || x >= w || y >= h) { ls += photo ? 0 : lumFond; continue; }
       const i = y * w + x; ls += gris[i];
-      if (masque[i]) { if (x < mx0) mx0 = x; if (x > mx1) mx1 = x; if (y < my0) my0 = y; if (y > my1) my1 = y; }
+      if (formeEp[i]) { if (x < mx0) mx0 = x; if (x > mx1) mx1 = x; if (y < my0) my0 = y; if (y > my1) my1 = y; }
       if (detailPx[i] && dist[i] > kInt) {
         nd++; if (x < dx0) dx0 = x; if (x > dx1) dx1 = x; if (y < dy0) dy0 = y; if (y > dy1) dy1 = y;
       }
@@ -1644,11 +1719,11 @@ function analyserImage(img, opts) {
   let grille = vide();
   const detailsTrouves = [];
   if (mode === 'lumiere') {
-    const s = otsu(lum, 256) * Math.pow(2, -o.sensibilite / 200);
+    const s = otsu(lum, 256) * Math.pow(2, -o.sensibilite / 200) * Math.pow(2, (o.remplissage - 50) / 100);   // plus épais : seuil plus bas
     for (let i = 0; i < N * N; i++) grille[i] = lum[i] > s ? 1 : 0;
   } else if (mode === 'trame') {
     const v = Array.from(lum), lo = percentile(v, 0.02), hi = percentile(v, 0.98);
-    const e = v.map(x => (x - lo) / Math.max(1, hi - lo));
+    const e = v.map(x => (x - lo) / Math.max(1, hi - lo) + (50 - o.remplissage) / 100);   // plus épais : plus clair
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
       const i = r * N + c, nv = e[i] >= 0.5 ? 1 : 0, err = e[i] - nv; grille[i] = nv;
       if (c + 1 < N) e[i + 1] += err * 7 / 16;
@@ -3201,7 +3276,7 @@ const PharmaLED = {
   // grilles
   vide, copie, versHex, depuisHex, egal, compte, contourDe,
   // visuels : image, texte, émojis
-  OPTIONS_ANALYSE, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
+  OPTIONS_ANALYSE, RENDUS_IMAGE, renduDeMode, epaisseurDeRemplissage, remplissageDEpaisseur, optionsParDefaut, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
   // effets et durées
   EFFETS, EFFETS_REPETES, effetsPourRole, imagesEffet, imagesSortie, modeSortie, sansEffetVisible, minimumEffet, defautEffet, parametresEffet, QUARTS_HORAIRE, quartsDe,
   placer, transposer, normaliserVerso, refusVerso, grilleVerso, visuelVerso, imagesDefilementVerso,
@@ -3219,7 +3294,7 @@ const PharmaLED = {
 };
 if (typeof module !== 'undefined') module.exports = PharmaLED;
 </script>
-<script>const DEFAUTS = {"exemples":[{"description":"Apparition, 3 clignotements, puis la croix fixe.","nom":"Croix de pharmacie","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":40},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"clignotement","parametres":{"fois":3},"images":48},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":168}]},{"description":"La croix se monte quart par quart, puis \u00ab PHARMACIE DE GARDE \u00bb d\u00e9file en d\u00e9coupe.","nom":"Pharmacie de garde","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"cumulatif"},"images":16},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"PHARMACIE DE GARDE","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}}]},{"description":"Rideau sur la croix, \u00ab OUVERT 24H/24 \u00bb en d\u00e9coupe, puis le n\u00e9gatif clignote.","nom":"Ouvert 24h/24","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rideau","parametres":{},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"OUVERT 24H/24","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"negatif","parametres":{},"images":48}]},{"description":"La croix s'allume en spirale, \u00ab DE NUIT \u00bb d\u00e9file, puis la lune appara\u00eet et s'efface.","nom":"Nuit","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"spirale","parametres":{"sens":"centre"},"images":40},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"DE NUIT","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Lune","grille":"000007801f003e003c007c007c007c007c007e007f003f803ffc1ff807e00000"},"effet":"dissolution","parametres":{},"images":104,"sortie":{"effet":"dissolution","parametres":{}}}]},{"description":"Les nouveaux effets encha\u00een\u00e9s en 8,19 s : quarts, tourniquet, n\u00e9gatif, rotation, retournement, rideau, zoom, pluie, dissolution, spirale.","nom":"D\u00e9monstration","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"cumulatif"},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"tourniquet"},"images":32},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"negatif","parametres":{},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rotation","parametres":{"mode":"continu","tours":1},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"retournement","parametres":{},"images":48,"sortie":{"effet":"rideau","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"zoom","parametres":{},"images":48,"sortie":{"effet":"pluie","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"dissolution","parametres":{},"images":56,"sortie":{"effet":"spirale","parametres":{"sens":"centre"}}}]},{"description":"Le texte d\u00e9file, puis la croix s'allume.","nom":"Texte puis croix","fin":"boucler","scenes":[{"visuel":{"type":"texte","texte":"PHARMACIE DE GARDE","police":"normal"},"effet":"defilement","parametres":{"vitesse":"normale"},"images":240},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":16}]},{"description":"Le serpent s'enroule autour du b\u00e2ton, puis clignote.","nom":"Serpent et b\u00e2ton","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Serpent et b\u00e2ton","images":[["0000000000000000000000000000000000000000000000000000000000000180",1],["0000000000000000000000000000000000000000000000000000000001800180",1],["0000000000000000000000000000000000000000000000000000018001800180",1],["0000000000000000000000000000000000000000000000000180018001800180",1],["0000000000000000000000000000000000000000000001800180018001800180",1],["0000000000000000000000000000000000000000018001800180018001800180",1],["0000000000000000000000000000000000000180018001800180018001800180",1],["0000000000000000000000000000000001800180018001800180018001800180",1],["0000000000000000000000000000018001800180018001800180018001800180",1],["0000000000000000000000000180018001800180018001800180018001800180",1],["0000000000000000000001800180018001800180018001800180018001800180",1],["0000000000000000018001800180018001800180018001800180018001800180",1],["0000000000000180018001800180018001800180018001800180018001800180",1],["0000000001800180018001800180018001800180018001800180018001800180",1],["000003c001800180018001800180018001800180018001800180018001800180",1],["018003c001800180018001800180018001800180018001800180018001800180",5],["018003c001800180018001800180018001800180018001800180018001800184",3],["018003c00180018001800180018001800180018001800180018001800180018c",3],["018003c00180018001800180018001800180018001800180018001800180019c",3],["018003c0018001800180018001800180018001800180018001800180018001bc",3],["018003c001800180018001800180018001800180018001800180018001c001bc",9],["018003c001800180018001800180018001800180018001800180018003c001bc",3],["018003c001800180018001800180018001800180018001800180058003c001bc",3],["018003c0018001800180018001800180018001800180018001800d8003c001bc",3],["018003c0018001800180018001800180018001800180018011800d8003c001bc",3],["018003c0018001800180018001800180018001800180118011800d8003c001bc",3],["018003c0018001800180018001800180018001800980118011800d8003c001bc",3],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",15],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",9],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",11],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",1],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",5],["018003c0018001800180018001800180018001800980118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018001800d8003c001bc",1],["018003c001800180018001800180018001800180018001800180058003c001bc",1],["018003c001800180018001800180018001800180018001800180018003c001bc",1],["018003c001800180018001800180018001800180018001800180018001c001bc",3],["018003c0018001800180018001800180018001800180018001800180018001bc",1],["018003c00180018001800180018001800180018001800180018001800180019c",1],["018003c00180018001800180018001800180018001800180018001800180018c",1],["018003c001800180018001800180018001800180018001800180018001800184",1],["018003c001800180018001800180018001800180018001800180018001800180",6]]},"effet":"images","parametres":{},"images":256}]},{"description":"Le texte d\u00e9file en d\u00e9coupe sur la croix qui \u00e9clot.","nom":"Croix et texte","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"eclosion","parametres":{},"images":32,"calque":{"texte":"PHARMACIE DE GARDE","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":16}]},{"description":"La croix valid\u00e9e dans Proteus, image par image.","nom":"Croix de r\u00e9f\u00e9rence","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Croix anim\u00e9e","images":[["0000000000000000000000000000018001800000000000000000000000000000",2],["00000000000000000000000003c003c003c003c0000000000000000000000000",2],["0000000000000000000007e007e007e007e007e007e000000000000000000000",2],["000000000000000007e00ff00ff00ff00ff00ff00ff007e00000000000000000",2],["00000000000007e007e01ff81ff81ff81ff81ff81ff807e007e0000000000000",2],["0000000007e007e007e03ffc3ffc3ffc3ffc3ffc3ffc07e007e007e000000000",2],["000007e007e007e007e07ffe7ffe7ffe7ffe7ffe7ffe07e007e007e007e00000",2],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",14],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["07e00420042004200420f81f8001800180018001f81f042004200420042007e0",9],["07e00420042004200420f81f8001800180018001f81f04200420042007e007e0",1],["07e00420042004200420f81f8001800180018001f81f0420042007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f042007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f07e007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001ffff07e007e007e007e007e0",1],["07e00420042004200420f81f800180018001ffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f80018001ffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f8001ffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81fffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e004200420042007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e0042007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",60]]},"effet":"images","parametres":{},"images":128}]},{"description":"\u00c9cran plein, quarts et moiti\u00e9s, pour v\u00e9rifier les matrices.","nom":"Mire de calibration","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Mire","images":[["ffff80008000a0308000800080008000800080008000b83c8000800080008000",16],["ff00ff00ff00ff00ff00ff00ff00ff0000000000000000000000000000000000",8],["00ff00ff00ff00ff00ff00ff00ff00ff00000000000000000000000000000000",8],["00000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff00",8],["0000000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff",8],["ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",16]]},"effet":"images","parametres":{},"images":64}]},{"nom":"La croix voyageuse","description":"La croix appara\u00eet puis s'efface, saute d'un coin \u00e0 l'autre, puis quatre petites croix se rejoignent.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":64,"sortie":{"effet":"disparition","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"saut","parametres":{},"images":64},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rassemblement","parametres":{},"images":48},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":80}]},{"nom":"Ambulance","description":"L'ambulance traverse, le gyrophare clignote par moiti\u00e9s, puis \u00ab URGENCES \u00bb d\u00e9file sur l'\u00e9toile.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Ambulance","grille":"000000000000003003ff03cf0f03270347cf7fff7fff7fff1c1c1c1c00000000"},"effet":"defilement","parametres":{"mode":"traverse"},"images":64},{"visuel":{"type":"motif","nom":"Gyrophare","grille":"0180018020041008000003c007e0cff30ff00ff00ff03ffc3ffc000000000000"},"effet":"quarts","parametres":{"mode":"moities"},"images":64},{"visuel":{"type":"motif","nom":"\u00c9toile \u00e0 six branches","grille":"03c003c003c063c67bde3ffc0ff00ff00ff00ff03ffc7bde63c603c003c003c0"},"effet":"fixe","parametres":{},"images":128,"calque":{"texte":"URGENCES","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}}]},{"nom":"Battement de c\u0153ur","description":"L'\u00e9lectrocardiogramme d\u00e9file en boucle, puis le c\u0153ur bat.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"\u00c9lectrocardiogramme","grille":"0000000001000100010001000100030c3292cee106c002c00080008000000000"},"effet":"defilement","parametres":{"mode":"boucle"},"images":128},{"visuel":{"type":"motif","nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"},"effet":"battement","parametres":{},"images":128}]},{"nom":"Recto verso","description":"La croix se retourne sur le caduc\u00e9e, qui se retourne sur \u00ab PHARMACIE \u00bb, qui d\u00e9file.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":86,"sortie":{"effet":"retourner","parametres":{"sens":"horizontal","verso":{"nom":"Caduc\u00e9e","grille":"018003c0318079803f8001f00198019801f00f80198019800f8001f001900180"},"defiler":false,"vitesse":"normale"}}},{"visuel":{"type":"motif","nom":"Caduc\u00e9e","grille":"018003c0318079803f8001f00198019801f00f80198019800f8001f001900180"},"effet":"fixe","parametres":{},"images":170,"sortie":{"effet":"retourner","parametres":{"sens":"horizontal","verso":{"nom":"Texte \u00ab PHARMACIE \u00bb","texte":"PHARMACIE","police":"normal"},"defiler":true,"vitesse":"normale"}}}]},{"nom":"Volume","description":"\u00ab PHARMACIE \u00bb sur un cube qui tourne vers le haut, \u00ab DE GARDE \u00bb sur un cylindre, puis la croix.","fin":"boucler","scenes":[{"visuel":{"type":"texte","texte":"PHARMACIE","police":"normal"},"effet":"volume","parametres":{"vitesse":"rapide","forme":"cube","sens":"haut","faces":"lettre","dos":"miroir","repere":"+"},"images":96},{"visuel":{"type":"texte","texte":"DE GARDE","police":"normal"},"effet":"volume","parametres":{"vitesse":"normale","forme":"cylindre","sens":"gauche","faces":"lettre","dos":"miroir","repere":"+"},"images":102},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":58}]}],"pictogrammes":[{"categorie":"Pharmacie","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},{"categorie":"Pharmacie","nom":"Croix en contour","grille":"07e00420042004200420fc3f8001800180018001fc3f042004200420042007e0"},{"categorie":"Pharmacie","nom":"Caduc\u00e9e","grille":"018003c0318079803f8001f00198019801f00f80198019800f8001f001900180"},{"categorie":"Pharmacie","nom":"G\u00e9lule","grille":"00000000000000000ff03f8c7f827f827f827f823f8c0ff00000000000000000"},{"categorie":"Pharmacie","nom":"Comprim\u00e9","grille":"000007e018182004400240028001ffffffff8001400240022004181807e00000"},{"categorie":"Pharmacie","nom":"Flacon","grille":"000007e007e003c003c00ff01ff81ff81e781e78181818181e781e781ff80ff0"},{"categorie":"Pharmacie","nom":"Seringue","grille":"0ff00180018001803ffc07e0042007200420072007e007e003c0018001800180"},{"categorie":"Pharmacie","nom":"Thermom\u00e8tre","grille":"03c00420042c0420042c042005ac05a005ac05a005a007e00ff00ff00ff007e0"},{"categorie":"Urgences","nom":"\u00c9toile \u00e0 six branches","grille":"03c003c003c063c67bde3ffc0ff00ff00ff00ff03ffc7bde63c603c003c003c0"},{"categorie":"Urgences","nom":"Ambulance","grille":"000000000000003003ff03cf0f03270347cf7fff7fff7fff1c1c1c1c00000000"},{"categorie":"Urgences","nom":"Gyrophare","grille":"0180018020041008000003c007e0cff30ff00ff00ff03ffc3ffc000000000000"},{"categorie":"Urgences","nom":"\u00c9lectrocardiogramme","grille":"0000000001000100010001000100030c3292cee106c002c00080008000000000"},{"categorie":"Informations","nom":"Lune","grille":"000007801f003e003c007c007c007c007c007e007f003f803ffc1ff807e00000"},{"categorie":"Informations","nom":"Soleil","grille":"01800180300c381c13c807e00ff0cff3cff30ff007e013c8381c300c01800180"},{"categorie":"Informations","nom":"Horloge","grille":"07e018182004418241828181818181f181f180018001400240022004181807e0"},{"categorie":"Informations","nom":"24","grille":"0000000000003c0c661c063c066c0c6c187e307e600c600c7e0c7e0c00000000"},{"categorie":"Divers","nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"},{"categorie":"Divers","nom":"Cloche","grille":"0000018003c007e00ff00ff00ff01ff81ff83ffc7ffeffff000003c001800000"}]};</script>
+<script>const DEFAUTS = {"exemples":[{"description":"Apparition, 3 clignotements, puis la croix fixe.","nom":"Croix de pharmacie","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":40},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"clignotement","parametres":{"fois":3},"images":48},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":168}]},{"description":"La croix se monte quart par quart, puis \u00ab PHARMACIE DE GARDE \u00bb d\u00e9file en d\u00e9coupe.","nom":"Pharmacie de garde","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"cumulatif"},"images":16},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"PHARMACIE DE GARDE","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}}]},{"description":"Rideau sur la croix, \u00ab OUVERT 24H/24 \u00bb en d\u00e9coupe, puis le n\u00e9gatif clignote.","nom":"Ouvert 24h/24","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rideau","parametres":{},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"OUVERT 24H/24","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"negatif","parametres":{},"images":48}]},{"description":"La croix s'allume en spirale, \u00ab DE NUIT \u00bb d\u00e9file, puis la lune appara\u00eet et s'efface.","nom":"Nuit","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"spirale","parametres":{"sens":"centre"},"images":40},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"DE NUIT","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Lune","grille":"000007801f003e003c007c007c007c007c007e007f003f803ffc1ff807e00000"},"effet":"dissolution","parametres":{},"images":104,"sortie":{"effet":"dissolution","parametres":{}}}]},{"description":"Les nouveaux effets encha\u00een\u00e9s en 8,19 s : quarts, tourniquet, n\u00e9gatif, rotation, retournement, rideau, zoom, pluie, dissolution, spirale.","nom":"D\u00e9monstration","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"cumulatif"},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"tourniquet"},"images":32},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"negatif","parametres":{},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rotation","parametres":{"mode":"continu","tours":1},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"retournement","parametres":{},"images":48,"sortie":{"effet":"rideau","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"zoom","parametres":{},"images":48,"sortie":{"effet":"pluie","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"dissolution","parametres":{},"images":56,"sortie":{"effet":"spirale","parametres":{"sens":"centre"}}}]},{"description":"Le texte d\u00e9file, puis la croix s'allume.","nom":"Texte puis croix","fin":"boucler","scenes":[{"visuel":{"type":"texte","texte":"PHARMACIE DE GARDE","police":"normal"},"effet":"defilement","parametres":{"vitesse":"normale"},"images":240},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":16}]},{"description":"Le serpent s'enroule autour du b\u00e2ton, puis clignote.","nom":"Serpent et b\u00e2ton","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Serpent et b\u00e2ton","images":[["0000000000000000000000000000000000000000000000000000000000000180",1],["0000000000000000000000000000000000000000000000000000000001800180",1],["0000000000000000000000000000000000000000000000000000018001800180",1],["0000000000000000000000000000000000000000000000000180018001800180",1],["0000000000000000000000000000000000000000000001800180018001800180",1],["0000000000000000000000000000000000000000018001800180018001800180",1],["0000000000000000000000000000000000000180018001800180018001800180",1],["0000000000000000000000000000000001800180018001800180018001800180",1],["0000000000000000000000000000018001800180018001800180018001800180",1],["0000000000000000000000000180018001800180018001800180018001800180",1],["0000000000000000000001800180018001800180018001800180018001800180",1],["0000000000000000018001800180018001800180018001800180018001800180",1],["0000000000000180018001800180018001800180018001800180018001800180",1],["0000000001800180018001800180018001800180018001800180018001800180",1],["000003c001800180018001800180018001800180018001800180018001800180",1],["018003c001800180018001800180018001800180018001800180018001800180",5],["018003c001800180018001800180018001800180018001800180018001800184",3],["018003c00180018001800180018001800180018001800180018001800180018c",3],["018003c00180018001800180018001800180018001800180018001800180019c",3],["018003c0018001800180018001800180018001800180018001800180018001bc",3],["018003c001800180018001800180018001800180018001800180018001c001bc",9],["018003c001800180018001800180018001800180018001800180018003c001bc",3],["018003c001800180018001800180018001800180018001800180058003c001bc",3],["018003c0018001800180018001800180018001800180018001800d8003c001bc",3],["018003c0018001800180018001800180018001800180018011800d8003c001bc",3],["018003c0018001800180018001800180018001800180118011800d8003c001bc",3],["018003c0018001800180018001800180018001800980118011800d8003c001bc",3],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",15],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",9],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",11],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",1],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",5],["018003c0018001800180018001800180018001800980118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018001800d8003c001bc",1],["018003c001800180018001800180018001800180018001800180058003c001bc",1],["018003c001800180018001800180018001800180018001800180018003c001bc",1],["018003c001800180018001800180018001800180018001800180018001c001bc",3],["018003c0018001800180018001800180018001800180018001800180018001bc",1],["018003c00180018001800180018001800180018001800180018001800180019c",1],["018003c00180018001800180018001800180018001800180018001800180018c",1],["018003c001800180018001800180018001800180018001800180018001800184",1],["018003c001800180018001800180018001800180018001800180018001800180",6]]},"effet":"images","parametres":{},"images":256}]},{"description":"Le texte d\u00e9file en d\u00e9coupe sur la croix qui \u00e9clot.","nom":"Croix et texte","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"eclosion","parametres":{},"images":32,"calque":{"texte":"PHARMACIE DE GARDE","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":16}]},{"description":"La croix valid\u00e9e dans Proteus, image par image.","nom":"Croix de r\u00e9f\u00e9rence","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Croix anim\u00e9e","images":[["0000000000000000000000000000018001800000000000000000000000000000",2],["00000000000000000000000003c003c003c003c0000000000000000000000000",2],["0000000000000000000007e007e007e007e007e007e000000000000000000000",2],["000000000000000007e00ff00ff00ff00ff00ff00ff007e00000000000000000",2],["00000000000007e007e01ff81ff81ff81ff81ff81ff807e007e0000000000000",2],["0000000007e007e007e03ffc3ffc3ffc3ffc3ffc3ffc07e007e007e000000000",2],["000007e007e007e007e07ffe7ffe7ffe7ffe7ffe7ffe07e007e007e007e00000",2],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",14],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["07e00420042004200420f81f8001800180018001f81f042004200420042007e0",9],["07e00420042004200420f81f8001800180018001f81f04200420042007e007e0",1],["07e00420042004200420f81f8001800180018001f81f0420042007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f042007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f07e007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001ffff07e007e007e007e007e0",1],["07e00420042004200420f81f800180018001ffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f80018001ffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f8001ffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81fffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e004200420042007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e0042007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",60]]},"effet":"images","parametres":{},"images":128}]},{"description":"\u00c9cran plein, quarts et moiti\u00e9s, pour v\u00e9rifier les matrices.","nom":"Mire de calibration","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Mire","images":[["ffff80008000a0308000800080008000800080008000b83c8000800080008000",16],["ff00ff00ff00ff00ff00ff00ff00ff0000000000000000000000000000000000",8],["00ff00ff00ff00ff00ff00ff00ff00ff00000000000000000000000000000000",8],["00000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff00",8],["0000000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff",8],["ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",16]]},"effet":"images","parametres":{},"images":64}]},{"nom":"La croix voyageuse","description":"La croix appara\u00eet puis s'efface, saute d'un coin \u00e0 l'autre, puis quatre petites croix se rejoignent.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":64,"sortie":{"effet":"disparition","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"saut","parametres":{},"images":64},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rassemblement","parametres":{},"images":48},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":80}]},{"nom":"Ambulance","description":"L'ambulance traverse, le gyrophare clignote par moiti\u00e9s, puis \u00ab URGENCES \u00bb d\u00e9file sur l'\u00e9toile.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Ambulance","grille":"000000000c000c0001ff0f01191131396111ff01ffffffff381c7c3e381c0000"},"effet":"defilement","parametres":{"mode":"traverse"},"images":64},{"visuel":{"type":"motif","nom":"Gyrophare","grille":"0180018020041008000003c007e0cff30ff00ff00ff03ffc3ffc000000000000"},"effet":"quarts","parametres":{"mode":"moities"},"images":64},{"visuel":{"type":"motif","nom":"\u00c9toile \u00e0 six branches","grille":"03c003c003c063c67bde3ffc0ff00ff00ff00ff03ffc7bde63c603c003c003c0"},"effet":"fixe","parametres":{},"images":128,"calque":{"texte":"URGENCES","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}}]},{"nom":"Battement de c\u0153ur","description":"L'\u00e9lectrocardiogramme d\u00e9file en boucle, puis le c\u0153ur bat.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"\u00c9lectrocardiogramme","grille":"0000000001000100010001000100030c3292cee106c002c00080008000000000"},"effet":"defilement","parametres":{"mode":"boucle"},"images":128},{"visuel":{"type":"motif","nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"},"effet":"battement","parametres":{},"images":128}]},{"nom":"Recto verso","description":"La croix se retourne sur le caduc\u00e9e, qui se retourne sur \u00ab PHARMACIE \u00bb, qui d\u00e9file.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":86,"sortie":{"effet":"retourner","parametres":{"sens":"horizontal","verso":{"nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},"defiler":false,"vitesse":"normale"}}},{"visuel":{"type":"motif","nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},"effet":"fixe","parametres":{},"images":170,"sortie":{"effet":"retourner","parametres":{"sens":"horizontal","verso":{"nom":"Texte \u00ab PHARMACIE \u00bb","texte":"PHARMACIE","police":"normal"},"defiler":true,"vitesse":"normale"}}}]},{"nom":"Volume","description":"\u00ab PHARMACIE \u00bb sur un cube qui tourne vers le haut, \u00ab DE GARDE \u00bb sur un cylindre, puis la croix.","fin":"boucler","scenes":[{"visuel":{"type":"texte","texte":"PHARMACIE","police":"normal"},"effet":"volume","parametres":{"vitesse":"rapide","forme":"cube","sens":"haut","faces":"lettre","dos":"miroir","repere":"+"},"images":96},{"visuel":{"type":"texte","texte":"DE GARDE","police":"normal"},"effet":"volume","parametres":{"vitesse":"normale","forme":"cylindre","sens":"gauche","faces":"lettre","dos":"miroir","repere":"+"},"images":102},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":58}]}],"pictogrammes":[{"categorie":"Pharmacie","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},{"categorie":"Pharmacie","nom":"Croix en contour","grille":"07e00420042004200420fc3f8001800180018001fc3f042004200420042007e0"},{"categorie":"Pharmacie","nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},{"categorie":"Pharmacie","nom":"G\u00e9lule","grille":"00000000000000000ff03f8c7f827f827f827f823f8c0ff00000000000000000"},{"categorie":"Pharmacie","nom":"Comprim\u00e9","grille":"000007e018182004400240028001ffffffff8001400240022004181807e00000"},{"categorie":"Pharmacie","nom":"Flacon","grille":"000007e007e003c002400ff018181188118817e817e81188118818180ff00000"},{"categorie":"Pharmacie","nom":"Seringue","grille":"0000000200040028005000f001f003e007c00f801f003e003c00580080000000"},{"categorie":"Pharmacie","nom":"Thermom\u00e8tre","grille":"03c00420042c0420042c042005ac05a005ac05a005a007e00ff00ff00ff007e0"},{"categorie":"Urgences","nom":"\u00c9toile \u00e0 six branches","grille":"03c003c003c063c67bde3ffc0ff00ff00ff00ff03ffc7bde63c603c003c003c0"},{"categorie":"Urgences","nom":"Ambulance","grille":"000000000c000c0001ff0f01191131396111ff01ffffffff381c7c3e381c0000"},{"categorie":"Urgences","nom":"Gyrophare","grille":"0180018020041008000003c007e0cff30ff00ff00ff03ffc3ffc000000000000"},{"categorie":"Urgences","nom":"\u00c9lectrocardiogramme","grille":"0000000001000100010001000100030c3292cee106c002c00080008000000000"},{"categorie":"Informations","nom":"Lune","grille":"000007801f003e003c007c007c007c007c007e007f003f803ffc1ff807e00000"},{"categorie":"Informations","nom":"Soleil","grille":"01800180300c381c13c807e00ff0cff3cff30ff007e013c8381c300c01800180"},{"categorie":"Informations","nom":"Horloge","grille":"07e018182004418241828181818181f181f180018001400240022004181807e0"},{"categorie":"Informations","nom":"24","grille":"0000000000003c0c661c063c066c0c6c187e307e600c600c7e0c7e0c00000000"},{"categorie":"Divers","nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"},{"categorie":"Divers","nom":"Cloche","grille":"0000018003c007e00ff00ff00ff01ff81ff83ffc7ffeffff000003c001800000"}]};</script>
 <script>/* PharmaLED Studio - interface */
 'use strict';
 (() => {
@@ -4491,25 +4566,55 @@ function dessinerPixels(r) {
   $('legendePixels').textContent = 'Image pixelisée 16×16 (référence)';
 }
 
-// reglages d'analyse
-const CLES_OPTIONS = ['mode', 'cadrage', 'allumer', 'contours', 'lissage', 'source', 'sensibilite', 'remplissage', 'detail', 'marge', 'alignement', 'traitsFins', 'ombres', 'nettoyer', 'proportions', 'inverser'];
+// réglages d'analyse : « Rendu », « Épaisseur », « Marge » visibles ; le reste dans « Réglages avancés »
+const CLES_OPTIONS = ['mode', 'cadrage', 'allumer', 'contours', 'lissage', 'source', 'sensibilite', 'detail', 'marge', 'alignement', 'traitsFins', 'ombres', 'nettoyer', 'proportions', 'inverser'];
+const signe = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
 function afficherValeurs() {
-  $('v_sensibilite').textContent = (etat.options.sensibilite > 0 ? '+' : '') + etat.options.sensibilite;
-  $('v_remplissage').textContent = etat.options.remplissage + ' %';
-  $('v_detail').textContent = etat.options.detail + ' %';
-  $('v_marge').textContent = etat.options.marge + ' LED';
-  $('v_contours').textContent = etat.options.contours + ' %';
-  $('v_lissage').textContent = etat.options.lissage + ' %';
+  const o = etat.options, e = P.epaisseurDeRemplissage(o.remplissage);
+  $('v_sensibilite').textContent = signe(o.sensibilite);
+  $('v_epaisseurImage').textContent = e === 50 ? 'normale' : signe((e - 50) / 5);
+  $('v_detail').textContent = o.detail + ' %';
+  $('v_marge').textContent = o.marge + ' LED';
+  $('v_contours').textContent = o.contours + ' %';
+  $('v_lissage').textContent = o.lissage + ' %';
+  $('reglagesAuto').disabled = P.optionsParDefaut(o);   // déjà automatiques : le bouton n'a rien à faire
+}
+// recopie etat.options dans toutes les commandes (au départ et après « Revenir aux réglages automatiques »)
+function rendreReglagesImage() {
+  CLES_OPTIONS.forEach(k => { const el = $('o_' + k); if (el.type === 'checkbox') el.checked = !!etat.options[k]; else el.value = etat.options[k]; });
+  $('o_rendu').value = P.renduDeMode(etat.options.mode);
+  $('o_epaisseur').value = P.epaisseurDeRemplissage(etat.options.remplissage);
+  afficherValeurs();
+}
+function changerOption(k, v) {
+  etat.options[k] = v;
+  if (k === 'mode') $('o_rendu').value = P.renduDeMode(v);
+  afficherValeurs(); analyser();
 }
 CLES_OPTIONS.forEach(k => {
   const el = $('o_' + k);
-  if (el.type === 'checkbox') el.checked = !!etat.options[k]; else el.value = etat.options[k];
-  el.addEventListener('input', () => {
-    etat.options[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
-    afficherValeurs(); analyser();
-  });
+  el.addEventListener('input', () => changerOption(k, el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value));
 });
-afficherValeurs();
+function choisirRendu(r) {
+  const mode = P.RENDUS_IMAGE[r];
+  if (!mode) return;
+  $('o_mode').value = mode; changerOption('mode', mode);
+}
+const choisirEpaisseur = e => { $('o_epaisseur').value = e; changerOption('remplissage', P.remplissageDEpaisseur(e)); };
+$('o_rendu').addEventListener('input', () => choisirRendu($('o_rendu').value));
+$('o_epaisseur').addEventListener('input', () => choisirEpaisseur(+$('o_epaisseur').value));
+function reglagesAutomatiques() {
+  etat.options = Object.assign({}, P.OPTIONS_ANALYSE);
+  rendreReglagesImage(); analyser();
+}
+$('reglagesAuto').onclick = reglagesAutomatiques;
+// bulles « ? » : ouvrent ou ferment l'aide « quand s'en servir » de leur réglage (et la donnent au survol)
+document.querySelectorAll('.bulle').forEach(b => {
+  const aide = b.closest('.reglage').querySelector('.aide-reglage');
+  b.title = aide.textContent;
+  b.onclick = () => { aide.hidden = !aide.hidden; b.setAttribute('aria-expanded', String(!aide.hidden)); };
+});
+rendreReglagesImage();
 
 $('apercuAnime').addEventListener('change', demarrerApercu);
 $('genererAnim').onclick = () => {
@@ -5034,7 +5139,7 @@ if (prm.get('demo')) {
   exemple(prm.get('demo'));
   if (prm.get('anim') && P.EFFETS[prm.get('anim')]) setTimeout(() => { choisirEffetCreer(prm.get('anim')); $('genererAnim').click(); }, 400);
 }
-window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
+window.PharmaLEDApp = { etat, exemple, choisirRendu, choisirEpaisseur, changerOption, reglagesAutomatiques, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
   choisirEffetCreer, choisirRoleCreer, etatGalerie, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte, tropScene,
   enregistrerMonScenario, chargerMonScenario, renommerMonScenario, supprimerMonScenario, reprendreVisuel, retirerVisuel, mesScenarios, mesVisuels,
   envoyerVersProteus, dossierPret, oublierDossier: () => { etat.dossierProteus = null; afficherDossierProteus(); },

@@ -157,6 +157,23 @@ const MESURE = `(async () => {
         .map(e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/ +/).join('.') : ''))
       : [];
   }
+  // onglet Image (C4c) : 3 réglages visibles, « Réglages avancés » replié puis ouvert, toutes les bulles ouvertes
+  await aller('creation');
+  document.querySelector('.onglet[data-onglet="image"]').click(); await pause(150);
+  const av = document.getElementById('avancesImage'), zoneImage = document.getElementById('reglagesImage');
+  const visibles = [...zoneImage.querySelectorAll('.reglage')].filter(e => e.offsetParent).length, replie = !av.open;
+  av.open = true; await pause(100);
+  const bulles = [...document.querySelectorAll('.bulle')].filter(b => b.offsetParent);
+  bulles.forEach(b => b.click()); await pause(100);
+  const aidesOuvertes = [...document.querySelectorAll('.aide-reglage')].filter(e => !e.hidden && e.offsetParent).length;
+  const carte = zoneImage.closest('.carte') || document.body, bordCarte = carte.getBoundingClientRect().right;
+  const debordeImage = [zoneImage, av, ...av.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > bordCarte + 1).length;
+  app.changerOption('mode', 'trame'); await pause(50);
+  const renduAutre = document.getElementById('o_rendu').selectedOptions[0].text;
+  app.reglagesAutomatiques(); await pause(50);
+  res.image = { visibles, replie, bulles: bulles.length, aidesOuvertes, deborde: debordeImage, renduAutre, resetInactif: document.getElementById('reglagesAuto').disabled,
+    coupes: listesCoupees('image', zoneImage).concat(listesCoupees('image avancé', av)), petits: petits('image').length };
+  bulles.forEach(b => b.click()); av.open = false;
   await aller('animation');
   return JSON.stringify(res);
 })()`;
@@ -201,9 +218,14 @@ const MESURE = `(async () => {
     await pause(800);
     const creer = await cmd('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(path.join(captures, `creer-${l}.png`), Buffer.from(creer.result.data, 'base64'));
+    await cmd('Runtime.evaluate', { expression: "document.querySelector('.onglet[data-onglet=\"image\"]').click(); document.getElementById('avancesImage').open = true; document.querySelector('[for=o_source]').parentNode.querySelector('.bulle').click(); setTimeout(() => window.scrollTo(0, document.getElementById('reglagesImage').getBoundingClientRect().top + scrollY - document.querySelector('header').offsetHeight - 16), 200)" });
+    await pause(600);
+    const image = await cmd('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(captures, `image-${l}.png`), Buffer.from(image.result.data, 'base64'));
+    await cmd('Runtime.evaluate', { expression: "document.querySelector('[for=o_source]').parentNode.querySelector('.bulle').click(); document.getElementById('avancesImage').open = false" });
     const pages = Object.entries(m.defilement).filter(([, f]) => f.length);
     const g = m.galerie, c = m.calque;
-    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.coupes.length} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${m.petits.length} | ${c.ouvert ? 'ouvert' : 'fermé'}, ${c.debords} débord, ${c.recouvrements} recouvrement${c.defilement ? ', défilement' : ''} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée | ${m.pictos.cartes} sur ${m.pictos.attendues}, ${m.pictos.recouvrements} recouvrement, ${m.pictos.coupes} coupé | ${m.verso.deborde ? 'DÉBORDE' : 'tient'}, ${m.verso.recouvrements} recouvrement, ${m.verso.coupes} coupé, ${m.verso.petits} < 13 px | ${m.envoi} | ${m.bandeau.visible ? 'bandeau' : 'PAS DE BANDEAU'}, ${m.bandeau.rouges} carte rouge ; ${m.retournement.titre} ${m.retournement.sousTitre} |`);
+    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.coupes.length} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${m.petits.length} | ${c.ouvert ? 'ouvert' : 'fermé'}, ${c.debords} débord, ${c.recouvrements} recouvrement${c.defilement ? ', défilement' : ''} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée | ${m.pictos.cartes} sur ${m.pictos.attendues}, ${m.pictos.recouvrements} recouvrement, ${m.pictos.coupes} coupé | ${m.verso.deborde ? 'DÉBORDE' : 'tient'}, ${m.verso.recouvrements} recouvrement, ${m.verso.coupes} coupé, ${m.verso.petits} < 13 px | ${m.envoi} | ${m.bandeau.visible ? 'bandeau' : 'PAS DE BANDEAU'}, ${m.bandeau.rouges} carte rouge ; ${m.retournement.titre} ${m.retournement.sousTitre} | ${m.image.visibles} visibles, avancés ${m.image.replie ? 'repliés' : 'OUVERTS'}, ${m.image.aidesOuvertes}/${m.image.bulles} aides, ${m.image.coupes.length} coupé, ${m.image.deborde} débord |`);
     if (m.recouvrement) defauts.push(`${l} px : la commande d'effet recouvre la durée (${m.recouvrement} px²)`);
     for (const [p, f] of pages) defauts.push(`${l} px : défilement horizontal sur la page ${p} (${f.join(', ')})`);
     if (m.graduations) defauts.push(`${l} px : ${m.graduations} graduation(s) chevauchée(s)`);
@@ -220,12 +242,14 @@ const MESURE = `(async () => {
     const rt = m.retournement;
     if (!m.bandeau.visible || m.bandeau.rouges) defauts.push(`${l} px : budget plein, bandeau ${m.bandeau.visible ? 'visible' : 'absent'}, ${m.bandeau.rouges} carte(s) en rouge`);
     if (rt.choisies !== 1 || rt.titre !== 'Retournement' || rt.sousTitre !== 'vers « Lune »' || rt.mode !== 'vers' || rt.modesCoupes) defauts.push(`${l} px : carte Retournement vers la lune (${JSON.stringify(rt)})`);
+    const im = m.image;
+    if (im.visibles !== 3 || !im.replie || im.bulles !== 17 || im.aidesOuvertes !== 17 || im.deborde || im.coupes.length || im.petits || im.renduAutre !== 'Réglage avancé' || !im.resetInactif) defauts.push(`${l} px : onglet Image (${JSON.stringify(im)})`);
     if (m.envoi === 'ORDRE INATTENDU') defauts.push(`${l} px : « Envoyer vers Proteus » devrait être sous « Télécharger »`);
     if (!g.animeeVisible || !g.arreteeCachee) defauts.push(`${l} px : galerie d'effets animée hors de vue ou immobile à l'écran`);
   }
   console.log(`Navigateur : ${path.basename(navigateur)} — captures : ${captures}\n`);
-  console.log('| Largeur | Recouvrement (px²) | Défilement horizontal | Bloc rouge | Graduations chevauchées | Textes coupés | En-tête | Textes < 13 px | Panneau du calque | Galerie d\'effets | Pictogrammes | Fenêtre du verso | Export | Budget plein, Retournement |');
-  console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+  console.log('| Largeur | Recouvrement (px²) | Défilement horizontal | Bloc rouge | Graduations chevauchées | Textes coupés | En-tête | Textes < 13 px | Panneau du calque | Galerie d\'effets | Pictogrammes | Fenêtre du verso | Export | Budget plein, Retournement | Onglet Image |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   lignes.forEach(l => console.log(l));
   for (const msg of dialogues) defauts.push(`boîte de dialogue inattendue : « ${msg} »`);
   console.log(defauts.length ? `\n${defauts.length} défaut(s) :\n- ${defauts.join('\n- ')}` : '\nAucun défaut.');

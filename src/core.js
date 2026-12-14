@@ -406,6 +406,20 @@ const OPTIONS_ANALYSE = {
   inverser: false,
 };
 
+/* Réglages simplifiés de l'onglet Image (C4c). Trois réglages visibles, traduits ici en options d'analyse :
+ * - « Rendu » choisit un mode (Photo = zones claires) ; un mode réglé dans les réglages avancés s'affiche « autre » ;
+ * - « Épaisseur » est le seuil d'allumage à l'envers : plus épais = seuil plus bas = plus de LED allumées
+ *   (épaisseur 50 = remplissage 50 : les réglages par défaut donnent exactement le même résultat qu'avant) ;
+ * - « Marge » est l'option marge telle quelle. */
+const RENDUS_IMAGE = { auto: 'auto', silhouette: 'silhouette', contour: 'contour', photo: 'lumiere' };
+function renduDeMode(mode) {
+  const r = Object.keys(RENDUS_IMAGE).find(k => RENDUS_IMAGE[k] === mode);
+  return r || 'autre';
+}
+const epaisseurDeRemplissage = r => 100 - r;
+const remplissageDEpaisseur = e => 100 - e;
+const optionsParDefaut = o => Object.keys(OPTIONS_ANALYSE).every(k => o[k] === OPTIONS_ANALYSE[k]);
+
 function analyserImage(img, opts) {
   const o = Object.assign({}, OPTIONS_ANALYSE, opts || {});
   const { w, h, data } = img, P = w * h;
@@ -541,11 +555,18 @@ function analyserImage(img, opts) {
   if (o.proportions) csx = csy = Math.max(bw, bh) / dispo; else { csx = bw / dispo; csy = bh / dispo; }
   let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
 
+  /* « Épaisseur » (réglage remplissage, C4c) : en plus du seuil de couverture, la forme est épaissie
+   * (ou amincie) d'au plus une demi-LED de chaque côté, sinon un dessin net ne changerait jamais.
+   * Le cadrage reste celui de la forme d'origine. À 50 (défaut), rayon 0 : rien ne change. */
+  const ecartEp = (50 - o.remplissage) / 35;                 // -1 plus fin .. +1 plus épais
+  const rayonEp = Math.round(Math.abs(ecartEp) * 0.5 * Math.min(csx, csy));
+  const formeEp = rayonEp ? morpho(masque, w, h, rayonEp, ecartEp > 0) : masque;
+
   // image integrale du masque (couverture rapide)
   const I = new Float64Array((w + 1) * (h + 1));
   for (let y = 0; y < h; y++) {
     let ligne = 0;
-    for (let x = 0; x < w; x++) { ligne += masque[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + ligne; }
+    for (let x = 0; x < w; x++) { ligne += formeEp[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + ligne; }
   }
   const rectCellule = (bx, by, sx, sy, r, c) => {
     const xa = bx + c * sx, ya = by + r * sy;
@@ -567,7 +588,7 @@ function analyserImage(img, opts) {
     const T = new Float32Array(P);
     if (allumer === 'objet') {
       // traits plus fins qu'une LED : epaissis pour rester continus sur l'ecran
-      let forme = masque, details = detailPx;
+      let forme = formeEp, details = detailPx;
       if (o.traitsFins) {
         const r = Math.max(1, Math.round(0.3 * Math.min(csx, csy)));
         const epaissir = m => {
@@ -577,7 +598,7 @@ function analyserImage(img, opts) {
           const out = Uint8Array.from(m); for (let i = 0; i < P; i++) if (large[i]) out[i] = 1;
           return out;
         };
-        forme = epaissir(masque);
+        forme = epaissir(formeEp);
         details = epaissir(detailPx);
       }
       const vDet = Math.max(0, 1 - o.detail / 45);     // 50 % : details nettement eteints
@@ -702,7 +723,7 @@ function analyserImage(img, opts) {
       n++;
       if (x < 0 || y < 0 || x >= w || y >= h) { ls += photo ? 0 : lumFond; continue; }
       const i = y * w + x; ls += gris[i];
-      if (masque[i]) { if (x < mx0) mx0 = x; if (x > mx1) mx1 = x; if (y < my0) my0 = y; if (y > my1) my1 = y; }
+      if (formeEp[i]) { if (x < mx0) mx0 = x; if (x > mx1) mx1 = x; if (y < my0) my0 = y; if (y > my1) my1 = y; }
       if (detailPx[i] && dist[i] > kInt) {
         nd++; if (x < dx0) dx0 = x; if (x > dx1) dx1 = x; if (y < dy0) dy0 = y; if (y > dy1) dy1 = y;
       }
@@ -722,11 +743,11 @@ function analyserImage(img, opts) {
   let grille = vide();
   const detailsTrouves = [];
   if (mode === 'lumiere') {
-    const s = otsu(lum, 256) * Math.pow(2, -o.sensibilite / 200);
+    const s = otsu(lum, 256) * Math.pow(2, -o.sensibilite / 200) * Math.pow(2, (o.remplissage - 50) / 100);   // plus épais : seuil plus bas
     for (let i = 0; i < N * N; i++) grille[i] = lum[i] > s ? 1 : 0;
   } else if (mode === 'trame') {
     const v = Array.from(lum), lo = percentile(v, 0.02), hi = percentile(v, 0.98);
-    const e = v.map(x => (x - lo) / Math.max(1, hi - lo));
+    const e = v.map(x => (x - lo) / Math.max(1, hi - lo) + (50 - o.remplissage) / 100);   // plus épais : plus clair
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
       const i = r * N + c, nv = e[i] >= 0.5 ? 1 : 0, err = e[i] - nv; grille[i] = nv;
       if (c + 1 < N) e[i + 1] += err * 7 / 16;
@@ -2279,7 +2300,7 @@ const PharmaLED = {
   // grilles
   vide, copie, versHex, depuisHex, egal, compte, contourDe,
   // visuels : image, texte, émojis
-  OPTIONS_ANALYSE, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
+  OPTIONS_ANALYSE, RENDUS_IMAGE, renduDeMode, epaisseurDeRemplissage, remplissageDEpaisseur, optionsParDefaut, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
   // effets et durées
   EFFETS, EFFETS_REPETES, effetsPourRole, imagesEffet, imagesSortie, modeSortie, sansEffetVisible, minimumEffet, defautEffet, parametresEffet, QUARTS_HORAIRE, quartsDe,
   placer, transposer, normaliserVerso, refusVerso, grilleVerso, visuelVerso, imagesDefilementVerso,

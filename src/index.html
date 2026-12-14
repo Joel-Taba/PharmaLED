@@ -95,58 +95,96 @@
       </div>
       <div class="constat" id="constat">Aucune image chargée.</div>
 
-      <div class="reglages">
-        <label>Rendu
-          <select id="o_mode">
-            <option value="auto">Automatique (pixelisation fidèle)</option>
-            <option value="fidele">Pixelisation fidèle</option>
-            <option value="details">Silhouette + détails</option>
-            <option value="silhouette">Silhouette pleine</option>
-            <option value="contour">Contours</option>
-            <option value="lumiere">Zones claires (photo)</option>
-            <option value="trame">Tramage (photo)</option>
-          </select></label>
-        <label>Objet à isoler
-          <select id="o_source">
-            <option value="auto">Automatique</option>
-            <option value="fond">Différent du fond</option>
-            <option value="sombre">Objet sombre</option>
-            <option value="clair">Objet clair</option>
-          </select></label>
-        <label>Cadrage
-          <select id="o_cadrage">
-            <option value="auto">Automatique</option>
-            <option value="objet">Sur l'objet</option>
-            <option value="image">Image entière</option>
-          </select></label>
-        <label>LED allumées pour
-          <select id="o_allumer">
-            <option value="auto">Automatique</option>
-            <option value="objet">L'objet</option>
-            <option value="clair">Les zones claires</option>
-            <option value="sombre">Les zones sombres</option>
-          </select></label>
-        <label>Netteté des contours <span class="val" id="v_contours"></span>
-          <input type="range" id="o_contours" min="0" max="100" step="5"></label>
-        <label>Nuances (tramage) <span class="val" id="v_lissage"></span>
-          <input type="range" id="o_lissage" min="0" max="100" step="5"></label>
-        <label>Sensibilité de détection <span class="val" id="v_sensibilite"></span>
-          <input type="range" id="o_sensibilite" min="-100" max="100" step="5"></label>
-        <label>Seuil d'allumage / densité <span class="val" id="v_remplissage"></span>
-          <input type="range" id="o_remplissage" min="15" max="85" step="5"></label>
-        <label>Niveau de détails <span class="val" id="v_detail"></span>
-          <input type="range" id="o_detail" min="0" max="100" step="5"></label>
-        <label>Marge autour de l'objet <span class="val" id="v_marge"></span>
-          <input type="range" id="o_marge" min="0" max="3" step="1"></label>
+      <div class="reglages essentiels" id="reglagesImage">
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_rendu">Rendu</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <select id="o_rendu"><option value="auto">Automatique</option><option value="silhouette">Silhouette pleine</option><option value="contour">Contours</option><option value="photo">Photo</option><option value="autre" disabled>Réglage avancé</option></select>
+            <p class="aide-reglage" hidden>Automatique convient à la plupart des images. Silhouette pleine pour un logo ou une forme simple qui doit se lire de loin ; Contours si l'objet plein ne fait qu'une tache ; Photo pour une photo sans fond uni.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_epaisseur">Épaisseur</label> <span class="val" id="v_epaisseurImage"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <input type="range" id="o_epaisseur" min="15" max="85" step="5">
+            <div class="bornes" aria-hidden="true"><span>plus fin</span><span>plus épais</span></div>
+            <p class="aide-reglage" hidden>Si des traits fins disparaissent, épaississez ; si les formes se collent entre elles ou font une tache, affinez.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_marge">Marge</label> <span class="val" id="v_marge"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <input type="range" id="o_marge" min="0" max="3" step="1">
+            <p class="aide-reglage" hidden>Si l'objet touche les bords de l'écran, laissez 1 ou 2 LED éteintes autour de lui.</p>
+          </div>
       </div>
-      <div class="cases">
-        <label><input type="checkbox" id="o_alignement">Calage auto sur la grille</label>
-        <label><input type="checkbox" id="o_traitsFins">Garder les traits fins</label>
-        <label><input type="checkbox" id="o_ombres">Ignorer les ombres</label>
-        <label><input type="checkbox" id="o_nettoyer">Supprimer les points isolés</label>
-        <label><input type="checkbox" id="o_proportions">Garder les proportions</label>
-        <label><input type="checkbox" id="o_inverser">Inverser</label>
-      </div>
+      <div class="rangee"><button type="button" class="btn" id="reglagesAuto">Revenir aux réglages automatiques</button></div>
+      <details class="avances-image" id="avancesImage">
+        <summary>Réglages avancés</summary>
+        <div class="reglages">
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_mode">Rendu détaillé</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <select id="o_mode"><option value="auto">Automatique</option><option value="fidele">Pixelisation fidèle</option><option value="details">Silhouette + détails</option><option value="silhouette">Silhouette pleine</option><option value="contour">Contours</option><option value="lumiere">Zones claires (photo)</option><option value="trame">Tramage (photo)</option></select>
+            <p class="aide-reglage" hidden>Pour un rendu absent de la liste du haut : Pixelisation fidèle pour un dessin détaillé, Silhouette + détails pour garder les yeux ou les lettres d'une silhouette, Tramage pour les dégradés d'une photo.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_source">Objet à isoler</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <select id="o_source"><option value="auto">Automatique</option><option value="fond">Différent du fond</option><option value="sombre">Objet sombre</option><option value="clair">Objet clair</option></select>
+            <p class="aide-reglage" hidden>Si le fond est pris pour l'objet, choisissez Objet sombre ou Objet clair.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_cadrage">Cadrage</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <select id="o_cadrage"><option value="auto">Automatique</option><option value="objet">Sur l'objet</option><option value="image">Image entière</option></select>
+            <p class="aide-reglage" hidden>Si l'objet est trop petit ou coupé à l'écran, choisissez Sur l'objet ou Image entière (rendus Automatique et Pixelisation fidèle).</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_allumer">LED allumées pour</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <select id="o_allumer"><option value="auto">Automatique</option><option value="objet">L'objet</option><option value="clair">Les zones claires</option><option value="sombre">Les zones sombres</option></select>
+            <p class="aide-reglage" hidden>Si l'écran montre le négatif (le fond allumé autour d'un objet éteint), choisissez l'autre réglage (rendus Automatique et Pixelisation fidèle).</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_contours">Netteté des contours</label> <span class="val" id="v_contours"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <input type="range" id="o_contours" min="0" max="100" step="5">
+            <p class="aide-reglage" hidden>Montez-la si les bords de l'objet sont flous ou baveux ; baissez-la si des contours parasites apparaissent.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_lissage">Nuances (tramage)</label> <span class="val" id="v_lissage"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <input type="range" id="o_lissage" min="0" max="100" step="5">
+            <p class="aide-reglage" hidden>Montez-les pour rendre un dégradé par un semis de points ; baissez-les pour un dessin net.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_sensibilite">Sensibilité de détection</label> <span class="val" id="v_sensibilite"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <input type="range" id="o_sensibilite" min="-100" max="100" step="5">
+            <p class="aide-reglage" hidden>Si une partie de l'objet manque, montez-la ; si des morceaux du fond sont pris avec l'objet, baissez-la.</p>
+          </div>
+          <div class="reglage">
+            <div class="tete-reglage"><label for="o_detail">Niveau de détails</label> <span class="val" id="v_detail"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <input type="range" id="o_detail" min="0" max="100" step="5">
+            <p class="aide-reglage" hidden>Montez-le pour garder les yeux, les lettres ou les motifs intérieurs ; baissez-le si l'intérieur est brouillé.</p>
+          </div>
+        </div>
+        <div class="reglages cases-avancees">
+          <div class="reglage case">
+            <div class="tete-reglage"><label><input type="checkbox" id="o_alignement">Calage auto sur la grille</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <p class="aide-reglage" hidden>Décochez si l'objet est décalé d'une LED par rapport à ce que vous attendiez.</p>
+          </div>
+          <div class="reglage case">
+            <div class="tete-reglage"><label><input type="checkbox" id="o_traitsFins">Garder les traits fins</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <p class="aide-reglage" hidden>Décochez si de fins traits parasites apparaissent autour de l'objet.</p>
+          </div>
+          <div class="reglage case">
+            <div class="tete-reglage"><label><input type="checkbox" id="o_ombres">Ignorer les ombres</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <p class="aide-reglage" hidden>Décochez si une partie sombre de l'objet est effacée comme une ombre.</p>
+          </div>
+          <div class="reglage case">
+            <div class="tete-reglage"><label><input type="checkbox" id="o_nettoyer">Supprimer les points isolés</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <p class="aide-reglage" hidden>Décochez si de petits points voulus (un œil, un point) disparaissent.</p>
+          </div>
+          <div class="reglage case">
+            <div class="tete-reglage"><label><input type="checkbox" id="o_proportions">Garder les proportions</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <p class="aide-reglage" hidden>Décochez pour étirer l'objet sur toute la largeur et toute la hauteur.</p>
+          </div>
+          <div class="reglage case">
+            <div class="tete-reglage"><label><input type="checkbox" id="o_inverser">Inverser</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
+            <p class="aide-reglage" hidden>Cochez pour allumer le fond et éteindre l'objet.</p>
+          </div>
+        </div>
+      </details>
       </div>
       <div data-p="image dessin picto">
       <div class="sous-titre-carte">Effet de la scène</div>

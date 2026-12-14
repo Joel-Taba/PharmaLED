@@ -867,6 +867,35 @@ test('non-régression C4a : Nuit change (la lune remplace le visage endormi), so
   assert.strictEqual(sha(P.construireFichierUnique(P.deroulerScenario(nuit).images, P.REGLAGES_DEFAUT)), '6acdd2f3af6778b07dca9c03131fb9dc35a323e87c67d602c4d8a93d87ada9f6');
 });
 
+test('C4c : 4 pictogrammes redessinés (grilles fournies), l\'ambulance retournée pour avancer vers la gauche', () => {
+  const donnees = {
+    Ambulance: '0000000000300030ff8080f088989c8c888680ffffffffff381c7c3e381c0000',
+    Seringue: '0000000200040028005000f001f003e007c00f801f003e003c00580080000000',
+    Flacon: '000007e007e003c002400ff018181188118817e817e81188118818180ff00000',
+    'Caducée': '03c0018001800f80118011800f4001b00188018803b005e00980058003800180',
+  };
+  for (const [nom, hex] of Object.entries(donnees)) {
+    const attendu = nom === 'Ambulance' ? P.retournerGrille(P.depuisHex(hex)) : P.depuisHex(hex);
+    assert.ok(P.egal(picto(nom), attendu), nom);
+  }
+  const cabine = g => { let gauche = 0, droite = 0; for (let l = 0; l < 10; l++) for (let k = 0; k < 16; k++) if (g[l * 16 + k]) (k < 8 ? gauche++ : droite++); return gauche > droite; };
+  assert.ok(cabine(picto('Ambulance')), 'la cabine (le haut le plus rempli) est à gauche');
+});
+
+test('non-régression C4c : les 5 scénarios C4a figés (Ambulance et Recto verso changent avec leurs pictogrammes)', () => {
+  const attendus = {
+    'La croix voyageuse': 'a2e151fcdc2291f17d32ce317a4e06dd43e9fc30f5393c410c31ce60849ede8c',
+    Ambulance: 'cad45b0e4edf453f22cacbcc0a6eb779d4a28a311d24fcc06559d77a51ab677a',
+    'Battement de cœur': 'd853fa8a355419d333e59bbef6733f9acab6590bc3786ebe6dd4bf3ff6945143',
+    'Recto verso': 'b63817e620a7c23af29c31bc26285481afcdca506866c1f9a97265f9d0e2f5d9',
+    Volume: '2654e2f638eb00ec06c76989caabd3324ea2d617298d19b5ee6958f3b371e059',
+  };
+  for (const [nom, empreinte] of Object.entries(attendus)) {
+    const sc = P.scenariosExemples(DEFAUTS).find(x => x.nom === nom);
+    assert.strictEqual(sha(P.construireFichierUnique(P.deroulerScenario(sc).images, P.REGLAGES_DEFAUT)), empreinte, nom);
+  }
+});
+
 console.log('Non-régression hors cœur');
 
 function imageSynthetique() {                 // croix verte sur fond clair, détail jaune au centre
@@ -886,6 +915,32 @@ test('analyse d\'image : résultat inchangé (empreinte)', () => {
   assert.strictEqual(P.versHex(auto.grille), attendu);
   assert.strictEqual(auto.fidelite.toFixed(6), '0.961937');
   assert.strictEqual(P.versHex(P.analyserImage(imageSynthetique(), { mode: 'details' }).grille), attendu);
+});
+
+test('analyse d\'image : réglages simplifiés (C4c), défauts inchangés, « plus épais » allume plus de LED', () => {
+  // Rendu, Épaisseur, Marge : les valeurs par défaut sont exactement les anciennes options par défaut
+  assert.strictEqual(P.renduDeMode(P.OPTIONS_ANALYSE.mode), 'auto');
+  assert.strictEqual(P.epaisseurDeRemplissage(P.OPTIONS_ANALYSE.remplissage), 50);
+  assert.strictEqual(P.remplissageDEpaisseur(50), P.OPTIONS_ANALYSE.remplissage);
+  assert.strictEqual(P.RENDUS_IMAGE.photo, 'lumiere');
+  assert.strictEqual(P.renduDeMode('trame'), 'autre');
+  assert.ok(P.optionsParDefaut(Object.assign({}, P.OPTIONS_ANALYSE)) && !P.optionsParDefaut(Object.assign({}, P.OPTIONS_ANALYSE, { marge: 1 })));
+  // résultat de chaque mode avec les réglages par défaut : identique à C4b (calculé avec le core.js de 138d4cc)
+  const avant = {
+    auto: '07e007e007e007e007e0fffffffffe7ffe7fffffffff07e007e007e007e007e0', fidele: '07e007e007e007e007e0fffffffffe7ffe7fffffffff07e007e007e007e007e0',
+    details: '07e007e007e007e007e0fffffffffe7ffe7fffffffff07e007e007e007e007e0', silhouette: '07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0',
+    contour: '07e00420042004200420f81f8001818181818001f81f042004200420042007e0', lumiere: 'fffffffffffffe7ffe3ffe3ffc3fe007e007f00ffe3ffe3ffe7fffffffffffff',
+    trame: 'fffffffffffffebffc7ffe3ff42fe007f08ff017fe7ffc3ffeffffffffffffff',
+  };
+  for (const mode in avant) assert.strictEqual(P.versHex(P.analyserImage(imageSynthetique(), Object.assign({}, P.OPTIONS_ANALYSE, { mode })).grille), avant[mode], mode);
+  // Épaisseur : plus épais = plus de LED, plus fin = moins, dans chacun des 4 rendus visibles (disque sombre sur fond clair)
+  const w = 97, d = new Uint8ClampedArray(w * w * 4);
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const v = Math.hypot(x - 48, y - 48) < 40 ? 30 : 240; d.set([v, v, v, 255], (y * w + x) * 4); }
+  const leds = (rendu, e) => P.analyserImage({ w, h: w, data: d }, Object.assign({}, P.OPTIONS_ANALYSE, { mode: P.RENDUS_IMAGE[rendu], remplissage: P.remplissageDEpaisseur(e) })).leds;
+  for (const rendu of ['auto', 'silhouette', 'contour', 'photo']) {
+    const fin = leds(rendu, 15), normal = leds(rendu, 50), epais = leds(rendu, 85);
+    assert.ok(fin < normal && normal < epais, `${rendu} : ${fin} < ${normal} < ${epais}`);
+  }
 });
 
 test('texte : découpage inchangé (accents, émoji cœur, espace insécable, ß, guillemets, tiret)', () => {

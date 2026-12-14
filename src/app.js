@@ -1269,25 +1269,55 @@ function dessinerPixels(r) {
   $('legendePixels').textContent = 'Image pixelisée 16×16 (référence)';
 }
 
-// reglages d'analyse
-const CLES_OPTIONS = ['mode', 'cadrage', 'allumer', 'contours', 'lissage', 'source', 'sensibilite', 'remplissage', 'detail', 'marge', 'alignement', 'traitsFins', 'ombres', 'nettoyer', 'proportions', 'inverser'];
+// réglages d'analyse : « Rendu », « Épaisseur », « Marge » visibles ; le reste dans « Réglages avancés »
+const CLES_OPTIONS = ['mode', 'cadrage', 'allumer', 'contours', 'lissage', 'source', 'sensibilite', 'detail', 'marge', 'alignement', 'traitsFins', 'ombres', 'nettoyer', 'proportions', 'inverser'];
+const signe = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
 function afficherValeurs() {
-  $('v_sensibilite').textContent = (etat.options.sensibilite > 0 ? '+' : '') + etat.options.sensibilite;
-  $('v_remplissage').textContent = etat.options.remplissage + ' %';
-  $('v_detail').textContent = etat.options.detail + ' %';
-  $('v_marge').textContent = etat.options.marge + ' LED';
-  $('v_contours').textContent = etat.options.contours + ' %';
-  $('v_lissage').textContent = etat.options.lissage + ' %';
+  const o = etat.options, e = P.epaisseurDeRemplissage(o.remplissage);
+  $('v_sensibilite').textContent = signe(o.sensibilite);
+  $('v_epaisseurImage').textContent = e === 50 ? 'normale' : signe((e - 50) / 5);
+  $('v_detail').textContent = o.detail + ' %';
+  $('v_marge').textContent = o.marge + ' LED';
+  $('v_contours').textContent = o.contours + ' %';
+  $('v_lissage').textContent = o.lissage + ' %';
+  $('reglagesAuto').disabled = P.optionsParDefaut(o);   // déjà automatiques : le bouton n'a rien à faire
+}
+// recopie etat.options dans toutes les commandes (au départ et après « Revenir aux réglages automatiques »)
+function rendreReglagesImage() {
+  CLES_OPTIONS.forEach(k => { const el = $('o_' + k); if (el.type === 'checkbox') el.checked = !!etat.options[k]; else el.value = etat.options[k]; });
+  $('o_rendu').value = P.renduDeMode(etat.options.mode);
+  $('o_epaisseur').value = P.epaisseurDeRemplissage(etat.options.remplissage);
+  afficherValeurs();
+}
+function changerOption(k, v) {
+  etat.options[k] = v;
+  if (k === 'mode') $('o_rendu').value = P.renduDeMode(v);
+  afficherValeurs(); analyser();
 }
 CLES_OPTIONS.forEach(k => {
   const el = $('o_' + k);
-  if (el.type === 'checkbox') el.checked = !!etat.options[k]; else el.value = etat.options[k];
-  el.addEventListener('input', () => {
-    etat.options[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
-    afficherValeurs(); analyser();
-  });
+  el.addEventListener('input', () => changerOption(k, el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value));
 });
-afficherValeurs();
+function choisirRendu(r) {
+  const mode = P.RENDUS_IMAGE[r];
+  if (!mode) return;
+  $('o_mode').value = mode; changerOption('mode', mode);
+}
+const choisirEpaisseur = e => { $('o_epaisseur').value = e; changerOption('remplissage', P.remplissageDEpaisseur(e)); };
+$('o_rendu').addEventListener('input', () => choisirRendu($('o_rendu').value));
+$('o_epaisseur').addEventListener('input', () => choisirEpaisseur(+$('o_epaisseur').value));
+function reglagesAutomatiques() {
+  etat.options = Object.assign({}, P.OPTIONS_ANALYSE);
+  rendreReglagesImage(); analyser();
+}
+$('reglagesAuto').onclick = reglagesAutomatiques;
+// bulles « ? » : ouvrent ou ferment l'aide « quand s'en servir » de leur réglage (et la donnent au survol)
+document.querySelectorAll('.bulle').forEach(b => {
+  const aide = b.closest('.reglage').querySelector('.aide-reglage');
+  b.title = aide.textContent;
+  b.onclick = () => { aide.hidden = !aide.hidden; b.setAttribute('aria-expanded', String(!aide.hidden)); };
+});
+rendreReglagesImage();
 
 $('apercuAnime').addEventListener('change', demarrerApercu);
 $('genererAnim').onclick = () => {
@@ -1812,7 +1842,7 @@ if (prm.get('demo')) {
   exemple(prm.get('demo'));
   if (prm.get('anim') && P.EFFETS[prm.get('anim')]) setTimeout(() => { choisirEffetCreer(prm.get('anim')); $('genererAnim').click(); }, 400);
 }
-window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
+window.PharmaLEDApp = { etat, exemple, choisirRendu, choisirEpaisseur, changerOption, reglagesAutomatiques, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
   choisirEffetCreer, choisirRoleCreer, etatGalerie, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte, tropScene,
   enregistrerMonScenario, chargerMonScenario, renommerMonScenario, supprimerMonScenario, reprendreVisuel, retirerVisuel, mesScenarios, mesVisuels,
   envoyerVersProteus, dossierPret, oublierDossier: () => { etat.dossierProteus = null; afficherDossierProteus(); },
