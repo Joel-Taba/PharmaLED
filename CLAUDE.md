@@ -51,7 +51,7 @@ L'équipe montage ne modifie pas le circuit. **C'est l'application qui s'adapte 
 | `src/index.html`, `src/style.css` | page et thème |
 | `src/defauts.json` | scénarios d'exemple (`{ exemples: [...] }`) : croix, pharmacie de garde, serpent, croix de référence, mire |
 | `construire.py` | assemble `PharmaLED_Studio.html` (fichier unique, hors ligne) |
-| `tests/` | fichiers de test pour Proteus (`*_8192.bin`), séquence de la croix de référence (`croix_reference.json`) et tests Node du cœur (`node tests/test_coeur.js`) |
+| `tests/` | fichiers de test pour Proteus (`*_8192.bin`), séquence de la croix de référence (`croix_reference.json`), tests Node du cœur (`node tests/test_coeur.js`) et de l'interface assemblée (`node tests/test_interface.js`, après `construire.py`) |
 | `docs/` | sujet, vision de l'appli, description du montage, fiche de reconstruction Proteus |
 | `outils/decoder_dsn.py` | décodeur en lecture seule du schéma Proteus (`ROOT.DSN`) : rapport, JSON, comparaison de deux projets |
 
@@ -60,7 +60,7 @@ Organisation de `core.js` :
 - **Effets** : `EFFETS` (catalogue, minimum et durée par défaut en images), `imagesEffet(motif, effet, n, parametres)`.
 - **Scénario** (vocabulaire de `docs/vision_appli.md`) : visuels `motif` / `texte` / `images`, `nouvelleScene`, `deroulerScenario` (256 images + fin `boucler` / `tenir` / `noir`), `budget`, `ajusterAuBudget`, `proposerBouclage` (durée la plus proche qui divise 256).
 - **Fichiers et projets** : `scenarioDepuisFichier` (ouvrir un .bin), `serialiserProjet` / `chargerProjet` (format `pharmaled-2` ; l'ancien format `pharmaled-1` est repris par sa première animation).
-L'ancien montage « v2 » (5 EPROM, ROW.BIN, banques, ZIP) a été retiré du cœur en phase B. Jusqu'à la réécriture de l'interface (phase C), `app.js` garde des banques et contient un bloc « TRANSITION » qui traduit vers le nouveau cœur.
+L'ancien montage « v2 » (5 EPROM, ROW.BIN, banques, ZIP) a été retiré du cœur en phase B. Depuis C2, l'interface manipule un seul scénario (plus de banques) ; seul le bloc « APERÇUS DE L'ÉTAPE CRÉER » d'`app.js` fabrique encore des suites `{px, rep}`, jusqu'à sa réécriture en C4.
 
 ## Conventions
 - Aucune dépendance externe, aucun build npm : le livrable reste un seul fichier HTML qui marche hors ligne.

@@ -1,0 +1,138 @@
+/* Tests de l'interface de PharmaLED_Studio.html, sans navigateur ni dépendance.
+ * Lancement (après python construire.py) : node tests/test_interface.js
+ *
+ * Le HTML assemblé est exécuté dans Node avec un document factice « universel » : il accepte
+ * toute lecture, écriture ou appel, et retient les éléments obtenus par leur identifiant.
+ * Ce test vérifie le comportement (états, messages, fichiers produits), pas le rendu visuel.
+ */
+'use strict';
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const RACINE = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(RACINE, 'PharmaLED_Studio.html'), 'utf8');
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+let reussis = 0, echecs = 0;
+const verifie = (nom, ok, detail = '') => {
+  if (ok) reussis++; else echecs++;
+  console.log(`${ok ? '  ok   ' : '  ÉCHEC '}${nom}${detail && !ok ? '\n       ' + detail : ''}`);
+};
+
+/* --- document factice --- */
+function universel(nom) {
+  const f = function () {};
+  return new Proxy(f, {
+    get(t, p) {
+      if (p === Symbol.toPrimitive) return () => 0;
+      if (p === Symbol.iterator) return function* () { for (let k = 0; k < 4; k++) yield universel(nom + '[' + k + ']'); };
+      if (p === 'length' || p === 'width' || p === 'height' || p === 'naturalWidth') return 0;
+      if (p === 'value') return t.__valeur !== undefined ? t.__valeur : '';
+      if (p === 'checked' || p === 'hidden' || p === 'disabled' || p === 'open') return t['__' + p] || false;
+      if (p in t) return t[p];
+      return universel(nom + '.' + String(p));
+    },
+    set(t, p, v) {
+      if (['value', 'checked', 'hidden', 'disabled', 'open'].includes(p)) t['__' + (p === 'value' ? 'valeur' : p)] = v;
+      else t[p] = v;
+      return true;
+    },
+    apply() { return universel(nom + '()'); },
+  });
+}
+const elements = {};
+const VALEURS = { texteVitesse: 'normale', texteEffet: 'defilement', texteStyle: 'normal', typeAnim: 'construction', emojiEffet: 'construction', emojiMaintien: '16', texteSaisie: 'Pharmacie de garde' };
+const documentFactice = {
+  getElementById: id => { if (!elements[id]) { elements[id] = universel('#' + id); if (id in VALEURS) elements[id].value = VALEURS[id]; } return elements[id]; },
+  querySelector: s => universel(s), querySelectorAll: () => [], createElement: t => universel('<' + t + '>'),
+  addEventListener: () => {}, documentElement: universel('html'), body: universel('body'), title: '',
+};
+const differes = [], produits = [];
+let confirmations = 0;
+const location = { hash: '', search: '' };
+const contexte = {
+  document: documentFactice, window: {}, localStorage: { getItem: () => null, setItem: () => {} }, location,
+  addEventListener: () => {}, URLSearchParams, performance: { now: () => 0 }, setInterval: () => 7, clearInterval: () => {},
+  setTimeout: f => { differes.push(f); return 1; }, clearTimeout: () => {}, confirm: () => { confirmations++; return true; },
+  console, Image: function () {}, TextEncoder, Blob: function (parts) { produits.push(Buffer.from(parts[0])); },
+  URL: { createObjectURL: () => '', revokeObjectURL: () => {} }, Option: function (t, v) { this.text = t; this.value = v; },
+};
+contexte.window = contexte;
+vm.createContext(contexte);
+scripts.forEach((s, i) => vm.runInContext(s, contexte, { filename: `PharmaLED_Studio.html, script ${i + 1}` }));
+for (let k = 0; k < 20 && differes.length; k++) differes.shift()();
+
+const app = contexte.window.PharmaLEDApp, etat = app.etat;
+const P = vm.runInContext('PharmaLED', contexte);
+const exemples = P.scenariosExemples(vm.runInContext('DEFAUTS', contexte));
+const message = () => String(elements.toast.textContent);
+const ref = n => fs.readFileSync(path.join(RACINE, 'tests', n));
+const exporter = () => { elements.telechargerUnique.onclick(); return produits.pop(); };
+const fichier = (nom, octets) => ({ target: { files: [{ name: nom, arrayBuffer: async () => octets.buffer.slice(octets.byteOffset, octets.byteOffset + octets.length), text: async () => octets.toString('utf8') }], value: '' } });
+const longueur = () => P.longueurScenario(etat.scenario);
+const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples[0].scenes[0].visuel.grille, 'Croix'), effet, { images });
+
+(async () => {
+  console.log('Démarrage');
+  verifie('le scénario « Croix de pharmacie » est chargé (3 scènes, 256 images)', etat.scenario.nom === 'Croix de pharmacie' && etat.scenario.scenes.length === 3 && longueur() === 256, `${etat.scenario.nom}, ${longueur()} images`);
+  verifie('le logotype est dessiné en LED', /<svg[\s\S]*circle/.test(String(elements.logo.innerHTML)));
+
+  console.log('Barre de budget');
+  verifie('budget plein (256 / 256) : état « attention » et texte « presque plein »', elements.budget.className === 'budget attention' && /presque plein/.test(String(elements.budgetTexte.textContent)), elements.budget.className);
+  verifie('survol de l\'image 0 : numéro, temps et scène', app.infoBudget(0) === 'Image 0 à 0,00 s : scène 1, Croix (Apparition progressive)', app.infoBudget(0));
+  verifie('survol de l\'image 100 : scène 3 (fixe)', /^Image 100 à 3,20 s : scène 3, Croix \(Image fixe\)$/.test(app.infoBudget(100)), app.infoBudget(100));
+  app.ajouterScenes([motif(100)], 'essai');
+  verifie('dépassement : état « dépasse », bouton « Ajuster au budget » visible', elements.budget.className === 'budget depasse' && elements.ajusterBudget.hidden === false, elements.budget.className);
+  verifie('message d\'ajout : budget et conseil', /Ajouté au scénario : essai\. Budget : 11,39 s \/ 8,19 s \(356 \/ 256 images\) : trop long/.test(message()), message());
+  elements.ajusterBudget.onclick();
+  verifie('« Ajuster au budget » ramène le scénario à 256 images', longueur() === 256 && elements.ajusterBudget.hidden === true, `${longueur()} images`);
+  app.annuler();
+  verifie('Ctrl+Z (annuler) revient à 356 images', longueur() === 356, `${longueur()} images`);
+
+  console.log('Scénarios d\'exemple et bouclage');
+  confirmations = 0;
+  app.chargerExemple(exemples.find(e => e.nom === 'Mire de calibration'));
+  verifie('remplacer un scénario modifié demande confirmation', confirmations === 1, `${confirmations}`);
+  verifie('message de chargement', message() === 'Scénario chargé : Mire de calibration — 64 images répétées 4 fois (2,05 s)', message());
+  verifie('passage à l\'aperçu et lecture lancée', location.hash === 'animation' && !!etat.lecture);
+  verifie('budget de la mire : état « ok »', elements.budget.className === 'budget ok', elements.budget.className);
+  verifie('survol après la fin : la fin choisie est indiquée', /^Image 200 à 6,40 s : boucler \(scène 1, Mire\)$/.test(app.infoBudget(200)), app.infoBudget(200));
+  confirmations = 0;
+  app.chargerExemple(exemples[0]);
+  verifie('remplacer un exemple non modifié ne demande pas de confirmation', confirmations === 0, `${confirmations}`);
+  app.ajouterScenes([motif(44)], 'complément');      // 256 + 44 = 300 -> on retire ensuite pour viser 100
+  etat.scenario.scenes = [motif(100)]; app.ajouterScenes([], 'rien');
+  verifie('bouclage coupé (100 images) : la proposition s\'affiche', elements.bouclage.hidden === false && /128 images/.test(String(elements.bouclageTexte.textContent)), String(elements.bouclageTexte.textContent));
+  elements.appliquerBouclage.onclick();
+  verifie('« Appliquer la durée proposée » : 128 images, la proposition disparaît', longueur() === 128 && elements.bouclage.hidden === true, `${longueur()} images`);
+
+  console.log('Fichiers');
+  confirmations = 0;
+  await elements.fichierBin.onchange(fichier('feu_pharmacie_8192.bin', ref('feu_pharmacie_8192.bin')));
+  verifie('« Ouvrir un .bin » : message exact', message() === 'feu_pharmacie_8192.bin ouvert : 128 images répétées 2 fois (4,10 s)', message());
+  verifie('« Ouvrir un .bin » : scène « images importées », aperçu lancé', etat.scenario.scenes[0].visuel.nom === 'Images importées' && location.hash === 'animation' && !!etat.lecture);
+  verifie('« Ouvrir un .bin » puis exporter : fichier identique', Buffer.compare(exporter(), ref('feu_pharmacie_8192.bin')) === 0);
+  elements.sauverProjet.onclick();
+  const projet = produits.pop();
+  verifie('« Enregistrer le projet » : format pharmaled-2', JSON.parse(projet.toString('utf8')).format === 'pharmaled-2');
+  app.chargerExemple(exemples[1]);
+  await elements.fichierProjet.onchange(fichier('projet_pharmaled.json', projet));
+  verifie('« Ouvrir un projet » puis exporter : fichier identique', Buffer.compare(exporter(), ref('feu_pharmacie_8192.bin')) === 0, message());
+
+  console.log('Statut de l\'export');
+  const v = elements.verif;
+  app.verifier();
+  verifie('vert : fichier cohérent, orientation validée, une coche par ligne', v.className === 'verif ok' && (String(v.innerHTML).match(/<svg/g) || []).length === 2, v.className);
+  etat.reglages.miroir.TL = 'x'; app.verifier();
+  verifie('ambre : orientation modifiée, réglages avancés ouverts', v.className === 'verif etat attention' && /Orientation modifiée/.test(v.innerHTML) && elements.reglagesAvances.open === true, v.className);
+  etat.reglages.miroir.TL = '';
+  const vraie = P.verifierFichierUnique;
+  P.verifierFichierUnique = () => 3;                  // relecture incohérente simulée
+  app.verifier();
+  verifie('rouge : statut « verif ko », icône d\'erreur, message « Export bloqué », bouton désactivé',
+    v.className === 'verif ko' && /<li class="erreur"><svg/.test(v.innerHTML) && /Export bloqué\.<\/b> 3 image\(s\) ne se relisent pas à l'identique/.test(v.innerHTML) && elements.telechargerUnique.disabled === true, `${v.className} / ${v.innerHTML}`);
+  elements.telechargerUnique.onclick();
+  verifie('rouge : un clic forcé sur « Télécharger » ne produit aucun fichier', produits.length === 0 && /Export bloqué : 3 image/.test(message()), message());
+  P.verifierFichierUnique = vraie; app.verifier();
+  verifie('retour au vert, bouton réactivé', v.className === 'verif ok' && elements.telechargerUnique.disabled === false);
+
+  console.log(`\n${reussis} réussi(s), ${echecs} échec(s)`);
+  process.exitCode = echecs ? 1 : 0;
+})().catch(e => { console.log('ERREUR', e); process.exitCode = 1; });

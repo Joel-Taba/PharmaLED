@@ -5,10 +5,9 @@ const P = PharmaLED, N = P.N;
 const $ = id => document.getElementById(id);
 
 /* ================================================================== */
-/* TRANSITION (fin de phase B -> phase C). Le cœur parle désormais en   */
-/* scènes et en images ; cette interface, réécrite en phase C, manipule */
-/* encore des « frames » {px, rep}. Ce bloc fait la traduction et       */
-/* disparaîtra avec la nouvelle interface.                              */
+/* APERÇUS DE L'ÉTAPE CRÉER (en attendant leur réécriture en C4)        */
+/* Ces aperçus manipulent encore des suites {px, rep} : ces fonctions   */
+/* les fabriquent à partir du cœur.                                     */
 /* ================================================================== */
 const T = (() => {
   const versFrames = images => {
@@ -17,14 +16,6 @@ const T = (() => {
     return out;
   };
   const deplierFrames = frames => { const out = []; frames.forEach(f => { for (let k = 0; k < f.rep; k++) out.push(f.px); }); return out; };
-  const FIN = { boucle: 'boucler', tenir: 'tenir', eteint: 'noir' }, MODE = { boucler: 'boucle', tenir: 'tenir', noir: 'eteint' };
-  function deroulerBanque(frames, remplissage = 'auto') {
-    const images = deplierFrames(frames);
-    const fin = FIN[remplissage] || (images.length && P.IMAGES_MAX % images.length === 0 ? 'boucler' : 'tenir');
-    const scenes = images.length ? [{ visuel: { type: 'images', images }, effet: 'images', parametres: {}, images: images.length }] : [];
-    const d = P.deroulerScenario({ scenes, fin });
-    return { images: d.images, longueur: d.longueur, tronque: d.depasse, mode: MODE[fin], description: P.decrireDeroule(d) };
-  }
   const ANIMATIONS = Object.fromEntries(Object.entries(P.EFFETS).map(([k, e]) => [k, e.nom]));
   const genererAnimation = (g, effet) => versFrames(P.imagesEffet(g, effet, P.EFFETS[effet].defaut));
   function animationTexte(texte, o) {
@@ -38,16 +29,12 @@ const T = (() => {
     grilles.forEach(g => images.push(...P.imagesEffet(g, effet, P.EFFETS[effet].defaut), ...P.imagesEffet(g, 'fixe', maintien)));
     return { frames: versFrames(images), images: images.length, trop: images.length > P.IMAGES_MAX };
   }
-  // les 4 animations de départ : la croix de référence validée d'abord (banque 0), puis 3 exemples
-  const exemples = P.scenariosExemples(DEFAUTS);
-  const defauts = ['Croix animée (référence Proteus)', 'Croix de pharmacie', 'Pharmacie de garde', 'Serpent et bâton']
-    .map(nom => exemples.find(e => e.nom === nom))
-    .map(e => ({ nom: e.nom, frames: versFrames(P.deroulerScenario(e).images.slice(0, Math.min(P.longueurScenario(e), P.IMAGES_MAX))) }));
-  return { versFrames, deplierFrames, deroulerBanque, ANIMATIONS, genererAnimation, animationTexte, enchainerAnimations, defauts, exemples };
+  const exemples = P.scenariosExemples(DEFAUTS);      // scénarios d'exemple (src/defauts.json)
+  return { versFrames, deplierFrames, ANIMATIONS, genererAnimation, animationTexte, enchainerAnimations, exemples };
 })();
-// Sauvegarde automatique du navigateur. v3 : après la phase B (nouveaux exemples). Les sauvegardes
-// des versions précédentes (v1, v2) restent dans le navigateur mais ne sont plus relues.
-const CLE_STOCKAGE = 'pharmaled.projet.v3';
+// Sauvegarde automatique du navigateur. v4 : un seul scénario (phase C2). Les sauvegardes des
+// versions précédentes (v1 à v3) restent dans le navigateur mais ne sont plus relues.
+const CLE_STOCKAGE = 'pharmaled.projet.v4';
 // Icônes intégrées : aucune dépendance réseau pour le fichier autonome.
 const cheminsIcones = {
   image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
@@ -84,9 +71,8 @@ function boutonIcone(el, nom, libelle) {
   ['[data-onglet="texte"]', 'texte', 'Texte'], ['[data-onglet="emoji"]', 'visage', 'Émojis'],
   ['[data-pinceau="crayon"]', 'crayon', 'Crayon'], ['[data-pinceau="gomme"]', 'gomme', 'Gomme'],
   ['[data-pinceau="ligne"]', 'ligne', 'Trait'], ['[data-pinceau="rect"]', 'rectangle', ''], ['[data-pinceau="ellipse"]', 'cercle', ''],
-  ['#dessinAnnuler', 'annuler', 'Annuler'], ['[data-outil="crayon"]', 'crayon', 'Crayon'], ['[data-outil="gomme"]', 'gomme', 'Gomme'],
-  ...['gauche','haut','bas','droite','miroirH','miroirV','rotation'].map(nom => [`[data-action="${nom}"]`, nom, '']),
-  ['[data-action="annuler"]', 'annuler', 'Annuler'], ['#lire', 'lecture', 'Lire'], ['#telechargerUnique', 'telecharger', 'Télécharger feu_pharmacie_8192.bin']
+  ['#dessinAnnuler', 'annuler', 'Annuler'],
+  ['#lire', 'lecture', 'Lire'], ['#telechargerUnique', 'telecharger', 'Télécharger feu_pharmacie_8192.bin']
 ].forEach(([selecteur, nom, libelle]) => boutonIcone(document.querySelector(selecteur), nom, libelle));
 
 /* Logotype : « PHARMALED » écrit avec la police 5×7 de l'appli, en LED allumées sur un boîtier. */
@@ -106,73 +92,42 @@ function boutonIcone(el, nom, libelle) {
 })();
 
 /* ------------------------------------------------------------------ */
-/* Etat                                                                */
+/* État : UN scénario (vocabulaire de docs/vision_appli.md)            */
 /* ------------------------------------------------------------------ */
 const etat = {
-  banques: [], b: 0, f: 0,
+  scenario: { nom: 'Scénario', scenes: [], fin: 'boucler' }, origine: '', exemple: null, sceneChoisie: 0,
   reglages: JSON.parse(JSON.stringify(P.REGLAGES_DEFAUT)),
-  outil: 'crayon',
   image: null, resultat: null, onglet: 'image',
   options: Object.assign({}, P.OPTIONS_ANALYSE),
-  lecture: null,
-  historique: [],
+  lecture: null, historique: [],
 };
-const banque = () => etat.banques[etat.b];
-const frameCourante = () => banque().frames[etat.f];
-
-/* Empreinte d'une animation : permet de savoir si l'utilisateur l'a modifiée depuis son
- * chargement (exemple, .bin, projet), et donc s'il faut confirmer avant de la remplacer. */
-const empreinte = frames => frames.map(f => P.versHex(f.px) + '×' + f.rep).join(',');
-const modifiee = b => b.origine !== empreinte(b.frames);
-function banquesDepuisDefauts() {
-  return T.defauts.map(d => {
-    const frames = d.frames.map(f => ({ px: P.copie(f.px), rep: f.rep }));
-    return { nom: d.nom, frames, exemple: d.nom, origine: empreinte(frames) };
-  });
-}
-/* État de travail complet (4 banques), pour la sauvegarde automatique du navigateur seulement.
- * Le fichier « Enregistrer le projet » utilise le format pharmaled-2 du cœur. */
-function serialiser() {
-  return {
-    format: 'pharmaled-1', reglages: etat.reglages, versionReglages: P.VERSION_REGLAGES,
-    banques: etat.banques.map(b => ({ nom: b.nom, exemple: b.exemple || null, origine: b.origine, frames: b.frames.map(f => [P.versHex(f.px), f.rep]) })),
-  };
-}
-function charger(obj) {
-  if (!obj || !Array.isArray(obj.banques) || obj.banques.length !== 4) throw new Error('Fichier de projet invalide');
-  etat.banques = obj.banques.map(b => {
-    const frames = b.frames.map(([h, r]) => ({ px: P.depuisHex(h), rep: Math.max(1, Math.min(256, r | 0)) }));
-    return { nom: String(b.nom || 'Animation'), frames, exemple: b.exemple || null, origine: typeof b.origine === 'string' ? b.origine : empreinte(frames) };
-  });
-  etat.banques.forEach(b => { if (!b.frames.length) b.frames.push({ px: P.vide(), rep: 8 }); });
-  etat.reglages = JSON.parse(JSON.stringify(P.REGLAGES_DEFAUT));
-  let orientationIgnoree = false;
-  if (obj.reglages) {
-    if (obj.versionReglages === P.VERSION_REGLAGES) Object.assign(etat.reglages, obj.reglages);
-    else {   // projet antérieur à la validation : ses miroirs n'ont jamais été validés, on les ignore
-      if (obj.reglages.remplissage) etat.reglages.remplissage = obj.reglages.remplissage;
-      orientationIgnoree = true;
-    }
-  }
-  etat.b = 0; etat.f = 0;
-  return orientationIgnoree;
-}
-let minuterieSauvegarde = null;
-function sauverLocal() {
-  clearTimeout(minuterieSauvegarde);
-  minuterieSauvegarde = setTimeout(() => { try { localStorage.setItem(CLE_STOCKAGE, JSON.stringify(serialiser())); } catch (e) { /* stockage indisponible */ } }, 300);
+/* Empreinte du scénario : savoir s'il a été modifié depuis son chargement (exemple, .bin, projet),
+ * et donc s'il faut confirmer avant de le remplacer. */
+const empreinte = sc => JSON.stringify(P.serialiserScenario(sc));
+const modifie = () => etat.origine !== empreinte(etat.scenario);
+function definirScenario(sc, exemple = null) {
+  etat.scenario = sc; etat.origine = empreinte(sc); etat.exemple = exemple;
+  etat.sceneChoisie = 0; etat.historique = [];
 }
 function memoriser() {
-  etat.historique.push(JSON.stringify({ b: etat.b, f: etat.f, frames: banque().frames.map(f => [P.versHex(f.px), f.rep]), nom: banque().nom }));
+  etat.historique.push(JSON.stringify(P.serialiserScenario(etat.scenario)));
   if (etat.historique.length > 80) etat.historique.shift();
 }
 function annuler() {
   const s = etat.historique.pop(); if (!s) return toast('Rien à annuler');
-  const o = JSON.parse(s);
-  etat.banques[o.b].frames = o.frames.map(([h, r]) => ({ px: P.depuisHex(h), rep: r }));
-  etat.banques[o.b].nom = o.nom;
-  etat.b = o.b; etat.f = Math.min(o.f, banque().frames.length - 1);
-  toutRafraichir();
+  arreter();
+  etat.scenario = P.scenarioDepuisDonnees(JSON.parse(s));
+  etat.sceneChoisie = Math.max(0, Math.min(etat.sceneChoisie, etat.scenario.scenes.length - 1));
+  toutRafraichir(); toast('Dernière modification annulée');
+}
+/* Sauvegarde automatique du navigateur : le projet (format pharmaled-2) et son origine. */
+let minuterieSauvegarde = null;
+function sauverLocal() {
+  clearTimeout(minuterieSauvegarde);
+  minuterieSauvegarde = setTimeout(() => {
+    try { localStorage.setItem(CLE_STOCKAGE, JSON.stringify({ projet: P.serialiserProjet(etat.scenario, etat.reglages), origine: etat.origine, exemple: etat.exemple })); }
+    catch (e) { /* stockage indisponible */ }
+  }, 300);
 }
 
 function toast(msg) {
@@ -202,271 +157,267 @@ function dessinerLED(ctx, grille, g, opt = {}) {
   const rayon = cellule * 0.36;
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
     const [x, y] = posCellule(g, r, c), cx = x + cellule / 2, cy = y + cellule / 2;
-    const on = grille[r * N + c], fantome = opt.pelure && opt.pelure[r * N + c];
+    const on = grille[r * N + c];
     ctx.beginPath(); ctx.arc(cx, cy, rayon, 0, Math.PI * 2);
     if (on) {
       if (opt.lueur !== false && cellule >= 10) { ctx.shadowColor = 'rgba(57,255,120,.85)'; ctx.shadowBlur = cellule * 0.5; }
       ctx.fillStyle = '#4dff8a'; ctx.fill(); ctx.shadowBlur = 0;
       if (cellule >= 14) { ctx.beginPath(); ctx.arc(cx - rayon * .3, cy - rayon * .3, rayon * .32, 0, Math.PI * 2); ctx.fillStyle = 'rgba(230,255,235,.7)'; ctx.fill(); }
     } else {
-      ctx.fillStyle = fantome ? '#24533a' : '#14281c'; ctx.fill();
+      ctx.fillStyle = '#14281c'; ctx.fill();
     }
   }
 }
-
-/* ------------------------------------------------------------------ */
-/* Pastilles des banques (en-tete) et liste (etape 3)                  */
-/* ------------------------------------------------------------------ */
 function dessinerMiniature(canvas, grille) {
   const ctx = canvas.getContext('2d'), s = canvas.width / N;
   ctx.fillStyle = '#05090c'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#4dff8a';
   for (let i = 0; i < N * N; i++) if (grille[i]) ctx.fillRect((i % N) * s, Math.floor(i / N) * s, Math.ceil(s), Math.ceil(s));
 }
-function imageRepresentative(b) {
-  let best = b.frames[0], score = -1;
-  for (const f of b.frames) { const n = P.compte(f.px), v = (n === N * N ? n / 4 : n) * Math.sqrt(f.rep); if (v > score) { score = v; best = f; } }
-  return best.px;
+/* L'image la plus représentative d'une suite : la plus remplie, sans l'écran entièrement allumé. */
+function imageRepresentative(images) {
+  let best = images[0] || P.vide(), score = -1;
+  for (const g of images) { const n = P.compte(g), v = n === N * N ? n / 4 : n; if (v > score) { score = v; best = g; } }
+  return best;
 }
-/* La miniature de la banque sélectionnée joue son animation à la vitesse réelle (32 ms par image). */
-let minuterieMiniature = null;
-function animerMiniature(canvas, d) {
-  clearInterval(minuterieMiniature);
-  const cycle = d.mode === 'boucle' ? Math.max(1, Math.min(d.longueur, P.IMAGES_MAX)) : P.IMAGES_MAX, t0 = performance.now();
-  let dernier = -1;
-  minuterieMiniature = setInterval(() => {
-    const k = Math.floor((performance.now() - t0) / P.DUREE_IMAGE_MS) % cycle;
-    if (k !== dernier) { dernier = k; dessinerMiniature(canvas, d.images[k]); }
-  }, 30);
-}
-const BADGE_SELECTION = () => `<span class="badge-selection">${icone('valide')}Sélectionné</span>`;
-function afficherBanques() {
-  const zone = $('banques'); zone.innerHTML = '';
-  etat.banques.forEach((b, i) => {
-    const deroule = T.deroulerBanque(b.frames, etat.reglages.remplissage), choisie = i === etat.b;
-    const el = document.createElement('div');
-    el.className = 'banque' + (choisie ? ' active' : '');
-    el.setAttribute('role', 'button'); el.setAttribute('aria-pressed', String(choisie)); el.tabIndex = 0;
-    el.innerHTML = `<canvas width="32" height="32"></canvas><div><div class="nom"></div><div class="bits"></div></div>${BADGE_SELECTION()}`;
-    el.querySelector('.nom').textContent = `Banque ${i} · ${b.nom}` + (modifiee(b) ? ' (modifiée)' : '');
-    el.querySelector('.bits').textContent = deroule.description;
-    const canvas = el.querySelector('canvas');
-    dessinerMiniature(canvas, imageRepresentative(b));
-    if (choisie) animerMiniature(canvas, deroule);
-    el.onclick = () => selectionnerBanque(i);
-    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectionnerBanque(i); } };
-    zone.appendChild(el);
 
+/* ------------------------------------------------------------------ */
+/* Barre de budget : les 256 cases du compteur                         */
+/* ------------------------------------------------------------------ */
+/* Chaque case est une image de 32 ms, colorée par scène. Après la fin du scénario, les cases
+ * montrent ce que fait la fin choisie (boucler, garder la dernière image, écran noir), en pâle. */
+const COULEURS_SCENES = ['#2e9e5b', '#3a7bd5', '#8a5cc7', '#1f9aa6', '#b07a1f', '#c2577a'];
+const couleurScene = i => COULEURS_SCENES[i % COULEURS_SCENES.length];
+const nomScene = s => (s.visuel.type === 'texte' ? `« ${s.visuel.texte} »` : s.visuel.nom);
+const nomEffet = s => (s.visuel.type === 'motif' ? P.EFFETS[s.effet].nom + (s.effet === 'clignotement' ? ` × ${s.parametres.fois}` : '')
+  : s.visuel.type === 'texte' ? P.EFFETS_TEXTE[s.effet] : 'Images personnalisées');
+/* Pour chaque image du compteur : la scène qui la produit (-1 : écran noir) et si elle vient de la fin. */
+function carteDesImages() {
+  const scenes = [], fin = etat.scenario.fin;
+  etat.scenario.scenes.forEach((s, i) => { for (let k = 0; k < P.dureeScene(s); k++) scenes.push(i); });
+  const L = scenes.length, carte = [];
+  for (let k = 0; k < P.IMAGES_MAX; k++) {
+    if (k < L) carte.push({ scene: scenes[k], fin: false });
+    else if (!L || fin === 'noir') carte.push({ scene: -1, fin: true });
+    else carte.push({ scene: fin === 'boucler' ? scenes[(k - L) % L] : scenes[L - 1], fin: true });
+  }
+  return { carte, longueur: L };
+}
+const casesBudget = [];
+(function construireBudget() {
+  const barre = $('budgetBarre');
+  for (let k = 0; k < P.IMAGES_MAX; k++) { const c = document.createElement('span'); barre.appendChild(c); casesBudget.push(c); }
+  const grad = $('budgetGraduations');
+  for (let s = 0; s * 1000 / P.DUREE_IMAGE_MS < P.IMAGES_MAX; s++) {
+    const t = document.createElement('span'); t.textContent = `${s} s`;
+    t.style.left = `${(100 * s * 1000 / P.DUREE_IMAGE_MS) / P.IMAGES_MAX}%`; grad.appendChild(t);
+  }
+  const indice = e => { const r = barre.getBoundingClientRect(); return Math.max(0, Math.min(P.IMAGES_MAX - 1, Math.floor((e.clientX - r.left) / r.width * P.IMAGES_MAX))); };
+  barre.addEventListener('pointermove', e => { $('budgetTexte').textContent = infoBudget(indice(e)); });
+  barre.addEventListener('pointerleave', () => afficherBudget());
+  barre.addEventListener('pointerdown', e => allerImage(indice(e)));
+})();
+/* Texte du survol : numéro d'image, temps, scène. */
+function infoBudget(k) {
+  const { carte } = carteDesImages(), c = carte[k], debut = `Image ${k} à ${sec(k)} s`;
+  if (c.scene < 0) return `${debut} : écran noir (fin du scénario)`;
+  const s = etat.scenario.scenes[c.scene];
+  return c.fin ? `${debut} : ${P.FINS[etat.scenario.fin].toLowerCase()} (scène ${c.scene + 1}, ${nomScene(s)})`
+    : `${debut} : scène ${c.scene + 1}, ${nomScene(s)} (${nomEffet(s)})`;
+}
+function afficherBudget() {
+  const b = P.budget(etat.scenario), { carte } = carteDesImages();
+  carte.forEach((c, k) => {
+    const el = casesBudget[k];
+    el.className = c.fin ? 'fin' : '';
+    el.style.background = c.scene < 0 ? '' : couleurScene(c.scene);
   });
-  $('aideBanque').textContent = `Banque ${etat.b} · ${banque().nom}`;
-  afficherExemples();
-  afficherExport();
+  const zone = $('budget');
+  zone.className = 'budget ' + b.etat;
+  const suite = { ok: '', attention: ' : presque plein', depasse : ` : trop long, l'animation sera coupée à ${sec(P.IMAGES_MAX)} s` }[b.etat];
+  $('budgetTexte').textContent = b.texte + suite;
+  $('budgetBarre').setAttribute('aria-label', `Budget : ${b.texte}`);
+  $('ajusterBudget').hidden = b.etat !== 'depasse';
 }
-/* Clic sur une banque : sélection marquée, miniature animée, aperçu lancé (page Animation) et message. */
-function selectionnerBanque(i) {
-  const deja = i === etat.b;
-  arreter(); etat.b = i; etat.f = 0; toutRafraichir();
-  if (pageCourante() === 'animation') lancerLecture();
-  const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
-  toast(`${deja ? 'Banque déjà sélectionnée' : 'Banque sélectionnée'} : ${banque().nom} — ${d.description}`);
-}
+$('ajusterBudget').onclick = () => {
+  const r = P.ajusterAuBudget(etat.scenario);
+  if (r.change) { memoriser(); etat.scenario = r.scenario; apresModification(); }
+  toast(r.message);
+};
 
-/* Galerie des scénarios d'exemple : un clic charge le scénario dans la banque sélectionnée. */
+/* ------------------------------------------------------------------ */
+/* Galerie des scénarios d'exemple                                     */
+/* ------------------------------------------------------------------ */
 function afficherExemples() {
   const z = $('galerieScenarios'); z.innerHTML = '';
   for (const e of T.exemples) {
-    const d = P.deroulerScenario(e), b = banque(), choisi = b.exemple === e.nom && !modifiee(b);
+    const d = P.deroulerScenario(e), choisi = etat.exemple === e.nom && !modifie();
     const c = document.createElement('button'); c.type = 'button';
     c.className = 'carte-scenario' + (choisi ? ' choisi' : ''); c.setAttribute('aria-pressed', String(choisi));
-    c.innerHTML = `<canvas width="64" height="64"></canvas><span class="texte"><b></b><small class="desc"></small><small class="duree"></small></span>${BADGE_SELECTION()}`;
+    c.innerHTML = `<canvas width="64" height="64"></canvas><span class="texte"><b></b><span class="etiquette-choix">${icone('valide')}Sélectionné</span><small class="desc"></small><small class="duree"></small></span>`;
     c.querySelector('b').textContent = e.nom;
     c.querySelector('.desc').textContent = e.description;
     c.querySelector('.duree').textContent = P.decrireDeroule(d);
-    dessinerMiniature(c.querySelector('canvas'), imageRepresentative({ frames: T.versFrames(d.images.slice(0, Math.max(1, d.longueur))) }));
+    dessinerMiniature(c.querySelector('canvas'), imageRepresentative(d.images.slice(0, Math.max(1, d.longueur))));
     c.onclick = () => chargerExemple(e);
     z.appendChild(c);
   }
 }
-/* Remplace l'animation de la banque sélectionnée (après confirmation si elle a été modifiée). */
 function confirmerRemplacement(quoi) {
-  const b = banque();
-  return !modifiee(b) || confirm(`La banque ${etat.b} (« ${b.nom} ») a été modifiée. La remplacer par ${quoi} ? (Ctrl+Z pour revenir en arrière)`);
+  return !modifie() || confirm(`Le scénario en cours a été modifié. Le remplacer par ${quoi} ? (Ctrl+Z ne pourra pas revenir en arrière.)`);
 }
-function remplacerBanque(images, nom, exemple) {
-  arreter(); memoriser();
-  const b = banque();
-  b.frames = images.length ? T.versFrames(images).map(f => ({ px: P.copie(f.px), rep: f.rep })) : [{ px: P.vide(), rep: 1 }];
-  b.nom = String(nom).slice(0, 60); b.exemple = exemple || null; b.origine = empreinte(b.frames);
-  etat.f = 0; toutRafraichir();
-}
+const copieScenario = sc => P.scenarioDepuisDonnees(JSON.parse(JSON.stringify(P.serialiserScenario(sc))));
 function chargerExemple(e) {
   if (!confirmerRemplacement(`le scénario « ${e.nom} »`)) return;
-  const d = P.deroulerScenario(e);
-  remplacerBanque(d.images.slice(0, Math.min(d.longueur, P.IMAGES_MAX)), e.nom, e.nom);
+  arreter(); definirScenario(copieScenario(e), e.nom); toutRafraichir();
   montrerApercu();
-  toast(`Scénario chargé : ${e.nom} — ${P.decrireDeroule(d)}`);
+  toast(`Scénario chargé : ${e.nom} — ${P.decrireDeroule(P.deroulerScenario(etat.scenario))}`);
 }
 
 /* ------------------------------------------------------------------ */
-/* Editeur                                                             */
+/* Liste des scènes                                                    */
 /* ------------------------------------------------------------------ */
-const editeur = $('editeur');
-const gEd = geometrie(30, 8);
-editeur.width = editeur.height = gEd.cote;
-const ctxEd = editeur.getContext('2d');
-function dessinerEditeur(grille) {
-  const pel = $('pelure').checked && etat.f > 0 && !etat.lecture ? banque().frames[etat.f - 1].px : null;
-  dessinerLED(ctxEd, grille || frameCourante().px, gEd, { pelure: pel });
-}
-function celluleSous(ev) {
-  const rect = editeur.getBoundingClientRect(), k = editeur.width / rect.width;
-  const x = (ev.clientX - rect.left) * k, y = (ev.clientY - rect.top) * k;
-  const c = x < 8 * gEd.cellule ? Math.floor(x / gEd.cellule) : x < 8 * gEd.cellule + gEd.ecart ? -1 : Math.floor((x - gEd.ecart) / gEd.cellule);
-  const r = y < 8 * gEd.cellule ? Math.floor(y / gEd.cellule) : y < 8 * gEd.cellule + gEd.ecart ? -1 : Math.floor((y - gEd.ecart) / gEd.cellule);
-  return (r < 0 || c < 0 || r >= N || c >= N) ? null : [r, c];
-}
-let peinture = null;
-editeur.addEventListener('contextmenu', e => e.preventDefault());
-editeur.addEventListener('pointerdown', e => {
-  if (etat.lecture) arreter();
-  const cel = celluleSous(e); if (!cel) return;
-  memoriser();
-  const px = frameCourante().px, i = cel[0] * N + cel[1];
-  let v = etat.outil === 'gomme' || e.button === 2 ? 0 : 1;
-  if (v === 1 && px[i] && e.button === 0 && etat.outil === 'crayon' && !e.shiftKey) v = px[i] ? 0 : 1;   // clic sur une LED allumee : l'eteindre
-  peinture = v; px[i] = v;
-  editeur.setPointerCapture(e.pointerId);
-  dessinerEditeur(); rafraichirFrise(false);
-});
-editeur.addEventListener('pointermove', e => {
-  if (peinture === null) return;
-  const cel = celluleSous(e); if (!cel) return;
-  const px = frameCourante().px, i = cel[0] * N + cel[1];
-  if (px[i] !== peinture) { px[i] = peinture; dessinerEditeur(); }
-});
-const finPeinture = () => { if (peinture !== null) { peinture = null; rafraichirFrise(); afficherBanques(); verifier(); sauverLocal(); } };
-editeur.addEventListener('pointerup', finPeinture);
-editeur.addEventListener('pointercancel', finPeinture);
-
-function transformer(action) {
-  const g = frameCourante().px, n = P.vide();
-  const at = (r, c) => (r >= 0 && c >= 0 && r < N && c < N) ? g[r * N + c] : 0;
-  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-    let v;
-    switch (action) {
-      case 'gauche': v = at(r, c + 1); break;
-      case 'droite': v = at(r, c - 1); break;
-      case 'haut': v = at(r + 1, c); break;
-      case 'bas': v = at(r - 1, c); break;
-      case 'miroirH': v = at(r, N - 1 - c); break;
-      case 'miroirV': v = at(N - 1 - r, c); break;
-      case 'rotation': v = at(N - 1 - c, r); break;
-      case 'inverser': v = g[r * N + c] ^ 1; break;
-      case 'remplir': v = 1; break;
-      case 'effacer': v = 0; break;
-    }
-    n[r * N + c] = v;
-  }
-  memoriser(); frameCourante().px = n; apresModification();
-}
-document.querySelectorAll('[data-action]').forEach(b => b.onclick = () => {
-  arreter();
-  if (b.dataset.action === 'annuler') annuler(); else transformer(b.dataset.action);
-});
-document.querySelectorAll('[data-outil]').forEach(b => b.onclick = () => {
-  etat.outil = b.dataset.outil;
-  document.querySelectorAll('[data-outil]').forEach(x => x.classList.toggle('actif', x === b));
-});
-$('pelure').onchange = () => dessinerEditeur();
-
-/* ------------------------------------------------------------------ */
-/* Frise des frames                                                    */
-/* ------------------------------------------------------------------ */
-function rafraichirFrise(complet = true) {
-  const frise = $('frise');
-  if (!complet) {      // miniature courante seulement
-    const c = frise.querySelector(`.frame[data-i="${etat.f}"] canvas`);
-    if (c) dessinerLED(c.getContext('2d'), frameCourante().px, geometrie(4.5, 6), { lueur: false });
-    return;
-  }
-  frise.innerHTML = '';
-  const g = geometrie(4.5, 6);
-  banque().frames.forEach((f, i) => {
-    const el = document.createElement('div');
-    el.className = 'frame' + (i === etat.f ? ' sel' : ''); el.dataset.i = i;
-    el.innerHTML = `<canvas width="${g.cote}" height="${g.cote}"></canvas>
-      <div class="ligne"><span>#${i + 1}</span><span><input type="number" min="1" max="256" value="${f.rep}" title="Durée en images de ${P.DUREE_IMAGE_MS} ms"> ×</span></div>
-      <div class="ligne"><span></span><span class="duree">${sec(f.rep)} s</span></div>
-      <div class="mini"><button title="Avancer" aria-label="Avancer">${icone('precedent')}</button><button title="Dupliquer" aria-label="Dupliquer">${icone('copie')}</button><button title="Supprimer" aria-label="Supprimer">${icone('fermer')}</button><button title="Reculer" aria-label="Reculer">${icone('suivant')}</button></div>`;
-    dessinerLED(el.querySelector('canvas').getContext('2d'), f.px, g, { lueur: false });
-    el.onclick = e => { if (e.target.closest('input,button')) return; arreter(); etat.f = i; rafraichirFrise(); dessinerEditeur(); };
-    const inp = el.querySelector('input');
-    inp.onchange = () => { memoriser(); f.rep = Math.max(1, Math.min(256, parseInt(inp.value, 10) || 1)); inp.value = f.rep; el.querySelector('.duree').textContent = sec(f.rep) + ' s'; resumer(); afficherBanques(); verifier(); sauverLocal(); };
-    const [avant, dup, sup, apres] = el.querySelectorAll('.mini button');
-    avant.onclick = () => deplacer(i, -1);
-    apres.onclick = () => deplacer(i, 1);
-    dup.onclick = () => { memoriser(); banque().frames.splice(i + 1, 0, { px: P.copie(f.px), rep: f.rep }); etat.f = i + 1; apresModification(); };
-    sup.onclick = () => {
-      memoriser();
-      if (banque().frames.length === 1) banque().frames[0] = { px: P.vide(), rep: f.rep };
-      else banque().frames.splice(i, 1);
-      etat.f = Math.min(etat.f, banque().frames.length - 1); apresModification();
+const versSecondes = n => (n * P.DUREE_IMAGE_MS / 1000).toFixed(2);
+function afficherScenes() {
+  const liste = $('listeScenes'); liste.innerHTML = '';
+  const scenes = etat.scenario.scenes;
+  $('scenesVide').hidden = scenes.length > 0;
+  $('aideScenes').textContent = scenes.length ? `${scenes.length} scène${scenes.length > 1 ? 's' : ''}, à réordonner par glisser-déposer ou avec les flèches` : '';
+  scenes.forEach((s, i) => {
+    const li = document.createElement('li');
+    li.className = 'scene' + (i === etat.sceneChoisie ? ' choisie' : '');
+    li.draggable = true; li.dataset.i = i;
+    li.style.setProperty('--couleur', couleurScene(i));
+    const imgs = P.imagesDeScene(s), duree = P.dureeScene(s);
+    li.innerHTML = `<span class="poignee" title="Glisser pour déplacer" aria-hidden="true">⋮⋮</span>
+      <canvas width="48" height="48"></canvas>
+      <div class="scene-corps"><b class="scene-nom"></b><div class="scene-reglages"></div></div>
+      <div class="scene-duree"></div>
+      <div class="scene-actions"><button type="button" data-a="monter" title="Monter" aria-label="Monter la scène">${icone('haut')}</button><button type="button" data-a="descendre" title="Descendre" aria-label="Descendre la scène">${icone('bas')}</button><button type="button" data-a="supprimer" title="Supprimer" aria-label="Supprimer la scène">${icone('fermer')}</button></div>`;
+    li.querySelector('.scene-nom').textContent = `${i + 1}. ${nomScene(s)}`;
+    dessinerMiniature(li.querySelector('canvas'), imageRepresentative(imgs));
+    const reglages = li.querySelector('.scene-reglages'), zoneDuree = li.querySelector('.scene-duree');
+    const ajouterChoix = (options, valeur, libelle, change) => {
+      const sel = document.createElement('select'); sel.setAttribute('aria-label', libelle);
+      for (const [v, t] of options) sel.add(new Option(t, v));
+      sel.value = valeur; sel.onchange = () => modifierScene(i, sc => change(sc, sel.value)); reglages.appendChild(sel);
     };
-    frise.appendChild(el);
+    if (s.visuel.type === 'motif') {
+      ajouterChoix(Object.entries(P.EFFETS).map(([k, e]) => [k, e.nom]), s.effet, 'Effet', (sc, v) => {
+        sc.effet = v; sc.parametres = Object.assign({}, P.EFFETS[v].parametres);
+        sc.images = Math.max(P.minimumScene(sc), sc.images);
+      });
+      if (s.effet === 'clignotement') {
+        const f = document.createElement('label'); f.className = 'fois';
+        f.innerHTML = '× <input type="number" min="1" max="20" step="1" aria-label="Nombre de clignotements">';
+        const inp = f.querySelector('input'); inp.value = s.parametres.fois;
+        inp.onchange = () => modifierScene(i, sc => { sc.parametres = { fois: Math.max(1, Math.min(20, Math.round(+inp.value) || 1)) }; sc.images = Math.max(P.minimumScene(sc), sc.images); });
+        reglages.appendChild(f);
+      }
+      zoneDuree.innerHTML = '<label><input type="number" min="0.03" step="0.1" aria-label="Durée en secondes"> s</label><small></small>';
+      const inp = zoneDuree.querySelector('input'); inp.value = versSecondes(duree);
+      inp.onchange = () => modifierScene(i, sc => { sc.images = Math.max(P.minimumScene(sc), P.imagesDepuisSecondes(+inp.value || 0)); });
+      zoneDuree.querySelector('small').textContent = `${duree} images`;
+    } else if (s.visuel.type === 'texte') {
+      ajouterChoix(Object.entries(P.EFFETS_TEXTE), s.effet, 'Effet du texte', (sc, v) => { sc.effet = v; });
+      ajouterChoix(Object.entries(P.VITESSES_TEXTE).map(([k, v]) => [k, v.nom]), s.parametres.vitesse, 'Vitesse', (sc, v) => { sc.parametres = { vitesse: v }; });
+      zoneDuree.innerHTML = `<span>${sec(duree)} s</span><small>${duree} images</small>`;
+    } else {
+      reglages.textContent = `Images personnalisées (${duree})`;
+      zoneDuree.innerHTML = `<span>${sec(duree)} s</span><small>${duree} images</small>`;
+    }
+    li.onclick = e => { if (e.target.closest('select, input, button, label')) return; choisirScene(i); };
+    li.querySelectorAll('[data-a]').forEach(b => b.onclick = () => ({ monter: () => deplacerScene(i, i - 1), descendre: () => deplacerScene(i, i + 1), supprimer: () => supprimerScene(i) })[b.dataset.a]());
+    li.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', String(i)); li.classList.add('deplacee'); });
+    li.addEventListener('dragend', () => li.classList.remove('deplacee'));
+    li.addEventListener('dragover', e => { e.preventDefault(); li.classList.add('cible'); });
+    li.addEventListener('dragleave', () => li.classList.remove('cible'));
+    li.addEventListener('drop', e => { e.preventDefault(); li.classList.remove('cible'); deplacerScene(+e.dataTransfer.getData('text/plain'), i); });
+    liste.appendChild(li);
   });
-  const aj = document.createElement('div'); aj.className = 'ajout';
-  aj.innerHTML = `${icone('plus')}<span>frame vide</span>${icone('copie')}<span>copie</span>`; aj.title = 'Clic : frame vide · Maj+clic : copie de la frame courante';
-  aj.onclick = e => {
-    memoriser();
-    const px = e.shiftKey ? P.copie(frameCourante().px) : P.vide();
-    banque().frames.splice(etat.f + 1, 0, { px, rep: frameCourante().rep });
-    etat.f++; apresModification();
-  };
-  frise.appendChild(aj);
-  const sel = frise.querySelector('.frame.sel'); if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  resumer();
 }
-function deplacer(i, d) {
-  const fr = banque().frames, j = i + d; if (j < 0 || j >= fr.length) return;
-  memoriser(); [fr[i], fr[j]] = [fr[j], fr[i]]; etat.f = j; apresModification();
+function modifierScene(i, change) {
+  memoriser();
+  const sc = Object.assign({}, etat.scenario.scenes[i]);
+  change(sc);
+  if (sc.visuel.type === 'texte') sc.images = P.dureeScene(sc);
+  etat.scenario.scenes[i] = sc; etat.sceneChoisie = i;
+  apresModification();
 }
-function resumer() {
-  const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
-  const lib = { boucle: 'répétée pour remplir les 256 images', tenir: 'dernière image tenue jusqu\'au bouclage', eteint: 'écran éteint jusqu\'au bouclage' }[d.mode];
-  $('resume').innerHTML = `<b>${banque().frames.length}</b> frame(s) · <b>${Math.min(d.longueur, 256)}</b> images de ${P.DUREE_IMAGE_MS} ms = <b>${sec(Math.min(d.longueur, 256))} s</b> sur ${sec(P.IMAGES_MAX)} s disponibles` +
-    (d.tronque ? ` · <span class="alerte">trop longue : coupée à 256 images</span>` : d.longueur < 256 ? ` · ${lib}` : '') +
-    `<br>Astuce : clic gauche allume/éteint, glisser pour peindre, clic droit efface. <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule.`;
+function deplacerScene(de, vers) {
+  const sc = etat.scenario.scenes;
+  if (de === vers || vers < 0 || vers >= sc.length) return;
+  memoriser();
+  const [s] = sc.splice(de, 1); sc.splice(vers, 0, s); etat.sceneChoisie = vers;
+  apresModification(); toast(`Scène déplacée en position ${vers + 1}`);
 }
-function apresModification() { rafraichirFrise(); dessinerEditeur(); afficherBanques(); verifier(); sauverLocal(); }
+function supprimerScene(i) {
+  memoriser();
+  const [s] = etat.scenario.scenes.splice(i, 1);
+  etat.sceneChoisie = Math.max(0, Math.min(i, etat.scenario.scenes.length - 1));
+  apresModification(); toast(`Scène supprimée : ${nomScene(s)} (Ctrl+Z pour annuler)`);
+}
+/* Clic sur une scène : elle est marquée et l'aperçu montre sa première image. */
+function choisirScene(i) {
+  etat.sceneChoisie = i; afficherScenes();
+  const debut = etat.scenario.scenes.slice(0, i).reduce((t, s) => t + P.dureeScene(s), 0);
+  allerImage(Math.min(debut, P.IMAGES_MAX - 1));
+}
+/* Ajoute des scènes à la fin du scénario (depuis l'étape Créer). */
+function ajouterScenes(scenes, libelle) {
+  arreter(); memoriser();
+  etat.scenario.scenes.push(...scenes); etat.sceneChoisie = etat.scenario.scenes.length - 1;
+  apresModification();
+  const b = P.budget(etat.scenario);
+  toast(`Ajouté au scénario : ${libelle}. Budget : ${b.texte}` + (b.etat === 'depasse' ? ' : trop long, utilisez « Ajuster au budget »' : ''));
+}
+function afficherFin() {
+  const sel = $('finScenario');
+  if (!sel.options.length) for (const [k, v] of Object.entries(P.FINS)) sel.add(new Option(v, k));
+  sel.value = etat.scenario.fin;
+  const p = P.proposerBouclage(etat.scenario), zone = $('bouclage');
+  zone.hidden = !p;
+  if (p) { $('bouclageTexte').textContent = p.message; $('appliquerBouclage').hidden = !p.ok; }
+}
+$('finScenario').onchange = e => { memoriser(); etat.scenario.fin = e.target.value; apresModification(); toast(`Fin du scénario : ${P.FINS[e.target.value]}`); };
+$('appliquerBouclage').onclick = () => {
+  const p = P.proposerBouclage(etat.scenario); if (!p || !p.ok) return;
+  memoriser(); etat.scenario = p.scenario; apresModification();
+  toast(`Durée ajustée : ${p.cible} images (${sec(p.cible)} s), le scénario boucle sans coupure`);
+};
+function apresModification() {
+  afficherScenes(); afficherBudget(); afficherFin(); afficherExemples(); afficherExport(); verifier(); sauverLocal();
+  if (etat.lecture) lancerLecture(); else allerImage(etat.imageAffichee || 0);
+}
 
 /* ------------------------------------------------------------------ */
-/* Lecture temps reel (comme le montage : P.DUREE_IMAGE_MS par image)  */
+/* Aperçu du scénario, à la vitesse réelle (P.DUREE_IMAGE_MS par image) */
 /* ------------------------------------------------------------------ */
-/* (Re)lance la lecture depuis le début, même si elle tournait déjà. */
-function lancerLecture() { arreter(); lire(); }
-/* Passe à la page Animation et lance l'aperçu à la vitesse réelle : effet visible immédiat. */
-function montrerApercu() {
-  if (location.hash !== '#animation') location.hash = 'animation';
-  afficherPage();
-  lancerLecture();
-  const ed = $('editeur'); if (ed.scrollIntoView) ed.scrollIntoView({ block: 'nearest' });
+const apercu = $('apercuScenario');
+const gAp = geometrie(30, 8);
+apercu.width = apercu.height = gAp.cote;
+const ctxAp = apercu.getContext('2d');
+/* Affiche l'image k du compteur : panneau LED, chronomètre, case courante de la barre de budget. */
+function allerImage(k) {
+  const d = P.deroulerScenario(etat.scenario);
+  etat.imageAffichee = k;
+  dessinerLED(ctxAp, d.images[k], gAp);
+  $('progression').style.width = (100 * (k + 1) / P.IMAGES_MAX) + '%';
+  $('chrono').textContent = `${sec(k)} s / ${sec(P.IMAGES_MAX)} s`;
+  casesBudget.forEach((c, i) => c.classList.toggle('courante', i === k));
 }
 function lire() {
   if (etat.lecture) return arreter();
-  const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
-  const indexFrame = [];
-  banque().frames.forEach((f, i) => { for (let k = 0; k < f.rep; k++) indexFrame.push(i); });
-  const total = Math.min(256, Math.max(d.longueur, 1));
-  const cycle = d.mode === 'boucle' ? total : 256;
-  let k = 0;
-  const t0 = performance.now();
+  const d = P.deroulerScenario(etat.scenario), t0 = performance.now(), depart = etat.imageAffichee || 0;
+  let dernier = -1;
   const pas = () => {
-    k = Math.floor((performance.now() - t0) / P.DUREE_IMAGE_MS) % cycle;
-    dessinerLED(ctxEd, d.images[k], gEd);
-    $('progression').style.width = (100 * (k + 1) / cycle) + '%';
-    $('chrono').textContent = `${sec(k + 1)} s / ${sec(cycle)} s`;
-    const fi = k < indexFrame.length ? indexFrame[k] : -1;
-    document.querySelectorAll('.frame').forEach(el => el.classList.toggle('joue', +el.dataset.i === fi));
+    const k = (depart + Math.floor((performance.now() - t0) / P.DUREE_IMAGE_MS)) % P.IMAGES_MAX;
+    if (k === dernier) return; dernier = k;
+    etat.imageAffichee = k;
+    dessinerLED(ctxAp, d.images[k], gAp);
+    $('progression').style.width = (100 * (k + 1) / P.IMAGES_MAX) + '%';
+    $('chrono').textContent = `${sec(k)} s / ${sec(P.IMAGES_MAX)} s`;
+    casesBudget.forEach((c, i) => c.classList.toggle('courante', i === k));
   };
   etat.lecture = setInterval(pas, 16); pas();
   boutonIcone($('lire'), 'stop', 'Arrêter');
@@ -475,8 +426,15 @@ function arreter() {
   if (!etat.lecture) return;
   clearInterval(etat.lecture); etat.lecture = null;
   boutonIcone($('lire'), 'lecture', 'Lire');
-  document.querySelectorAll('.frame.joue').forEach(el => el.classList.remove('joue'));
-  dessinerEditeur();
+}
+/* (Re)lance la lecture depuis le début. */
+function lancerLecture() { arreter(); etat.imageAffichee = 0; lire(); }
+/* Passe à la page Scénario et lance l'aperçu à la vitesse réelle : effet visible immédiat. */
+function montrerApercu() {
+  if (location.hash !== '#animation') location.hash = 'animation';
+  afficherPage();
+  lancerLecture();
+  if (apercu.scrollIntoView) apercu.scrollIntoView({ block: 'nearest' });
 }
 $('lire').onclick = lire;
 
@@ -497,7 +455,7 @@ function chargerImageElement(img, nom) {
   etat.image = { w, h, data: ctx.getImageData(0, 0, w, h).data, canvas: c, nom: nom || 'image' };
   if (nom !== 'Dessin') etat.imageSource = { el: img, nom };
   analyser();
-  ['versFrame', 'nouvelleFrame', 'genererAnim'].forEach(id => $(id).disabled = false);
+  $('genererAnim').disabled = false;
 }
 function chargerFichier(fichier) {
   if (!fichier || !/^image\//.test(fichier.type)) return toast('Ce fichier n\'est pas une image');
@@ -646,12 +604,6 @@ CLES_OPTIONS.forEach(k => {
 });
 afficherValeurs();
 
-$('versFrame').onclick = () => { if (!etat.resultat) return; arreter(); memoriser(); frameCourante().px = P.copie(etat.resultat.grille); apresModification(); toast('Image placée dans la frame #' + (etat.f + 1)); };
-$('nouvelleFrame').onclick = () => {
-  if (!etat.resultat) return; arreter(); memoriser();
-  banque().frames.splice(etat.f + 1, 0, { px: P.copie(etat.resultat.grille), rep: 16 }); etat.f++; apresModification();
-  toast('Nouvelle frame ajoutée');
-};
 for (const [k, v] of Object.entries(T.ANIMATIONS)) {
   const o = document.createElement('option'); o.value = k;
   o.textContent = v.replace('Trace', 'Tracé').replace('Eclosion', 'Éclosion'); $('typeAnim').appendChild(o);
@@ -661,24 +613,11 @@ $('typeAnim').addEventListener('change', demarrerApercu);
 $('apercuAnime').addEventListener('change', demarrerApercu);
 $('genererAnim').onclick = () => {
   if (!etat.resultat) return;
-  const fr = T.genererAnimation(etat.resultat.grille, $('typeAnim').value);
-  placerDansBanque(fr, (etat.image.nom || 'Image').replace(/\.[a-z0-9]+$/i, '').slice(0, 24), $('animAjouter').checked);
+  const nom = (etat.image.nom || 'Image').replace(/\.[a-z0-9]+$/i, '').slice(0, 24), effet = $('typeAnim').value;
+  const s = P.nouvelleScene(P.visuelMotif(etat.resultat.grille, nom), effet);
+  ajouterScenes([s], `${nom}, ${P.EFFETS[effet].nom}, ${sec(s.images)} s`);
 };
 
-/* ------------------------------------------------------------------ */
-/* Placement d'une animation dans la banque courante (commun)          */
-/* ------------------------------------------------------------------ */
-function placerDansBanque(fr, nom, ajouter) {
-  if (!fr || !fr.length) return toast('Rien à placer');
-  arreter(); memoriser();
-  fr = fr.map(f => ({ px: P.copie(f.px), rep: f.rep }));
-  if (ajouter) { banque().frames.push(...fr); etat.f = banque().frames.length - fr.length; }
-  else { banque().frames = fr; etat.f = 0; if (nom) banque().nom = nom.slice(0, 28); }
-  apresModification();
-  const n = fr.reduce((s, f) => s + f.rep, 0);
-  toast(`Placé dans la banque ${etat.b} : ${fr.length} frames, ${sec(n)} s — prêt pour l'export EPROM`);
-  lire();
-}
 /* Lecture en boucle d'une suite de frames sur un canevas, a la vitesse du montage */
 const minuteriesApercu = {};
 function jouerApercu(cle, canvas, frames, legende, prefixe) {
@@ -807,13 +746,15 @@ function majTexte() {
   let h = `<b>${r.elements}</b> caractères · <b>${r.frames.length}</b> frames · <b>${r.images}</b> images = <b>${sec(r.images)} s</b>`;
   const v = P.VITESSES_TEXTE[vitesse];
   h += ` · vitesse <b>${v.nom.toLowerCase()}</b> (` + (effet === 'defilement' ? `${v.parColonne} image${v.parColonne > 1 ? 's' : ''} par colonne)` : `${v.parLettre} images par lettre)`);
-  if (r.trop) h += `<br>${icone('avertissement')} Trop long pour une banque (${sec(r.images)} s > ${sec(P.IMAGES_MAX)} s) : raccourcissez le texte, accélérez, ou répartissez-le sur deux banques.`;
+  if (r.trop) h += `<br>${icone('avertissement')} Plus long que le budget (${sec(r.images)} s pour ${sec(P.IMAGES_MAX)} s) : choisissez une vitesse plus rapide ou un texte plus court.`;
   if (r.inconnus.length) h += `<br>${icone('avertissement')} Caractères non affichables ignorés : ${r.inconnus.map(c => `« ${c} »`).join(' ')}`;
-  info.innerHTML = h; $('placerTexte').disabled = r.trop;
+  info.innerHTML = h; $('placerTexte').disabled = !r.elements;
 }
 $('placerTexte').onclick = () => {
-  const r = etat.animTexte; if (!r || r.trop) return;
-  placerDansBanque(r.frames, 'Texte « ' + $('texteSaisie').value.trim().slice(0, 18) + ' »', $('texteAjouter').checked);
+  const r = etat.animTexte; if (!r || !r.elements) return;
+  const texte = $('texteSaisie').value;
+  const s = P.nouvelleScene(P.visuelTexte(texte, $('texteStyle').value), $('texteEffet').value, { vitesse: $('texteVitesse').value });
+  ajouterScenes([s], `texte « ${texte.trim().slice(0, 18)} », ${sec(s.images)} s`);
 };
 
 /* ------------------------------- Emojis ------------------------------- */
@@ -846,13 +787,18 @@ function majEmojis() {
   const info = $('infoEmoji'); info.classList.toggle('alerte', r.trop);
   info.innerHTML = !seq.length ? 'Choisissez au moins une expression.'
     : `<b>${seq.length}</b> émoji${seq.length > 1 ? 's' : ''} · <b>${r.frames.length}</b> frames · <b>${r.images}</b> images = <b>${sec(r.images)} s</b>`
-      + (r.trop ? `<br>${icone('avertissement')} Trop long pour une banque (${sec(P.IMAGES_MAX)} s maximum) : retirez un émoji, réduisez le maintien ou choisissez une animation plus courte.` : '');
-  $('placerEmoji').disabled = !seq.length || r.trop;
+      + (r.trop ? `<br>${icone('avertissement')} Plus long que le budget (${sec(P.IMAGES_MAX)} s) : retirez un émoji ou réduisez le maintien.` : '');
+  $('placerEmoji').disabled = !seq.length;
 }
 $('placerEmoji').onclick = () => {
-  const r = etat.animEmoji; if (!r || r.trop) return;
   const parNom = Object.fromEntries(P.EMOJIS.map(e => [e.nom, e]));
-  placerDansBanque(r.frames, 'Émojis ' + etat.sequenceEmojis.map(n => parNom[n].car).join(''), $('emojiAjouter').checked);
+  const effet = $('emojiEffet').value, maintien = +$('emojiMaintien').value, scenes = [];
+  etat.sequenceEmojis.forEach(n => {
+    const v = P.visuelMotif(parNom[n].grille, parNom[n].titre);
+    scenes.push(P.nouvelleScene(v, effet), P.nouvelleScene(v, 'fixe', { images: maintien }));
+  });
+  if (!scenes.length) return;
+  ajouterScenes(scenes, `${etat.sequenceEmojis.length} émoji${etat.sequenceEmojis.length > 1 ? 's' : ''} (${scenes.length} scènes)`);
 };
 
 /* Exemples dessines dans le navigateur */
@@ -894,42 +840,42 @@ function exemple(nom) {
 document.querySelectorAll('[data-exemple]').forEach(b => b.onclick = () => exemple(b.dataset.exemple));
 
 /* ------------------------------------------------------------------ */
-/* 3. EPROM                                                            */
+/* 3. Exporter                                                         */
 /* ------------------------------------------------------------------ */
 /* L'orientation en cours est-elle celle validée dans Proteus le 13/12/2026 (aucun miroir) ? */
 function orientationValidee(s) {
   return Object.values(s.miroir || {}).every(m => !m) && !s.flipX && !s.flipY && !s.transpose && !s.colsActiveBas;
 }
-/* Vérification honnête : elle prouve la COHÉRENCE INTERNE du fichier (relu, il redonne les
- * images voulues), pas qu'il s'affichera correctement : seul un essai dans Proteus le prouve. */
-/* Trois états bien distincts : vert (cohérent, orientation validée), ambre (cohérent, orientation
+/* Vérification honnête : elle prouve la COHÉRENCE INTERNE du fichier (relu, il redonne les images
+ * voulues), pas qu'il s'affichera correctement : seul un essai dans Proteus le prouve.
+ * Trois états bien distincts : vert (cohérent, orientation validée), ambre (cohérent, orientation
  * modifiée non validée), rouge (incohérent : export bloqué). Un échec ne ressemble jamais à un succès. */
 function verifier() {
-  const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
+  const d = P.deroulerScenario(etat.scenario);
   const err = P.verifierFichierUnique(P.construireFichierUnique(d.images, etat.reglages), d.images, etat.reglages);
   const valide = orientationValidee(etat.reglages), v = $('verif');
   $('telechargerUnique').disabled = !!err;
   if (err) {
     v.className = 'verif ko';
-    v.innerHTML = `${icone('erreur')}<div><b>Export bloqué.</b> ${err} image(s) ne se relisent pas à l'identique : le fichier serait faux.</div>`;
+    v.innerHTML = `<ul><li class="erreur">${icone('erreur')}<span><b>Export bloqué.</b> ${err} image(s) ne se relisent pas à l'identique : le fichier serait faux.</span></li></ul>`;
     return err;
   }
   v.className = valide ? 'verif ok' : 'verif etat attention';
-  v.innerHTML = `${icone(valide ? 'valide' : 'avertissement')}<div><ul>`
-    + `<li class="valide">${icone('valide')}<span><b>Fichier cohérent</b> : relu, il redonne les ${P.IMAGES_MAX} images de la banque ${etat.b}.</span></li>`
+  v.innerHTML = '<div><ul>'
+    + `<li class="valide">${icone('valide')}<span><b>Fichier cohérent</b> : relu, il redonne les ${P.IMAGES_MAX} images du scénario.</span></li>`
     + (valide
       ? `<li class="valide">${icone('valide')}<span><b>Orientation validée</b> dans Proteus le 13/12/2026 (aucun miroir).</span></li>`
       : `<li class="attention">${icone('avertissement')}<span><b>Orientation modifiée</b> : elle n'a pas été validée dans Proteus. Testez-la avec le fichier de test d'orientation.</span></li>`)
-    + `</ul><p class="note">Cette vérification contrôle le fichier lui-même. Seul un essai dans Proteus prouve l'affichage réel.</p></div>`;
+    + '</ul><p class="note">Cette vérification contrôle le fichier lui-même. Seul un essai dans Proteus prouve l\'affichage réel.</p></div>';
   if (!valide) $('reglagesAvances').open = true;
   return 0;
 }
-/* Ce qui sera exporté : la banque sélectionnée, jouée en boucle à la vitesse réelle (32 ms par image). */
+/* Ce qui sera exporté : le scénario, joué en boucle à la vitesse réelle (32 ms par image). */
 function afficherExport() {
-  const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
-  $('exportQuoi').textContent = `Banque ${etat.b} sélectionnée`;
-  $('exportNom').textContent = banque().nom;
-  jouerApercu('export', $('apercuExport'), T.versFrames(d.images), $('exportDuree'), d.description);
+  const d = P.deroulerScenario(etat.scenario), n = etat.scenario.scenes.length;
+  $('exportQuoi').textContent = `Scénario en cours, ${n} scène${n > 1 ? 's' : ''}`;
+  $('exportNom').textContent = etat.scenario.nom || 'Scénario';
+  jouerApercu('export', $('apercuExport'), T.versFrames(d.images), $('exportDuree'), P.decrireDeroule(d));
 }
 function telecharger(nom, donnees, type = 'application/octet-stream') {
   const url = URL.createObjectURL(new Blob([donnees], { type }));
@@ -937,19 +883,19 @@ function telecharger(nom, donnees, type = 'application/octet-stream') {
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
 }
 $('telechargerUnique').onclick = () => {
-  const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
+  const d = P.deroulerScenario(etat.scenario);
   const bin = P.construireFichierUnique(d.images, etat.reglages);
   const err = P.verifierFichierUnique(bin, d.images, etat.reglages);
-  if (err) return toast(`Vérification en échec (${err} image(s)) : export annulé`);
+  if (err) return toast(`Export bloqué : ${err} image(s) ne se relisent pas à l'identique`);
   telecharger('feu_pharmacie_8192.bin', bin);
-  toast(`feu_pharmacie_8192.bin : banque ${etat.b}, ${Math.min(P.IMAGES_MAX, d.longueur)} images. Remplacez le fichier chargé par les 4 EPROM.`);
+  toast(`feu_pharmacie_8192.bin téléchargé : ${etat.scenario.nom} — ${P.decrireDeroule(d)}`);
 };
 // fichiers de test pour Proteus (avec les réglages d'orientation en cours)
 [['testOrientation', 'test_orientation_8192.bin', P.fichierTestOrientation], ['testCompteur', 'test_compteur_8192.bin', P.fichierTestCompteur]]
-  .forEach(([id, nom, fabrique]) => { $(id).onclick = () => telecharger(nom, fabrique(etat.reglages)); });
+  .forEach(([id, nom, fabrique]) => { $(id).onclick = () => { telecharger(nom, fabrique(etat.reglages)); toast(`${nom} téléchargé`); }; });
 
-// reglages du montage
-const OPTIONS_MIROIR = [['', 'normale'], ['x', 'miroir X'], ['y', 'miroir Y'], ['xy', 'rotation 180°']];
+// réglages avancés : orientation des matrices
+const OPTIONS_MIROIR = [['', 'normale'], ['x', 'miroir gauche-droite'], ['y', 'miroir haut-bas'], ['xy', 'rotation 180°']];
 function afficherReglages() {
   const z = $('miroirs'); z.innerHTML = '';
   for (const m of P.MATRICES) {
@@ -964,42 +910,29 @@ function afficherReglages() {
     const el = $('r_' + k); el.checked = !!etat.reglages[k];
     el.onchange = () => { etat.reglages[k] = el.checked; verifier(); sauverLocal(); };
   }
-  if (!etat.reglages.remplissage) etat.reglages.remplissage = 'auto';
-  $('remplissage').value = etat.reglages.remplissage;
 }
-$('remplissage').onchange = e => { etat.reglages.remplissage = e.target.value; resumer(); afficherBanques(); verifier(); sauverLocal(); };
 $('reglagesDefaut').onclick = () => {
-  const r = etat.reglages.remplissage;
-  etat.reglages = JSON.parse(JSON.stringify(P.REGLAGES_DEFAUT)); etat.reglages.remplissage = r;
+  etat.reglages = JSON.parse(JSON.stringify(P.REGLAGES_DEFAUT));
   afficherReglages(); verifier(); sauverLocal(); toast('Orientation validée rétablie : aucun miroir');
 };
 
-// ouvrir un .bin / projet : le contenu remplace la banque sélectionnée (confirmation si elle a été
-// modifiée), puis l'aperçu se lance aussitôt à la vitesse réelle, avec un message qui décrit la durée.
+// ouvrir un .bin / un projet : le contenu remplace le scénario (confirmation s'il a été modifié),
+// puis l'aperçu se lance aussitôt à la vitesse réelle, avec un message qui décrit la durée.
 $('ouvrirBin').onclick = () => $('fichierBin').click();
 $('fichierBin').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const sc = P.scenarioDepuisFichier(new Uint8Array(await f.arrayBuffer()), etat.reglages);
     if (!confirmerRemplacement(`le contenu de ${f.name}`)) return;
-    const d = P.deroulerScenario(sc);
-    remplacerBanque(d.images.slice(0, d.longueur), `Images importées (${f.name})`, null);
+    sc.nom = `Images importées (${f.name})`; sc.scenes[0].visuel.nom = 'Images importées';
+    arreter(); definirScenario(sc); toutRafraichir();
     montrerApercu();
-    toast(`${f.name} ouvert : ${P.decrireDeroule(d)}`);
+    toast(`${f.name} ouvert : ${P.decrireDeroule(P.deroulerScenario(sc))}`);
   } catch (err) { toast(err.message); }
 };
-/* Le projet enregistré (format pharmaled-2) contient l'animation de la banque sélectionnée,
- * en images personnalisées, et les réglages d'orientation. */
-const FIN_DE_REMPLISSAGE = { boucle: 'boucler', tenir: 'tenir', eteint: 'noir' };
-const REMPLISSAGE_DE_FIN = { boucler: 'boucle', tenir: 'tenir', noir: 'eteint' };
-function scenarioDeLaBanque() {
-  const b = banque(), images = T.deplierFrames(b.frames);
-  const fin = FIN_DE_REMPLISSAGE[etat.reglages.remplissage] || (images.length && P.IMAGES_MAX % images.length === 0 ? 'boucler' : 'tenir');
-  return { nom: b.nom, scenes: images.length ? [P.nouvelleScene(P.visuelImages(images, b.nom))] : [], fin };
-}
 $('sauverProjet').onclick = () => {
-  telecharger('projet_pharmaled.json', JSON.stringify(P.serialiserProjet(scenarioDeLaBanque(), etat.reglages), null, 1), 'application/json');
-  toast(`Projet enregistré (format ${P.FORMAT_PROJET}) : ${banque().nom}`);
+  telecharger('projet_pharmaled.json', JSON.stringify(P.serialiserProjet(etat.scenario, etat.reglages), null, 1), 'application/json');
+  toast(`Projet enregistré (format ${P.FORMAT_PROJET}) : ${etat.scenario.nom}`);
 };
 $('ouvrirProjet').onclick = () => $('fichierProjet').click();
 $('fichierProjet').onchange = async e => {
@@ -1007,11 +940,10 @@ $('fichierProjet').onchange = async e => {
   try {
     const r = P.chargerProjet(JSON.parse(await f.text()));
     if (!confirmerRemplacement(`le projet ${f.name}`)) return;
-    Object.assign(etat.reglages, r.reglages, { remplissage: REMPLISSAGE_DE_FIN[r.scenario.fin] });
-    const d = P.deroulerScenario(r.scenario);
-    remplacerBanque(d.images.slice(0, Math.min(d.longueur, P.IMAGES_MAX)), r.scenario.nom, null);
+    etat.reglages = r.reglages;
+    arreter(); definirScenario(r.scenario); toutRafraichir();
     montrerApercu();
-    toast([`Projet ouvert : ${r.scenario.nom} — ${P.decrireDeroule(d)}.`, ...r.avertissements,
+    toast([`Projet ouvert : ${r.scenario.nom} — ${P.decrireDeroule(P.deroulerScenario(r.scenario))}.`, ...r.avertissements,
       r.orientationIgnoree ? 'Ancienne orientation ignorée : orientation validée appliquée (aucun miroir).' : ''].filter(Boolean).join(' '));
   } catch (err) { toast(err.message); }
 };
@@ -1021,10 +953,8 @@ $('fichierProjet').onchange = async e => {
 /* ------------------------------------------------------------------ */
 document.addEventListener('keydown', e => {
   if (e.target.matches('input, select, textarea')) return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); arreter(); annuler(); }
-  else if (e.key === ' ') { e.preventDefault(); lire(); }
-  else if (e.key === 'ArrowRight' && !e.ctrlKey) { arreter(); etat.f = Math.min(banque().frames.length - 1, etat.f + 1); rafraichirFrise(); dessinerEditeur(); }
-  else if (e.key === 'ArrowLeft' && !e.ctrlKey) { arreter(); etat.f = Math.max(0, etat.f - 1); rafraichirFrise(); dessinerEditeur(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); annuler(); }
+  else if (e.key === ' ' && pageCourante() === 'animation') { e.preventDefault(); lire(); }
 });
 const themeToggle = $('themeToggle');
 const themeStockee = localStorage.getItem('pharmaled-theme');
@@ -1058,18 +988,23 @@ function afficherPage() {
 }
 window.addEventListener('hashchange', afficherPage);
 afficherPage();
-function toutRafraichir() { afficherReglages(); afficherBanques(); rafraichirFrise(); dessinerEditeur(); verifier(); sauverLocal(); }
+function toutRafraichir() { afficherReglages(); apresModification(); }
 
+/* Au démarrage : la dernière session (sauvegarde du navigateur), sinon le premier scénario d'exemple. */
 try {
-  const s = localStorage.getItem(CLE_STOCKAGE);
-  if (s) charger(JSON.parse(s)); else etat.banques = banquesDepuisDefauts();
-} catch (e) { etat.banques = banquesDepuisDefauts(); }
+  const s = JSON.parse(localStorage.getItem(CLE_STOCKAGE) || 'null');
+  if (s && s.projet) {
+    const r = P.chargerProjet(s.projet);
+    etat.reglages = r.reglages; etat.scenario = r.scenario;
+    etat.origine = s.origine || empreinte(r.scenario); etat.exemple = s.exemple || null;
+  } else definirScenario(copieScenario(T.exemples[0]), T.exemples[0].nom);
+} catch (e) { definirScenario(copieScenario(T.exemples[0]), T.exemples[0].nom); }
 toutRafraichir();
 // apercu vide
 dessinerLED($('vueLED').getContext('2d'), P.vide(), geometrie(17.75, 16));
 { const c = $('vueAnalyse').getContext('2d'); c.fillStyle = '#0a1015'; c.fillRect(0, 0, 300, 300); c.fillStyle = '#4b6273'; c.font = '13px sans-serif'; c.textAlign = 'center'; c.fillText('L\'analyse de l\'image apparaîtra ici', 150, 150); }
 { const c = $('vuePixels').getContext('2d'); c.fillStyle = '#0a1015'; c.fillRect(0, 0, 300, 300); c.fillStyle = '#4b6273'; c.font = '13px sans-serif'; c.textAlign = 'center'; c.fillText('Image pixelisée 16×16', 150, 150); }
-// adresse de demonstration : ?demo=croix&anim=contour&f=12
+// adresse de démonstration : ?demo=croix&anim=contour
 const prm = new URLSearchParams(location.search);
 if (prm.get('onglet')) {
   if (prm.get('texte') != null) $('texteSaisie').value = prm.get('texte');
@@ -1084,10 +1019,7 @@ if (prm.get('onglet')) {
 }
 if (prm.get('demo')) {
   exemple(prm.get('demo'));
-  if (prm.get('anim')) setTimeout(() => {
-    $('typeAnim').value = prm.get('anim'); $('genererAnim').click(); arreter();
-    etat.f = Math.min(+prm.get('f') || 0, banque().frames.length - 1); rafraichirFrise(); dessinerEditeur();
-  }, 400);
+  if (prm.get('anim')) setTimeout(() => { $('typeAnim').value = prm.get('anim'); $('genererAnim').click(); }, 400);
 }
-window.PharmaLEDApp = { etat, exemple, verifier, selectionnerBanque, chargerExemple, modifiee: () => modifiee(banque()) };   // pour les essais et la console
+window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie };   // pour les essais et la console
 })();

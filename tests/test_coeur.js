@@ -304,12 +304,12 @@ test('projet de l\'ancien format : première animation reprise, orientation non 
 
 test('scénarios d\'exemple : tous valides, dans le budget, sans coupure au bouclage ; la croix de référence redonne le fichier validé', () => {
   const ex = P.scenariosExemples(JSON.parse(fs.readFileSync(path.join(ICI, '..', 'src', 'defauts.json'), 'utf8')));
-  assert.deepStrictEqual(ex.map(e => e.nom), ['Croix de pharmacie', 'Pharmacie de garde', 'Serpent et bâton', 'Croix animée (référence Proteus)', 'Mire de calibration']);
+  assert.deepStrictEqual(ex.map(e => e.nom), ['Croix de pharmacie', 'Pharmacie de garde', 'Serpent et bâton', 'Croix de référence', 'Mire de calibration']);
   for (const e of ex) {
     const d = P.deroulerScenario(e);
     assert.ok(!d.depasse && !d.bouclageCoupe, e.nom);
   }
-  const reference = ex.find(e => e.nom.startsWith('Croix animée'));
+  const reference = ex.find(e => e.nom === 'Croix de référence');
   assert.ok(memesOctets(P.construireFichierUnique(P.deroulerScenario(reference).images, P.REGLAGES_DEFAUT), lire('feu_pharmacie_8192.bin')));
 });
 

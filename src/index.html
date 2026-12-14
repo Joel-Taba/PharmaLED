@@ -15,9 +15,12 @@
     <a class="etape" href="#export" data-page="export"><b>3</b>Exporter</a>
   </nav>
   <button class="theme-toggle" id="themeToggle" type="button" aria-label="Changer de thème" title="Changer de thème"></button>
+  <div class="budget ok" id="budget">
+    <div class="budget-ligne"><span class="budget-titre">Budget</span><span class="budget-texte" id="budgetTexte" aria-live="polite"></span><button class="btn" id="ajusterBudget" type="button" hidden>Ajuster au budget</button></div>
+    <div class="budget-barre" id="budgetBarre" role="img"></div>
+    <div class="budget-graduations" id="budgetGraduations" aria-hidden="true"></div>
+  </div>
 </header>
-
-<div class="banques" id="banques"></div>
 
 <main>
   <!-- ================= 1. IMAGE ================= -->
@@ -133,12 +136,7 @@
         <label><input type="checkbox" id="o_proportions">Garder les proportions</label>
         <label><input type="checkbox" id="o_inverser">Inverser</label>
       </div>
-      <div class="rangee">
-        <button class="btn principal" id="versFrame" disabled>Placer dans la frame</button>
-        <button class="btn" id="nouvelleFrame" disabled>+ Nouvelle frame</button>
-      </div>
-      <div class="separateur"></div>
-      <div class="sous-titre-carte">Animer l'image</div>
+      <div class="sous-titre-carte">Effet de la scène</div>
       <div class="rangee">
         <select id="typeAnim" class="btn" style="flex:1"></select>
       </div>
@@ -146,10 +144,7 @@
       <div class="rangee">
         <label class="cases" style="margin:0"><input type="checkbox" id="apercuAnime" checked>Aperçu animé sur la vue LED</label>
       </div>
-      <div class="rangee">
-        <label class="cases" style="margin:0"><input type="checkbox" id="animAjouter">Ajouter à la suite (sinon remplace la banque)</label>
-      </div>
-      <div class="rangee"><button class="btn ambre pleine" id="genererAnim" disabled>Placer l'animation dans la banque</button></div>
+      <div class="rangee"><button class="btn principal pleine" id="genererAnim" disabled>Ajouter au scénario</button></div>
       </div>
 
       <!-- ---------- Texte ---------- -->
@@ -178,8 +173,7 @@
           <div class="legende" id="legendeTexte"></div>
         </div>
         <div class="constat" id="infoTexte"></div>
-        <div class="rangee"><label class="cases" style="margin:0"><input type="checkbox" id="texteAjouter">Ajouter à la suite (sinon remplace la banque)</label></div>
-        <div class="rangee"><button class="btn ambre pleine" id="placerTexte">Placer le texte dans la banque</button></div>
+        <div class="rangee"><button class="btn principal pleine" id="placerTexte">Ajouter au scénario</button></div>
       </div>
 
       <!-- ---------- Emojis ---------- -->
@@ -199,64 +193,45 @@
           <div class="legende" id="legendeEmoji"></div>
         </div>
         <div class="constat" id="infoEmoji"></div>
-        <div class="rangee"><label class="cases" style="margin:0"><input type="checkbox" id="emojiAjouter">Ajouter à la suite (sinon remplace la banque)</label></div>
-        <div class="rangee"><button class="btn ambre pleine" id="placerEmoji">Placer les émojis dans la banque</button></div>
+        <div class="rangee"><button class="btn principal pleine" id="placerEmoji">Ajouter au scénario</button></div>
       </div>
     </div>
   </section>
 
-  <!-- ================= 2. ANIMATION ================= -->
+  <!-- ================= 2. SCÉNARIO ================= -->
   <section class="col-anim page-espace" id="page-animation" aria-label="Scénario">
-    <div class="tete-page"><h2>Composer le scénario</h2><p>Chargez un scénario d'exemple ou retouchez l'animation de la banque sélectionnée, puis vérifiez-la à la vitesse réelle.</p></div>
-    <div class="carte" id="carteExemples">
-      <div class="titre-carte"><h2>Scénarios d'exemple</h2><span class="aide">un clic charge le scénario dans la banque sélectionnée et lance l'aperçu</span></div>
+    <div class="tete-page"><h2>Composer le scénario</h2><p>Chargez un scénario d'exemple ou ajoutez vos visuels depuis l'étape Créer, puis réglez l'effet et la durée de chaque scène. La barre de budget, en haut, montre les 256 images du cycle.</p></div>
+    <div class="panneau" id="carteExemples">
+      <h3>Scénarios d'exemple</h3>
+      <p class="explication">Un clic charge le scénario et lance son aperçu. Vous pouvez ensuite le modifier.</p>
       <div class="galerie-scenarios" id="galerieScenarios"></div>
     </div>
-    <div class="carte">
-      <div class="titre-carte"><h2>Éditer l'animation</h2><span class="aide" id="aideBanque"></span></div>
-      <div class="outils">
-        <div class="groupe">
-          <button class="btn actif" data-outil="crayon" title="Allumer (clic gauche)">Crayon</button>
-          <button class="btn" data-outil="gomme" title="Éteindre (clic droit aussi)">Gomme</button>
+    <div class="panneau composition">
+      <div class="colonne-scenes">
+        <div class="titre-carte"><h3>Scènes</h3><span class="aide" id="aideScenes"></span></div>
+        <ol class="scenes" id="listeScenes"></ol>
+        <p class="vide" id="scenesVide" hidden>Le scénario est vide. Chargez un exemple ci-dessus, ou créez un visuel à l'étape 1 puis cliquez sur « Ajouter au scénario ».</p>
+        <label class="champ fin">Fin du scénario, s'il reste de la place
+          <select id="finScenario"></select></label>
+        <div class="etat attention" id="bouclage" hidden>
+          <div><p id="bouclageTexte"></p><button class="btn" id="appliquerBouclage" type="button">Appliquer la durée proposée</button></div>
         </div>
-        <div class="groupe">
-          <button class="btn" data-action="gauche" title="Décaler à gauche">←</button>
-          <button class="btn" data-action="haut" title="Décaler en haut">↑</button>
-          <button class="btn" data-action="bas" title="Décaler en bas">↓</button>
-          <button class="btn" data-action="droite" title="Décaler à droite">→</button>
-        </div>
-        <div class="groupe">
-          <button class="btn" data-action="miroirH" title="Miroir gauche/droite">⇋</button>
-          <button class="btn" data-action="miroirV" title="Miroir haut/bas">⇵</button>
-          <button class="btn" data-action="rotation" title="Rotation 90°">↻</button>
-        </div>
-        <button class="btn" data-action="inverser">Inverser</button>
-        <button class="btn" data-action="remplir">Tout allumer</button>
-        <button class="btn danger" data-action="effacer">Effacer</button>
-        <button class="btn" data-action="annuler" title="Ctrl+Z">Annuler</button>
-        <label class="cases" style="margin:0 0 0 4px"><input type="checkbox" id="pelure">Pelure d'oignon</label>
       </div>
-      <div class="ecran"><canvas id="editeur"></canvas></div>
-      <div class="lecture">
-        <button class="btn principal" id="lire">Lire</button>
-        <div class="barre"><div id="progression"></div></div>
-        <div class="chrono" id="chrono">0,00 s / 0,00 s</div>
+      <div class="colonne-apercu">
+        <div class="ecran"><canvas id="apercuScenario" role="img" aria-label="Aperçu du scénario sur les 4 matrices"></canvas></div>
+        <div class="lecture">
+          <button class="btn principal" id="lire">Lire</button>
+          <div class="barre"><div id="progression"></div></div>
+          <div class="chrono" id="chrono">0,00 s / 8,19 s</div>
+        </div>
+        <p class="aide-anim">Cliquez sur une scène ou sur la barre de budget pour voir l'image correspondante. <kbd>Espace</kbd> lit ou arrête, <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule.</p>
       </div>
-      <div class="frise" id="frise"></div>
-      <div class="resume" id="resume"></div>
-      <label class="champ" style="margin-top:16px">Si l'animation fait moins de <span data-budget>256 images</span>
-        <select id="remplissage">
-          <option value="auto">Automatique (boucler si possible, sinon garder la dernière image)</option>
-          <option value="boucle">Boucler</option>
-          <option value="tenir">Garder la dernière image</option>
-          <option value="eteint">Écran noir</option>
-        </select></label>
     </div>
   </section>
 
   <!-- ================= 3. EXPORTER ================= -->
   <section class="col-eprom page-espace" id="page-export" aria-label="Exporter">
-    <div class="tete-page"><h2>Exporter</h2><p>Les 4 EPROM du montage lisent le même fichier, <code>feu_pharmacie_8192.bin</code>. Il contient l'animation de la banque sélectionnée.</p></div>
+    <div class="tete-page"><h2>Exporter</h2><p>Les 4 EPROM du montage lisent le même fichier, <code>feu_pharmacie_8192.bin</code>. Il contient les 256 images du scénario.</p></div>
     <div class="panneau">
       <div class="export-principal">
         <div class="export-apercu"><canvas id="apercuExport" width="300" height="300" role="img" aria-label="Aperçu de l'animation exportée, à la vitesse réelle"></canvas></div>
@@ -270,7 +245,7 @@
       <div class="verif" id="verif" role="status"></div>
       <h3 class="sous-titre-carte">Charger le fichier dans Proteus</h3>
       <ol class="marche">
-        <li>Copiez <code>feu_pharmacie_8192.bin</code> dans le dossier lu par les EPROM (<code>circuit\0\</code> pour le projet de <code>circuit\compat\</code>), en remplaçant l'ancien.</li>
+        <li>Copiez <code>feu_pharmacie_8192.bin</code> dans le dossier indiqué par la propriété <b>Image File</b> des EPROM (<code>..\0\</code> par rapport au projet Proteus), en remplaçant l'ancien.</li>
         <li>Ouvrez le projet Proteus et lancez la simulation : les 4 EPROM relisent le fichier à chaque démarrage.</li>
         <li>L'animation dure au plus 256 images de 32 ms (8,19 s), puis recommence.</li>
       </ol>
