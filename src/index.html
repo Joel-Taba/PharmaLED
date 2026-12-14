@@ -201,6 +201,12 @@
         <div class="rangee"><button class="btn principal pleine" id="placerEmoji">Ajouter au scénario</button></div>
       </div>
     </div>
+    <div class="carte" id="carteMesVisuels">
+      <div class="titre-carte"><h3>Mes visuels</h3><span class="aide">un clic reprend le visuel pour une nouvelle scène</span></div>
+      <p class="explication">Chaque visuel ajouté au scénario est gardé ici, dans ce navigateur seulement. La sauvegarde sûre reste « Enregistrer le projet » (.json), à l'étape Exporter.</p>
+      <div class="galerie-visuels" id="galerieMesVisuels"></div>
+      <p class="vide" id="mesVisuelsVide">Aucun visuel pour l'instant : ceux que vous ajouterez au scénario apparaîtront ici.</p>
+    </div>
   </section>
 
   <!-- ================= 2. SCÉNARIO ================= -->
@@ -210,6 +216,12 @@
       <h3>Scénarios d'exemple</h3>
       <p class="explication">Un clic charge le scénario et lance son aperçu. Vous pouvez ensuite le modifier.</p>
       <div class="galerie-scenarios" id="galerieScenarios"></div>
+    </div>
+    <div class="panneau" id="carteMesScenarios">
+      <div class="titre-carte"><h3>Mes scénarios</h3><button class="btn" id="enregistrerMonScenario" type="button">Enregistrer dans Mes scénarios</button></div>
+      <p class="explication">Un clic charge le scénario. Mes scénarios restent dans ce navigateur seulement : la sauvegarde sûre est « Enregistrer le projet » (.json), à l'étape Exporter.</p>
+      <div class="galerie-scenarios" id="galerieMesScenarios"></div>
+      <p class="vide" id="mesScenariosVide">Aucun scénario enregistré pour l'instant.</p>
     </div>
     <div class="panneau composition">
       <div class="colonne-scenes">
@@ -245,13 +257,18 @@
           <span class="quoi" id="exportQuoi"></span>
           <span class="nom" id="exportNom"></span>
           <span class="duree" id="exportDuree"></span>
-          <button class="btn principal grand" id="telechargerUnique">Télécharger feu_pharmacie_8192.bin</button>
+          <div class="rangee envoi">
+            <button class="btn principal grand" id="envoyerProteus" type="button" title="Écrit feu_pharmacie_8192.bin dans le dossier « 0 » du projet Proteus, en remplaçant l'ancien">Envoyer vers Proteus</button>
+            <button class="btn" id="telechargerUnique" type="button">Télécharger feu_pharmacie_8192.bin</button>
+          </div>
+          <p class="envoi-dossier" id="envoiDossier" aria-live="polite"></p>
+          <div class="rangee"><button class="btn" id="changerDossier" type="button" hidden>Changer de dossier</button></div>
         </div>
       </div>
       <div class="verif" id="verif" role="status"></div>
       <h3 class="sous-titre-carte">Charger le fichier dans Proteus</h3>
       <ol class="marche">
-        <li>Copiez <code>feu_pharmacie_8192.bin</code> dans le dossier indiqué par la propriété <b>Image File</b> des EPROM (<code>..\0\</code> par rapport au projet Proteus), en remplaçant l'ancien.</li>
+        <li>Cliquez « Envoyer vers Proteus » : le fichier est écrit dans le dossier <code>0</code> du projet (celui de la propriété <b>Image File</b> des EPROM, <code>..\0\</code>), en remplaçant l'ancien. Sans Edge ni Chrome : « Télécharger », puis copiez le fichier dans ce dossier.</li>
         <li>Ouvrez le projet Proteus et lancez la simulation : les 4 EPROM relisent le fichier à chaque démarrage.</li>
         <li>L'animation dure au plus 256 images de 32 ms (8,19 s), puis recommence.</li>
       </ol>
@@ -300,6 +317,15 @@
     <button class="btn" id="ajoutRemplacer" type="button">Remplacer le scénario</button>
     <button class="btn tertiaire" id="ajoutAnnuler" type="button">Annuler</button>
   </div>
+</dialog>
+
+<dialog id="dialogueNom" aria-labelledby="dialogueNomTitre">
+  <h3 id="dialogueNomTitre">Enregistrer dans Mes scénarios</h3>
+  <form id="formNom">
+    <label class="champ">Nom du scénario <input type="text" id="saisieNom" maxlength="40" autocomplete="off"></label>
+    <p class="erreur-nom" id="erreurNom" hidden></p>
+    <div class="rangee" style="margin-top:16px"><button class="btn principal" type="submit" id="nomValider">Enregistrer</button><button class="btn tertiaire" type="button" id="nomAnnuler">Annuler</button></div>
+  </form>
 </dialog>
 
 <script>/*CORE*/</script>

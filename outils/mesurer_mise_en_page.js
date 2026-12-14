@@ -54,8 +54,22 @@ const MESURE = `(async () => {
   const res = { largeur: document.documentElement.clientWidth };
   const entete = document.querySelector('header');
   res.entete = { hauteur: Math.round(entete.getBoundingClientRect().height), fixe: getComputedStyle(entete).position === 'sticky' };
-  // scène longue en « Ajuster » : mention « jouée … » sous la durée
+  // textes coupés : libellés tronqués, et listes dont une option ne tient pas dans la largeur
+  const mesureur = document.createElement('canvas').getContext('2d');
+  const listeCoupee = s => { const st = getComputedStyle(s); mesureur.font = st.font;
+    const dispo = s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - 18;   // 18 px : la flèche
+    return [...s.options].some(o => mesureur.measureText(o.text).width > dispo); };
+  const coupesVisibles = page => [...document.querySelectorAll('.carte-scenario .desc, .carte-scenario b, .carte-effet b, .carte-effet small, .mon-visuel small')]
+    .filter(d => d.offsetParent && (d.scrollWidth > d.clientWidth + 1 || getComputedStyle(d).textOverflow === 'ellipsis'))
+    .concat([...document.querySelectorAll('.carte-effet select')].filter(s => s.offsetParent && listeCoupee(s)))
+    .map(e => page + ' : ' + e.tagName.toLowerCase() + ' « ' + (e.tagName === 'SELECT' ? [...e.options].map(o => o.text).join(' / ') : e.textContent).slice(0, 40) + ' »');
+  // Mes scénarios et Mes visuels remplis (profil temporaire du navigateur, effacé à la fin)
   await aller('animation');
+  etat.scenario.scenes = []; app.rafraichir();
+  app.ajouterScenes([P.nouvelleScene(P.visuelMotif(croix, 'Croix de garde du samedi'), 'spirale', { images: 64 })], 'essai');
+  localStorage.removeItem('pharmaled.mesScenarios.v1');            // pas de « remplacer ? » d'une largeur à l'autre
+  app.enregistrerMonScenario('Garde du samedi soir, version longue');
+  // scène longue en « Ajuster » : mention « jouée … » sous la durée
   etat.scenario.scenes = [P.nouvelleScene(P.visuelMotif(croix, 'Croix'), 'construction', { images: 161 })];
   etat.scenario.fin = 'ajuster'; app.rafraichir(); await pause(100);
   const li = document.querySelector('.scene'), commandes = [...li.querySelectorAll('.scene-reglages select, .scene-reglages .btn-effet')].map(e => e.getBoundingClientRect());
@@ -81,8 +95,7 @@ const MESURE = `(async () => {
   res.barre = Math.round(barre.width);
   const et = [...document.querySelectorAll('#budgetGraduations span')].filter(s => getComputedStyle(s).color !== 'rgba(0, 0, 0, 0)').map(s => s.getBoundingClientRect());
   res.graduations = et.filter((r, i) => i && r.left < et[i - 1].right - 1).length;
-  const coupes = [...document.querySelectorAll('.carte-scenario .desc, .carte-effet b, .carte-effet small')].filter(d => d.offsetParent && (d.scrollWidth > d.clientWidth + 1 || getComputedStyle(d).textOverflow === 'ellipsis'));
-  res.textesCoupes = coupes.length;
+  res.coupes = coupesVisibles('scénario');
   // galerie d'effets (étape Créer) : animée seulement quand elle est visible
   await aller('creation');
   app.exemple('croix'); await pause(900);
@@ -98,7 +111,7 @@ const MESURE = `(async () => {
   for (const page of ['creation', 'animation', 'export']) {
     await aller(page);
     const w = document.documentElement.clientWidth;
-    if (page !== 'animation') res.petits.push(...petits(page));
+    if (page !== 'animation') { res.petits.push(...petits(page)); res.coupes.push(...coupesVisibles(page)); }
     res.defilement[page] = document.documentElement.scrollWidth > w
       ? [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > w + 1 && getComputedStyle(e).position !== 'fixed'; })
         .filter(e => ![...e.querySelectorAll('*')].some(f => f.getBoundingClientRect().right > w + 1)).slice(0, 4)
@@ -119,7 +132,12 @@ const MESURE = `(async () => {
   const ws = new WebSocket(cible.webSocketDebuggerUrl);
   await new Promise(r => ws.addEventListener('open', r));
   let id = 0; const attente = {};
-  ws.addEventListener('message', m => { const d = JSON.parse(m.data); if (d.id && attente[d.id]) { attente[d.id](d); delete attente[d.id]; } });
+  const dialogues = [];                            // une boîte de dialogue bloquerait la page : on la refuse et on la signale
+  ws.addEventListener('message', m => {
+    const d = JSON.parse(m.data);
+    if (d.method === 'Page.javascriptDialogOpening') { dialogues.push(d.params.message); ws.send(JSON.stringify({ id: ++id, method: 'Page.handleJavaScriptDialog', params: { accept: false } })); }
+    if (d.id && attente[d.id]) { attente[d.id](d); delete attente[d.id]; }
+  });
   const cmd = (method, params = {}) => new Promise(r => { const n = ++id; attente[n] = r; ws.send(JSON.stringify({ id: n, method, params })); });
   await cmd('Page.enable'); await cmd('Runtime.enable');
   fs.mkdirSync(captures, { recursive: true });
@@ -146,11 +164,11 @@ const MESURE = `(async () => {
     fs.writeFileSync(path.join(captures, `creer-${l}.png`), Buffer.from(creer.result.data, 'base64'));
     const pages = Object.entries(m.defilement).filter(([, f]) => f.length);
     const g = m.galerie, c = m.calque;
-    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.textesCoupes} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${m.petits.length} | ${c.ouvert ? 'ouvert' : 'fermé'}, ${c.debords} débord, ${c.recouvrements} recouvrement${c.defilement ? ', défilement' : ''} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée |`);
+    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.coupes.length} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${m.petits.length} | ${c.ouvert ? 'ouvert' : 'fermé'}, ${c.debords} débord, ${c.recouvrements} recouvrement${c.defilement ? ', défilement' : ''} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée |`);
     if (m.recouvrement) defauts.push(`${l} px : la commande d'effet recouvre la durée (${m.recouvrement} px²)`);
     for (const [p, f] of pages) defauts.push(`${l} px : défilement horizontal sur la page ${p} (${f.join(', ')})`);
     if (m.graduations) defauts.push(`${l} px : ${m.graduations} graduation(s) chevauchée(s)`);
-    if (m.textesCoupes) defauts.push(`${l} px : ${m.textesCoupes} texte(s) coupé(s)`);
+    if (m.coupes.length) defauts.push(`${l} px : texte(s) ou liste(s) coupé(s) (${[...new Set(m.coupes)].slice(0, 4).join(', ')})`);
     if (l < 560 && m.blocRouge !== 'sous la barre') defauts.push(`${l} px : le bloc rouge devrait être sous la barre`);
     if (l < 560 && m.entete.fixe) defauts.push(`${l} px : l'en-tête ne devrait pas rester fixe`);
     if (g.cartes !== g.attendues || g.recouvrements) defauts.push(`${l} px : galerie d'effets (${g.cartes} cartes sur ${g.attendues}, ${g.recouvrements} recouvrement)`);
@@ -162,6 +180,7 @@ const MESURE = `(async () => {
   console.log('| Largeur | Recouvrement (px²) | Défilement horizontal | Bloc rouge | Graduations chevauchées | Textes coupés | En-tête | Textes < 13 px | Panneau du calque | Galerie d\'effets |');
   console.log('|---|---|---|---|---|---|---|---|---|---|');
   lignes.forEach(l => console.log(l));
+  for (const msg of dialogues) defauts.push(`boîte de dialogue inattendue : « ${msg} »`);
   console.log(defauts.length ? `\n${defauts.length} défaut(s) :\n- ${defauts.join('\n- ')}` : '\nAucun défaut.');
   process.exitCode = defauts.length ? 1 : 0;
   ws.close();

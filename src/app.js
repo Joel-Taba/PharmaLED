@@ -288,6 +288,147 @@ function chargerExemple(e) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Mes scénarios et Mes visuels : gardés dans CE navigateur            */
+/* (localStorage). La sauvegarde sûre reste « Enregistrer le projet ». */
+/* Clés versionnées : un futur format prendra une nouvelle clé.        */
+/* ------------------------------------------------------------------ */
+const CLE_MES_SCENARIOS = 'pharmaled.mesScenarios.v1', CLE_MES_VISUELS = 'pharmaled.mesVisuels.v1', MAX_VISUELS = 24;
+function lireListe(cle) {
+  try { const l = JSON.parse(localStorage.getItem(cle) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+}
+function ecrireListe(cle, liste) {
+  try { localStorage.setItem(cle, JSON.stringify(liste)); return true; }
+  catch (e) { toast('Ce navigateur refuse d\'enregistrer (stockage plein ou désactivé) : utilisez « Enregistrer le projet » (.json).'); return false; }
+}
+const mesScenarios = () => lireListe(CLE_MES_SCENARIOS).filter(m => m && typeof m.nom === 'string' && m.scenario);
+const MIEN = 'mien:';                              // etat.exemple d'un scénario chargé depuis Mes scénarios
+function afficherMesScenarios() {
+  const z = $('galerieMesScenarios'), liste = mesScenarios(); z.innerHTML = '';
+  $('mesScenariosVide').hidden = liste.length > 0;
+  liste.forEach((m, i) => {
+    let sc; try { sc = P.scenarioDepuisDonnees(m.scenario); } catch (e) { return; }
+    const d = P.deroulerScenario(sc), choisi = etat.exemple === MIEN + m.nom && !modifie();
+    const bloc = document.createElement('div'); bloc.className = 'mon-scenario';
+    bloc.innerHTML = `<button type="button" class="carte-scenario${choisi ? ' choisi' : ''}" aria-pressed="${choisi}"><canvas width="64" height="64"></canvas><span class="texte"><b></b><span class="etiquette-choix">${icone('valide')}Sélectionné</span><small class="duree"></small></span></button>`
+      + '<div class="actions-mien"><button type="button" class="btn" data-a="renommer">Renommer</button><button type="button" class="btn danger" data-a="supprimer">Supprimer</button></div>';
+    bloc.querySelector('b').textContent = m.nom;
+    bloc.querySelector('.duree').textContent = P.decrireDeroule(d);
+    dessinerMiniature(bloc.querySelector('canvas'), imageRepresentative(d.images.slice(0, Math.max(1, d.longueur))));
+    bloc.querySelector('.carte-scenario').onclick = () => chargerMonScenario(i);
+    bloc.querySelector('[data-a="renommer"]').onclick = () => demanderNom('Renommer le scénario', 'Renommer', m.nom, nom => renommerMonScenario(i, nom));
+    bloc.querySelector('[data-a="supprimer"]').onclick = () => supprimerMonScenario(i);
+    z.appendChild(bloc);
+  });
+}
+function enregistrerMonScenario(nom) {
+  nom = String(nom || '').trim().slice(0, 40);
+  if (!nom) return false;
+  const liste = mesScenarios(), i = liste.findIndex(m => m.nom === nom);
+  if (i >= 0 && !confirm(`« ${nom} » existe déjà dans Mes scénarios. Le remplacer par le scénario en cours ?`)) return false;
+  const m = { nom, date: new Date().toISOString(), scenario: P.serialiserScenario(Object.assign({}, etat.scenario, { nom })) };
+  if (i >= 0) liste[i] = m; else liste.unshift(m);
+  if (!ecrireListe(CLE_MES_SCENARIOS, liste)) return false;
+  etat.scenario.nom = nom; etat.exemple = MIEN + nom; etat.origine = empreinte(etat.scenario);
+  sauverLocal(); afficherExemples(); afficherMesScenarios(); afficherExport();
+  toast(`« ${nom} » enregistré dans Mes scénarios, dans ce navigateur. Pour le garder à coup sûr : « Enregistrer le projet » (.json).`);
+  return true;
+}
+function chargerMonScenario(i) {
+  const m = mesScenarios()[i]; if (!m) return;
+  if (etat.exemple !== MIEN + m.nom && !confirmerRemplacement(`« ${m.nom} »`)) return;
+  arreter(); definirScenario(P.scenarioDepuisDonnees(m.scenario), MIEN + m.nom); toutRafraichir();
+  montrerApercu();
+  toast(`Scénario chargé : ${m.nom} — ${P.decrireDeroule(P.deroulerScenario(etat.scenario))}`);
+}
+function renommerMonScenario(i, nom) {
+  nom = String(nom || '').trim().slice(0, 40);
+  const liste = mesScenarios(), m = liste[i];
+  if (!m || !nom || nom === m.nom) return false;
+  if (liste.some(x => x.nom === nom)) { toast(`« ${nom} » existe déjà dans Mes scénarios : choisissez un autre nom.`); return false; }
+  const ancien = m.nom; m.nom = nom; m.scenario = Object.assign({}, m.scenario, { nom });
+  if (!ecrireListe(CLE_MES_SCENARIOS, liste)) return false;
+  if (etat.exemple === MIEN + ancien) { const pareil = !modifie(); etat.exemple = MIEN + nom; etat.scenario.nom = nom; if (pareil) etat.origine = empreinte(etat.scenario); sauverLocal(); afficherExport(); }
+  afficherMesScenarios(); toast(`« ${ancien} » renommé « ${nom} »`);
+  return true;
+}
+function supprimerMonScenario(i) {
+  const liste = mesScenarios(), m = liste[i]; if (!m) return false;
+  if (!confirm(`Supprimer « ${m.nom} » de Mes scénarios ? Il ne pourra pas être récupéré (sauf s'il a été enregistré comme projet .json).`)) return false;
+  liste.splice(i, 1);
+  if (!ecrireListe(CLE_MES_SCENARIOS, liste)) return false;
+  if (etat.exemple === MIEN + m.nom) etat.exemple = null;
+  afficherMesScenarios(); toast(`« ${m.nom} » supprimé de Mes scénarios. Le scénario en cours n'a pas changé.`);
+  return true;
+}
+/* Fenêtre « nom » (enregistrer, renommer). */
+let actionNom = null;
+function demanderNom(titre, bouton, valeur, action) {
+  actionNom = action;
+  $('dialogueNomTitre').textContent = titre; $('nomValider').textContent = bouton;
+  $('saisieNom').value = valeur || ''; $('erreurNom').hidden = true;
+  const d = $('dialogueNom'); if (d.showModal && !d.open) d.showModal();
+  $('saisieNom').focus();
+}
+function fermerNom() { actionNom = null; const d = $('dialogueNom'); if (d.open && d.close) d.close(); }
+$('formNom').onsubmit = e => {
+  e.preventDefault();
+  const nom = String($('saisieNom').value).trim();
+  if (!nom) { $('erreurNom').textContent = 'Donnez un nom au scénario.'; $('erreurNom').hidden = false; return; }
+  const a = actionNom; fermerNom(); if (a) a(nom);
+};
+$('nomAnnuler').onclick = fermerNom;
+$('enregistrerMonScenario').onclick = () => {
+  if (!etat.scenario.scenes.length) return toast('Le scénario est vide : rien à enregistrer.');
+  const nom = etat.exemple && etat.exemple.startsWith(MIEN) ? etat.exemple.slice(MIEN.length) : (etat.scenario.nom && etat.scenario.nom !== 'Scénario' ? etat.scenario.nom : '');
+  demanderNom('Enregistrer dans Mes scénarios', 'Enregistrer', nom, enregistrerMonScenario);
+};
+
+/* Mes visuels : chaque motif ajouté au scénario, du plus récent au plus ancien (24 au plus). */
+const mesVisuels = () => lireListe(CLE_MES_VISUELS).filter(v => v && typeof v.grille === 'string' && v.grille.length === 64);
+function garderVisuels(scenes) {
+  const liste = mesVisuels();
+  for (const s of scenes) if (s.visuel && s.visuel.type === 'motif') {
+    const hex = P.versHex(s.visuel.grille), i = liste.findIndex(v => v.grille === hex);
+    if (i >= 0) liste.splice(i, 1);
+    liste.unshift({ nom: s.visuel.nom || 'Visuel', grille: hex });
+  }
+  if (ecrireListe(CLE_MES_VISUELS, liste.slice(0, MAX_VISUELS))) afficherMesVisuels();
+}
+function afficherMesVisuels() {
+  const z = $('galerieMesVisuels'), liste = mesVisuels(); z.innerHTML = '';
+  $('mesVisuelsVide').hidden = liste.length > 0;
+  liste.forEach((v, i) => {
+    const bloc = document.createElement('div'); bloc.className = 'mon-visuel';
+    bloc.innerHTML = `<button type="button" class="reprendre"><canvas width="48" height="48"></canvas><small></small></button><button type="button" class="retirer" aria-label="Retirer de Mes visuels" title="Retirer de Mes visuels">${icone('fermer')}</button>`;
+    bloc.querySelector('small').textContent = v.nom;
+    bloc.querySelector('.reprendre').title = `Reprendre « ${v.nom} »`;
+    dessinerMiniature(bloc.querySelector('canvas'), P.depuisHex(v.grille));
+    bloc.querySelector('.reprendre').onclick = () => reprendreVisuel(i);
+    bloc.querySelector('.retirer').onclick = () => retirerVisuel(i);
+    z.appendChild(bloc);
+  });
+}
+function reprendreVisuel(i) {
+  const v = mesVisuels()[i]; if (!v) return;
+  if (etat.onglet !== 'image') changerOnglet('image');
+  clearTimeout(minuterieAnalyse);                  // une analyse en attente ne doit pas remplacer le visuel repris
+  const grille = P.depuisHex(v.grille);
+  etat.image = { nom: v.nom, repris: true };
+  etat.resultat = { grille, leds: P.compte(grille), fidelite: null };
+  $('genererAnim').disabled = false;
+  $('constat').textContent = `Visuel « ${v.nom} » repris de Mes visuels : ${etat.resultat.leds} LED allumées. Choisissez un effet, puis « Ajouter au scénario ».`;
+  demarrerApercu();
+  toast(`Visuel « ${v.nom} » repris : choisissez un effet, puis « Ajouter au scénario »`);
+}
+function retirerVisuel(i) {
+  const liste = mesVisuels(), v = liste[i]; if (!v) return false;
+  if (!confirm(`Retirer « ${v.nom} » de Mes visuels ? Les scènes du scénario qui l'utilisent ne changent pas.`)) return false;
+  liste.splice(i, 1);
+  if (ecrireListe(CLE_MES_VISUELS, liste)) { afficherMesVisuels(); toast(`« ${v.nom} » retiré de Mes visuels`); }
+  return true;
+}
+
+/* ------------------------------------------------------------------ */
 /* Liste des scènes                                                    */
 /* ------------------------------------------------------------------ */
 const versSecondes = n => (n * P.DUREE_IMAGE_MS / 1000).toFixed(2);
@@ -387,7 +528,7 @@ function afficherEffetsScene() {
   creerGalerieEffets($('galerieEffetsScene'), {
     role, grille: s.visuel.grille, restant: Infinity, trop: (effet, parametres) => tropScene(i, sceneAvec(s, role, effet, parametres)),
     duree: (effet, parametres) => P.partiesScene(sceneAvec(s, role, effet, parametres))[role === 'sortie' ? 'sortie' : 'entree'],
-    choisi: actuel ? actuel.effet : null, fois: p.fois || 3, modeRotation: p.mode || 'quarts', onChoix: choisirEffetScene,
+    choisi: actuel ? actuel.effet : null, parametresDe: effet => (actuel && actuel.effet === effet ? p : {}), onChoix: choisirEffetScene,
   });
 }
 /* Images de trop qu'apporterait la scène i remplacée par « sc » : 0 si elle tient dans le budget,
@@ -519,7 +660,7 @@ function ajouterScenes(scenes, libelle) {
   appliquerAjout(scenes, libelle, 'ajouter');
 }
 function appliquerAjout(scenes, libelle, mode) {
-  arreter(); memoriser();
+  arreter(); memoriser(); garderVisuels(scenes);
   if (mode === 'remplacer') etat.scenario.scenes = scenes.slice(); else etat.scenario.scenes.push(...scenes);
   let message = mode === 'remplacer' ? `Scénario remplacé par : ${libelle}` : `Ajouté au scénario : ${libelle}`;
   if (mode === 'ajuster') {
@@ -574,7 +715,7 @@ function choisirFin(k) {
 $('passerAjuster').onclick = () => choisirFin('ajuster');
 function apresModification() {
   if (etat.resultat) afficherEffetsCreer();             // le coût des effets dépend du budget restant
-  afficherScenes(); afficherBudget(); afficherFin(); afficherExemples(); afficherExport(); verifier(); sauverLocal();
+  afficherScenes(); afficherBudget(); afficherFin(); afficherExemples(); afficherMesScenarios(); afficherExport(); verifier(); sauverLocal();
   if (etat.lecture) lancerLecture(); else allerImage(etat.imageAffichee || 0);
 }
 
@@ -668,7 +809,7 @@ document.addEventListener('paste', e => {
 
 let minuterieAnalyse = null;
 function analyser() {
-  if (!etat.image) return;
+  if (!etat.image || etat.image.repris) return;      // visuel repris de Mes visuels : rien à analyser
   clearTimeout(minuterieAnalyse);
   minuterieAnalyse = setTimeout(() => {
     etat.resultat = P.analyserImage(etat.image, etat.options);
@@ -761,13 +902,25 @@ function texteCout(n, restant) {
   return { cout: `${sec(n)} s · ${n} images`, depasse: trop > 0 ? `dépasse de ${sec(trop)} s` : '' };
 }
 /* Nom d'un effet avec ses réglages : « Clignotement × 3 », « Rotation (en continu) ». */
+/* Réglages qui se font sur la carte d'un effet (liste de choix). */
+const REGLAGES_CARTE = {
+  rotation: { cle: 'mode', titre: 'Par quarts de tour, ou en continu', options: [['quarts', 'Quarts'], ['continu', 'Continu']] },
+  quarts: { cle: 'mode', titre: 'Cumulatif : les quarts s\'ajoutent. Tourniquet : un quart à la fois. Moitiés : gauche, droite, haut, bas.',
+    options: [['cumulatif', 'Cumulatif'], ['tourniquet', 'Tourniquet'], ['moities', 'Moitiés']] },
+  spirale: { cle: 'sens', titre: 'Du bord vers le centre, ou du centre vers le bord', options: [['centre', 'Vers le centre'], ['dehors', 'Depuis le centre']] },
+};
+const NOMS_REGLAGES = { rotation: { quarts: 'par quarts', continu: 'en continu' }, quarts: { cumulatif: 'cumulatif', tourniquet: 'tourniquet', moities: 'moitiés' },
+  spirale: { centre: 'vers le centre', dehors: 'depuis le centre' } };
+/* Nom d'un effet avec ses réglages : « Clignotement × 3 », « Rotation (en continu) », « Quarts (tourniquet) ». */
 function nomEffetDe(effet, p = {}) {
   if (!effet) return 'aucune';
-  return P.EFFETS[effet].nom + (effet === 'clignotement' ? ` × ${p.fois || 3}` : effet === 'rotation' ? (p.mode === 'continu' ? ' (en continu)' : ' (par quarts)') : '');
+  const q = P.parametresEffet(effet, p), r = REGLAGES_CARTE[effet];
+  return P.EFFETS[effet].nom + (effet === 'clignotement' ? ` × ${q.fois}` : r ? ` (${NOMS_REGLAGES[effet][q[r.cle]]})` : '');
 }
 /* Construit la galerie dans « conteneur ». o : { role ('entree' | 'sortie'), grille,
- * duree(effet, parametres) -> images, restant (images libres), choisi (effet ou null), fois,
- * modeRotation, onChoix(effet ou null, parametres, depuisReglage) }.
+ * duree(effet, parametres) -> images, restant (images libres), trop(effet, parametres) -> images
+ * de trop (facultatif), choisi (effet ou null), parametresDe(effet) -> réglages en cours de
+ * l'effet, onChoix(effet ou null, parametres, depuisReglage) }.
  * En sortie, les aperçus jouent l'effet comme il sera joué (à l'envers pour une apparition), et la
  * première carte est « Aucune sortie ». Les effets sans sens dans le rôle ne sont pas proposés. */
 function creerGalerieEffets(conteneur, o) {
@@ -776,7 +929,7 @@ function creerGalerieEffets(conteneur, o) {
   conteneur.innerHTML = ''; g.cartes = [];
   const role = o.role || 'entree';
   for (const effet of (role === 'sortie' ? [null] : []).concat(P.effetsPourRole(role))) {
-    const parametres = effet === 'clignotement' ? { fois: o.fois || 3 } : effet === 'rotation' ? { mode: o.modeRotation || 'quarts' } : {};
+    const parametres = effet ? P.parametresEffet(effet, o.parametresDe ? o.parametresDe(effet) : {}) : {};
     const choisi = effet === o.choisi;
     const carte = document.createElement('div');
     carte.className = 'carte-effet' + (choisi ? ' choisi' : '');
@@ -791,10 +944,10 @@ function creerGalerieEffets(conteneur, o) {
       const n = o.duree(effet, parametres), cout = texteCout(n, o.restant);
       images = role === 'sortie' ? P.imagesSortie(o.grille, effet, n, parametres) : P.imagesEffet(o.grille, effet, n, parametres);
       // nom court sur la carte, nom complet en bulle d'aide ; en sortie, la façon de jouer sur une 2e ligne
-      const mode = role === 'sortie' ? P.EFFETS[effet].sortie : null;
-      const sens = mode === 'inverse' ? 'à l\'envers' : mode === 'fin' ? 'sort à gauche' : '';
-      carte.querySelector('b').textContent = P.EFFETS[effet].court;
-      carte.title = mode === 'fin' ? `${P.EFFETS[effet].court} : le motif part de sa place et sort à gauche` : nomEffetDe(effet, parametres) + (mode === 'inverse' ? ', joué à l\'envers' : '');
+      const def = P.EFFETS[effet], mode = role === 'sortie' ? P.modeSortie(effet, parametres) : null;
+      const sens = mode === 'inverse' ? 'à l\'envers' : mode === 'propre' ? def.sens : '';
+      carte.querySelector('b').textContent = def.court;
+      carte.title = nomEffetDe(effet, parametres) + (def.aide ? `. ${def.aide}` : '') + (mode === 'inverse' ? '. En sortie, joué à l\'envers' : mode === 'propre' ? `. En sortie : ${def.sens}` : '');
       const ligneSens = carte.querySelector('.sens'); ligneSens.textContent = sens; ligneSens.hidden = !sens;
       carte.querySelector('.cout').textContent = cout.cout;
       const trop = o.trop ? o.trop(effet, parametres) : 0;
@@ -810,13 +963,14 @@ function creerGalerieEffets(conteneur, o) {
         inp.onchange = () => o.onChoix('clignotement', { fois: Math.max(1, Math.min(20, Math.round(+inp.value) || 1)) }, true);
         carte.appendChild(l);
       }
-      if (effet === 'rotation') {                  // par quarts de tour ou en continu
-        const l = document.createElement('label'); l.className = 'reglage-carte';
-        l.title = 'Par quarts de tour, ou en continu';
-        l.innerHTML = '<select aria-label="Rotation par quarts de tour ou en continu"><option value="quarts">Quarts</option><option value="continu">Continu</option></select>';
-        const sel = l.querySelector('select'); sel.value = parametres.mode;
-        sel.onchange = () => o.onChoix('rotation', { mode: sel.value }, true);
-        carte.appendChild(l);
+      const reglage = REGLAGES_CARTE[effet];
+      if (reglage) {                               // rotation, quarts, spirale : une liste sur la carte
+        const l = document.createElement('label'); l.className = 'reglage-carte'; l.title = reglage.titre;
+        const sel = document.createElement('select'); sel.setAttribute('aria-label', `${def.court} : ${reglage.titre}`);
+        for (const [v, texte] of reglage.options) sel.add(new Option(texte, v));
+        sel.value = parametres[reglage.cle];
+        sel.onchange = () => o.onChoix(effet, { [reglage.cle]: sel.value }, true);
+        l.appendChild(sel); carte.appendChild(l);
       }
     }
     const choisir = () => o.onChoix(effet, parametres, false);
@@ -831,19 +985,19 @@ function creerGalerieEffets(conteneur, o) {
 }
 
 /* Étape Créer : l'effet de la scène qui sera ajoutée, choisi dans la galerie. */
-etat.effetCreer = 'construction'; etat.foisCreer = 3; etat.modeRotationCreer = 'quarts';
-const parametresCreer = () => (etat.effetCreer === 'clignotement' ? { fois: etat.foisCreer } : etat.effetCreer === 'rotation' ? { mode: etat.modeRotationCreer } : {});
+etat.effetCreer = 'construction'; etat.reglagesCreer = {};          // réglages choisis sur les cartes, par effet
+const parametresCreer = () => P.parametresEffet(etat.effetCreer, etat.reglagesCreer[etat.effetCreer]);
 const dureeCreer = (effet, parametres) => Math.max(P.minimumEffet(effet, parametres), P.EFFETS[effet].defaut);
 const nomEffetCreer = () => nomEffetDe(etat.effetCreer, parametresCreer());
 function afficherEffetsCreer() {
   const r = etat.resultat; if (!r) return;
   creerGalerieEffets($('galerieEffets'), {
     role: 'entree', grille: r.grille, duree: dureeCreer, restant: P.IMAGES_MAX - P.longueurScenario(etat.scenario),
-    choisi: etat.effetCreer, fois: etat.foisCreer, modeRotation: etat.modeRotationCreer, onChoix: choisirEffetCreer,
+    choisi: etat.effetCreer, parametresDe: effet => etat.reglagesCreer[effet] || {}, onChoix: choisirEffetCreer,
   });
 }
 function choisirEffetCreer(effet, parametres = {}) {
-  etat.effetCreer = effet; if (parametres.fois) etat.foisCreer = parametres.fois; if (parametres.mode) etat.modeRotationCreer = parametres.mode;
+  etat.effetCreer = effet; etat.reglagesCreer[effet] = Object.assign({}, etat.reglagesCreer[effet], parametres);
   demarrerApercu();
 }
 
@@ -1155,7 +1309,7 @@ function verifier() {
   const d = P.deroulerScenario(etat.scenario);
   const err = P.verifierFichierUnique(P.construireFichierUnique(d.images, etat.reglages), d.images, etat.reglages);
   const valide = orientationValidee(etat.reglages), v = $('verif');
-  $('telechargerUnique').disabled = !!err;
+  $('telechargerUnique').disabled = !!err; $('envoyerProteus').disabled = !!err;
   if (err) {
     v.className = 'verif ko';
     v.innerHTML = `<ul><li class="erreur">${icone('erreur')}<span><b>Export bloqué.</b> ${err} image(s) ne se relisent pas à l'identique : le fichier serait faux.</span></li></ul>`;
@@ -1183,14 +1337,96 @@ function telecharger(nom, donnees, type = 'application/octet-stream') {
   const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
 }
-$('telechargerUnique').onclick = () => {
+const NOM_BIN = 'feu_pharmacie_8192.bin';
+/* Le fichier à exporter, relu et vérifié ; null (avec un message) s'il ne se relit pas à l'identique. */
+function fichierExport() {
   const d = P.deroulerScenario(etat.scenario);
   const bin = P.construireFichierUnique(d.images, etat.reglages);
   const err = P.verifierFichierUnique(bin, d.images, etat.reglages);
-  if (err) return toast(`Export bloqué : ${err} image(s) ne se relisent pas à l'identique`);
-  telecharger('feu_pharmacie_8192.bin', bin);
-  toast(`feu_pharmacie_8192.bin téléchargé : ${etat.scenario.nom} — ${P.decrireDeroule(d)}`);
+  if (err) { toast(`Export bloqué : ${err} image(s) ne se relisent pas à l'identique`); return null; }
+  return { d, bin };
+}
+$('telechargerUnique').onclick = () => {
+  const f = fichierExport(); if (!f) return;
+  telecharger(NOM_BIN, f.bin);
+  toast(`${NOM_BIN} téléchargé : ${etat.scenario.nom} — ${P.decrireDeroule(f.d)}`);
 };
+
+/* « Envoyer vers Proteus » : écrit feu_pharmacie_8192.bin dans le dossier « 0 » du projet Proteus,
+ * choisi UNE fois (API File System Access d'Edge et de Chrome), en remplaçant le fichier (pas de
+ * « (1) »). La poignée du dossier est gardée dans IndexedDB ; le navigateur redemande l'autorisation
+ * d'écrire une fois par session. Sans l'API, ou si l'écriture est refusée : téléchargement. */
+const apiDossier = () => typeof window.showDirectoryPicker === 'function';
+function baseDossiers() {
+  return new Promise((ok, ko) => {
+    if (!window.indexedDB) return ko(new Error('IndexedDB absent'));
+    const q = indexedDB.open('pharmaled', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('poignees');
+    q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error);
+  });
+}
+async function lireDossierProteus() {
+  try {
+    const db = await baseDossiers();
+    return await new Promise(ok => { const q = db.transaction('poignees').objectStore('poignees').get('dossierProteus'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); });
+  } catch (e) { return null; }
+}
+async function garderDossierProteus(h) {
+  try {
+    const db = await baseDossiers();
+    await new Promise((ok, ko) => { const tx = db.transaction('poignees', 'readwrite'); tx.objectStore('poignees').put(h, 'dossierProteus'); tx.oncomplete = ok; tx.onerror = () => ko(tx.error); });
+    return true;
+  } catch (e) { return false; }
+}
+etat.dossierProteus = null;
+function afficherDossierProteus(phrase) {
+  const z = $('envoiDossier'), h = etat.dossierProteus;
+  $('envoyerProteus').hidden = !apiDossier(); $('changerDossier').hidden = !apiDossier() || !h;
+  if (phrase) { z.textContent = phrase; return; }
+  z.textContent = !apiDossier()
+    ? 'Ce navigateur ne permet pas d\'écrire directement dans un dossier (il faut Edge ou Chrome) : utilisez « Télécharger », puis copiez le fichier dans le dossier 0 du projet Proteus.'
+    : h ? `Dossier choisi : « ${h.name} »${h.name !== '0' ? ' (attention : le projet Proteus lit le dossier « 0 »)' : ''}. Chaque envoi y remplace ${NOM_BIN}.`
+      + (etat.dossierRetenu === false ? ' Ce navigateur ne peut pas le retenir : il sera redemandé à la prochaine ouverture.' : '')
+      : 'Au premier envoi, choisissez le dossier « 0 » du projet Proteus : il sera retenu pour les envois suivants.';
+}
+async function choisirDossierProteus() {
+  const h = await window.showDirectoryPicker({ id: 'pharmaled-proteus', mode: 'readwrite' });
+  etat.dossierProteus = h; etat.dossierRetenu = await garderDossierProteus(h); afficherDossierProteus();
+  return h;
+}
+async function ecrireDansDossier(h, octets) {
+  const opt = { mode: 'readwrite' };
+  if (h.queryPermission && await h.queryPermission(opt) !== 'granted' && (!h.requestPermission || await h.requestPermission(opt) !== 'granted'))
+    throw Object.assign(new Error('autorisation refusée'), { name: 'NotAllowedError' });
+  const f = await h.getFileHandle(NOM_BIN, { create: true }), w = await f.createWritable();   // createWritable : le fichier est remplacé
+  await w.write(octets); await w.close();
+}
+async function envoyerVersProteus() {
+  const f = fichierExport(); if (!f) return;
+  const repli = pourquoi => {
+    telecharger(NOM_BIN, f.bin);
+    const phrase = `${pourquoi} : le fichier a été téléchargé à la place. Copiez-le dans le dossier 0 du projet Proteus, en remplaçant l'ancien.`;
+    afficherDossierProteus(phrase); toast(phrase);
+  };
+  if (!apiDossier()) return repli('Ce navigateur ne permet pas d\'écrire directement dans un dossier');
+  let h = etat.dossierProteus;
+  try {
+    if (!h) h = await choisirDossierProteus();
+    await ecrireDansDossier(h, f.bin);
+    afficherDossierProteus();
+    toast(`${NOM_BIN} remplacé dans le dossier « ${h.name} » : ${etat.scenario.nom} — ${P.decrireDeroule(f.d)}. Relancez la simulation dans Proteus.`);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return toast('Aucun dossier choisi : rien n\'a été écrit.');
+    repli(`L'écriture dans le dossier a été refusée (${(e && e.name) || 'erreur'})`);
+  }
+}
+$('envoyerProteus').onclick = () => envoyerVersProteus();
+$('changerDossier').onclick = async () => {
+  try { const h = await choisirDossierProteus(); toast(`Dossier « ${h.name} » retenu pour « Envoyer vers Proteus »`); }
+  catch (e) { toast(e && e.name === 'AbortError' ? 'Dossier inchangé.' : `Le dossier n'a pas pu être choisi (${(e && e.name) || 'erreur'}).`); }
+};
+afficherDossierProteus();
+const dossierPret = lireDossierProteus().then(h => { if (h) { etat.dossierProteus = h; etat.dossierRetenu = true; afficherDossierProteus(); } });
 // fichiers de test pour Proteus (avec les réglages d'orientation en cours)
 [['testOrientation', 'test_orientation_8192.bin', P.fichierTestOrientation], ['testCompteur', 'test_compteur_8192.bin', P.fichierTestCompteur]]
   .forEach(([id, nom, fabrique]) => { $(id).onclick = () => { telecharger(nom, fabrique(etat.reglages)); toast(`${nom} téléchargé`); }; });
@@ -1300,7 +1536,7 @@ try {
     etat.origine = s.origine || empreinte(r.scenario); etat.exemple = s.exemple || null;
   } else definirScenario(copieScenario(T.exemples[0]), T.exemples[0].nom);
 } catch (e) { definirScenario(copieScenario(T.exemples[0]), T.exemples[0].nom); }
-toutRafraichir();
+toutRafraichir(); afficherMesScenarios(); afficherMesVisuels();
 // apercu vide
 dessinerLED($('vueLED').getContext('2d'), P.vide(), geometrie(17.75, 16));
 { const c = $('vueAnalyse').getContext('2d'); c.fillStyle = '#0a1015'; c.fillRect(0, 0, 300, 300); c.fillStyle = '#4b6273'; c.font = '13px sans-serif'; c.textAlign = 'center'; c.fillText('L\'analyse de l\'image apparaîtra ici', 150, 150); }
@@ -1323,5 +1559,7 @@ if (prm.get('demo')) {
   if (prm.get('anim') && P.EFFETS[prm.get('anim')]) setTimeout(() => { choisirEffetCreer(prm.get('anim')); $('genererAnim').click(); }, 400);
 }
 window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
-  choisirEffetCreer, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte, tropScene };   // pour les essais et la console
+  choisirEffetCreer, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte, tropScene,
+  enregistrerMonScenario, chargerMonScenario, renommerMonScenario, supprimerMonScenario, reprendreVisuel, retirerVisuel, mesScenarios, mesVisuels,
+  envoyerVersProteus, dossierPret, oublierDossier: () => { etat.dossierProteus = null; afficherDossierProteus(); } };   // pour les essais et la console
 })();

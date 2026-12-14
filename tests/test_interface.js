@@ -49,7 +49,7 @@ const differes = [], produits = [];
 let confirmations = 0;
 const location = { hash: '', search: '' };
 const contexte = {
-  document: documentFactice, window: {}, localStorage: { getItem: () => null, setItem: () => {} }, location,
+  document: documentFactice, window: {}, localStorage: { donnees: {}, getItem(k) { return k in this.donnees ? this.donnees[k] : null; }, setItem(k, v) { this.donnees[k] = String(v); } }, location,
   addEventListener: () => {}, URLSearchParams, performance: { now: () => 0 }, setInterval: () => 7, clearInterval: () => {},
   setTimeout: f => { differes.push(f); return 1; }, clearTimeout: () => {}, confirm: () => { confirmations++; return true; },
   console, Image: function () {}, TextEncoder, Blob: function (parts) { produits.push(Buffer.from(parts[0])); },
@@ -234,6 +234,77 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   elements.genererAnim.onclick();
   verifie('un ajout qui dépasse reprend le titre et les boutons de l\'ajout', String(elements.dialogueAjoutTitre.textContent) === 'Cet ajout ne tient pas dans le budget' && elements.ajoutRemplacer.hidden === false && elements.ajoutAjuster.disabled === false);
   elements.ajoutAnnuler.onclick();
+
+  console.log('Effets C3c sur les cartes (Créer)');
+  etat.scenario.scenes = []; app.rafraichir();
+  etat.resultat = { grille: exemples[0].scenes[0].visuel.grille, leds: 156, fidelite: null }; etat.image = { nom: 'Croix.png' };
+  app.choisirEffetCreer('quarts', { mode: 'cumulatif' });
+  verifie('Quarts : réglage « Cumulatif » repris dans le résumé', /^Quarts \(cumulatif\) : 64 images/.test(String(elements.resumeAnim.textContent)), String(elements.resumeAnim.textContent));
+  elements.genererAnim.onclick();
+  const q = etat.scenario.scenes[0];
+  verifie('« Ajouter au scénario » : scène Quarts cumulatif', q.effet === 'quarts' && q.parametres.mode === 'cumulatif' && q.images === 64, JSON.stringify(q.parametres));
+  app.choisirEffetCreer('spirale', { sens: 'dehors' }); app.choisirEffetCreer('quarts');
+  verifie('le réglage de chaque effet est gardé quand on change d\'effet', /^Quarts \(cumulatif\)/.test(String(elements.resumeAnim.textContent)));
+  app.choisirEffetCreer('spirale'); elements.genererAnim.onclick();
+  verifie('Spirale « Depuis le centre » ajoutée', etat.scenario.scenes[1].effet === 'spirale' && etat.scenario.scenes[1].parametres.sens === 'dehors');
+
+  console.log('Mes visuels');
+  verifie('le visuel ajouté est gardé dans Mes visuels (une seule fois)', app.mesVisuels().length === 1 && app.mesVisuels()[0].nom === 'Croix' && app.mesVisuels()[0].grille === P.versHex(exemples[0].scenes[0].visuel.grille), JSON.stringify(app.mesVisuels()));
+  verifie('stockage : clé versionnée pharmaled.mesVisuels.v1', 'pharmaled.mesVisuels.v1' in contexte.localStorage.donnees);
+  etat.resultat = null; etat.image = null;
+  app.reprendreVisuel(0);
+  verifie('un clic reprend le visuel : grille, bouton « Ajouter » actif, message', P.egal(etat.resultat.grille, exemples[0].scenes[0].visuel.grille) && elements.genererAnim.disabled === false
+    && /Visuel « Croix » repris/.test(message()), message());
+  app.choisirEffetCreer('zoom'); elements.genererAnim.onclick();
+  verifie('le visuel repris s\'ajoute au scénario avec l\'effet choisi', etat.scenario.scenes[2].effet === 'zoom' && etat.scenario.scenes[2].visuel.nom === 'Croix');
+  confirmations = 0; app.retirerVisuel(0);
+  verifie('retirer un visuel demande confirmation', confirmations === 1 && app.mesVisuels().length === 0);
+
+  console.log('Mes scénarios');
+  elements.enregistrerMonScenario.onclick();
+  verifie('« Enregistrer dans Mes scénarios » demande un nom', String(elements.dialogueNomTitre.textContent) === 'Enregistrer dans Mes scénarios');
+  elements.saisieNom.value = '   '; elements.formNom.onsubmit({ preventDefault() {} });
+  verifie('nom vide : refusé avec une explication', elements.erreurNom.hidden === false && app.mesScenarios().length === 0);
+  elements.saisieNom.value = 'Essai Denny'; elements.formNom.onsubmit({ preventDefault() {} });
+  verifie('enregistré sous son nom, message rappelant « Enregistrer le projet »', app.mesScenarios().length === 1 && app.mesScenarios()[0].nom === 'Essai Denny'
+    && /Enregistrer le projet/.test(message()) && 'pharmaled.mesScenarios.v1' in contexte.localStorage.donnees, message());
+  const imagesEnregistrees = P.deroulerScenario(etat.scenario).images;
+  confirmations = 0; app.enregistrerMonScenario('Essai Denny');
+  verifie('même nom : confirmation avant de remplacer', confirmations === 1 && app.mesScenarios().length === 1);
+  app.chargerExemple(exemples[0]);
+  confirmations = 0; app.chargerMonScenario(0);
+  verifie('un clic recharge le scénario à l\'identique', P.deroulerScenario(etat.scenario).images.every((g, k) => P.egal(g, imagesEnregistrees[k])) && etat.exemple === 'mien:Essai Denny' && /Scénario chargé : Essai Denny/.test(message()), message());
+  app.enregistrerMonScenario('Autre');
+  verifie('renommer vers un nom déjà pris : refusé', app.renommerMonScenario(0, 'Essai Denny') === false && /existe déjà/.test(message()));
+  verifie('renommer', app.renommerMonScenario(0, 'Garde du samedi') === true && app.mesScenarios().map(m => m.nom).join() === 'Garde du samedi,Essai Denny', app.mesScenarios().map(m => m.nom).join());
+  confirmations = 0;
+  verifie('supprimer demande confirmation', app.supprimerMonScenario(1) === true && confirmations === 1 && app.mesScenarios().length === 1);
+
+  console.log('Envoyer vers Proteus');
+  verifie('sans l\'API (navigateur factice) : bouton caché, phrase « utilisez Télécharger »', elements.envoyerProteus.hidden === true && /utilisez « Télécharger »/.test(String(elements.envoiDossier.textContent)));
+  const ecrits = []; let choix = 0, droit = 'granted';
+  const dossier = nom => ({ name: nom, queryPermission: async () => droit, requestPermission: async () => droit,
+    getFileHandle: async (f, o) => ({ createWritable: async () => { const w = { parts: [], write: async d => w.parts.push(Buffer.from(d)), close: async () => ecrits.push({ dossier: nom, fichier: f, cree: o.create, octets: Buffer.concat(w.parts) }) }; return w; } }) });
+  contexte.showDirectoryPicker = async () => { choix++; return dossier('0'); };
+  app.oublierDossier();
+  const attendu = exporter();
+  await app.envoyerVersProteus();
+  verifie('1er envoi : le dossier est demandé, feu_pharmacie_8192.bin est écrit, identique au téléchargement', choix === 1 && ecrits.length === 1 && ecrits[0].fichier === 'feu_pharmacie_8192.bin'
+    && Buffer.compare(ecrits[0].octets, attendu) === 0 && /remplacé dans le dossier « 0 »/.test(message()), message());
+  await app.envoyerVersProteus();
+  verifie('2e envoi : même dossier sans le redemander, fichier remplacé (même nom)', choix === 1 && ecrits.length === 2 && ecrits[1].fichier === 'feu_pharmacie_8192.bin');
+  verifie('le dossier choisi est affiché, avec « Changer de dossier »', /Dossier choisi : « 0 »/.test(String(elements.envoiDossier.textContent)) && elements.changerDossier.hidden === false);
+  app.oublierDossier(); contexte.showDirectoryPicker = async () => { choix++; return dossier('Documents'); };
+  await app.envoyerVersProteus();
+  verifie('dossier qui ne s\'appelle pas « 0 » : avertissement', /attention : le projet Proteus lit le dossier « 0 »/.test(String(elements.envoiDossier.textContent)));
+  app.oublierDossier(); contexte.showDirectoryPicker = async () => { throw Object.assign(new Error('annulé'), { name: 'AbortError' }); };
+  const avantAnnul = produits.length; await app.envoyerVersProteus();
+  verifie('dossier non choisi (Annuler) : rien n\'est écrit ni téléchargé', produits.length === avantAnnul && message() === 'Aucun dossier choisi : rien n\'a été écrit.', message());
+  contexte.showDirectoryPicker = async () => dossier('0'); droit = 'denied'; app.oublierDossier();
+  const avantRefus = ecrits.length; await app.envoyerVersProteus();
+  verifie('autorisation refusée : téléchargement à la place, avec une phrase qui l\'explique', ecrits.length === avantRefus && Buffer.compare(produits.pop(), attendu) === 0
+    && /refusée \(NotAllowedError\) : le fichier a été téléchargé à la place/.test(String(elements.envoiDossier.textContent)), String(elements.envoiDossier.textContent));
+  delete contexte.showDirectoryPicker; app.oublierDossier();
 
   console.log('Statut de l\'export');
   const v = elements.verif;
