@@ -971,35 +971,169 @@ function imagesRetournement(g, n) {
   });
 }
 
+/* ------------------------------------------------------------------ */
+/* Effets C3c : quarts, dissolution, pluie, spirale, zoom, rideau,     */
+/* négatif. Tous déterministes : le même motif donne toujours le même  */
+/* .bin (aucun hasard réel).                                           */
+/* ------------------------------------------------------------------ */
+/* Un quart de l'écran = une matrice = une EPROM (zones 0 à 3 du montage). Sens horaire :
+ * haut gauche (zone 0), haut droite (1), bas droite (3), bas gauche (2). */
+const QUARTS_HORAIRE = [0, 1, 3, 2];
+const MOITIES = [[0, 2], [1, 3], [0, 1], [2, 3]];          // gauche, droite, haut, bas
+const IMAGES_PAR_QUART = 4;                                 // 4 × 32 ms = 0,13 s par quart
+/* Le motif réduit aux matrices dont on donne les zones. */
+function quartsDe(g, zones) {
+  const t = vide();
+  for (const z of zones) {
+    const m = MATRICES[z];
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const i = (m.ligne0 + r) * N + m.colonne0 + c; t[i] = g[i]; }
+  }
+  return t;
+}
+/* Quarts. Cumulatif : depuis le noir, les quarts s'ajoutent dans le sens horaire, puis le motif
+ * entier est tenu (en sortie, joué à l'envers, il finit éteint).
+ * Tourniquet : un seul quart allumé à la fois, sens horaire, en boucle. Moitiés : gauche, droite,
+ * haut, bas, en boucle. */
+function imagesQuarts(g, n, p) {
+  if (p.mode === 'cumulatif')
+    return reechantillonner([etape(vide(), 1), ...[1, 2, 3].map(k => etape(quartsDe(g, QUARTS_HORAIRE.slice(0, k)), 3)), etape(copie(g), 7)], n);
+  const suite = p.mode === 'moities' ? MOITIES : QUARTS_HORAIRE.map(z => [z]);
+  return Array.from({ length: n }, (_, k) => quartsDe(g, suite[Math.floor(k / IMAGES_PAR_QUART) % suite.length]));
+}
+/* Générateur pseudo-aléatoire (mulberry32) à graine FIXE : même suite à chaque appel. */
+function aleatoire(graine) {
+  let a = graine >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let x = a; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const GRAINE = 20261214;
+const allumees = g => { const l = []; for (let i = 0; i < N * N; i++) if (g[i]) l.push(i); return l; };
+/* n images qui allument les LED du motif dans l'ordre donné : l'image k montre les
+ * ⌈(k+1) × L / n⌉ premières. Tant que n ≤ L (nombre de LED), chaque image en allume au moins
+ * une de plus ; la dernière est le motif entier. */
+function imagesDansLOrdre(ordre, n) {
+  const L = ordre.length;
+  return Array.from({ length: n }, (_, k) => {
+    const f = vide(), nb = Math.ceil((k + 1) * L / n);
+    for (let j = 0; j < nb; j++) f[ordre[j]] = 1;
+    return f;
+  });
+}
+/* Dissolution : les LED du motif, mélangées (Fisher-Yates) avec la graine fixe. */
+function ordreDissolution(g) {
+  const l = allumees(g), h = aleatoire(GRAINE);
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(h() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+  return l;
+}
+/* Spirale : les 256 positions, du bord vers le centre, dans le sens horaire depuis le coin haut
+ * gauche ; on ne garde que les LED allumées du motif (les éteintes sont sautées). */
+function ordreSpirale(g, sens) {
+  const ordre = [];
+  let haut = 0, bas = N - 1, gauche = 0, droite = N - 1;
+  while (haut <= bas && gauche <= droite) {
+    for (let c = gauche; c <= droite; c++) ordre.push(haut * N + c);
+    for (let r = haut + 1; r <= bas; r++) ordre.push(r * N + droite);
+    if (haut < bas) for (let c = droite - 1; c >= gauche; c--) ordre.push(bas * N + c);
+    if (gauche < droite) for (let r = bas - 1; r > haut; r--) ordre.push(r * N + gauche);
+    haut++; bas--; gauche++; droite--;
+  }
+  const l = ordre.filter(i => g[i]);
+  return sens === 'dehors' ? l.reverse() : l;
+}
+/* Pluie : chaque LED allumée tombe du haut de l'écran jusqu'à sa place, une ligne par image.
+ * Les LED du bas partent les premières (2 images d'écart par ligne, plus un petit décalage
+ * pseudo-aléatoire à graine fixe). La 1re étape est noire, la dernière est le motif. */
+function etapesPluie(g) {
+  const h = aleatoire(GRAINE), gouttes = allumees(g).map(i => ({ r: i / N | 0, c: i % N, t0: 2 * (N - 1 - (i / N | 0)) + Math.floor(h() * 3) }));
+  const fin = Math.max(0, ...gouttes.map(d => d.t0 + d.r)), out = [etape(vide())];
+  for (let t = 0; t <= fin; t++) {
+    const f = vide();
+    for (const d of gouttes) if (t >= d.t0) f[Math.min(d.r, t - d.t0) * N + d.c] = 1;
+    out.push(etape(f));
+  }
+  return out;
+}
+const retournerHautBas = g => { const t = vide(); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) t[r * N + c] = g[(N - 1 - r) * N + c]; return t; };
+/* Pluie en sortie : les LED tombent de leur place jusqu'en bas de l'écran (la pluie d'entrée
+ * du motif retourné haut-bas, jouée à l'envers, puis retournée). Finit éteinte. */
+const sortiePluie = (g, n) => reechantillonner(etapesPluie(retournerHautBas(g)), n).reverse().map(retournerHautBas);
+/* Zoom : le motif grandit depuis le centre, mis à l'échelle au plus proche (12 tailles).
+ * La moitié gauche (ou haute) est calculée en miroir de l'autre : un motif symétrique le reste. */
+function sourceZoom(i, s) {
+  const x = N / 2 + Math.abs(i + 0.5 - N / 2) / s, j = Math.floor(x);   // côté droit (ou bas)
+  return j >= N ? -1 : i >= N / 2 ? j : N - 1 - j;
+}
+function etapesZoom(g) {
+  const out = [etape(vide())];
+  for (let k = 1; k <= 12; k++) {
+    const s = k / 12, f = vide();
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const sr = sourceZoom(r, s), sc = sourceZoom(c, s);
+      if (sr >= 0 && sc >= 0) f[r * N + c] = g[sr * N + sc];
+    }
+    out.push(etape(f));
+  }
+  return out;
+}
+/* Rideau : le motif se découvre depuis les deux colonnes centrales (7 et 8) vers les bords. */
+function etapesRideau(g) {
+  const out = [];
+  for (let w = 0; w <= N / 2; w++) {
+    const f = vide();
+    for (let r = 0; r < N; r++) for (let c = N / 2 - w; c < N / 2 + w; c++) f[r * N + c] = g[r * N + c];
+    out.push(etape(f));
+  }
+  return out;
+}
+/* Négatif : 8 demi-périodes égales, négatif puis motif ; finit sur le motif. */
+function imagesNegatif(g, n) {
+  const neg = vide(); for (let i = 0; i < N * N; i++) neg[i] = g[i] ? 0 : 1;
+  return Array.from({ length: n }, (_, k) => (Math.min(7, Math.floor(k * 8 / n)) % 2 ? copie(g) : copie(neg)));
+}
+
 /* Catalogue des effets d'un motif. nom : nom complet ; court : nom affiché sur les cartes.
  * minimum : nombre d'images en dessous duquel l'effet n'est plus lisible ; defaut : durée
  * proposée (en images de 32 ms). entree : utilisable en entrée de scène (false : non).
- * sortie : 'inverse' (joué à l'envers en sortie), 'tel' (joué tel quel), 'fin' (seule la fin
- * de l'effet : le défilement ne fait que sortir à gauche) ou false (pas de sens en sortie). */
+ * sortie : 'inverse' (joué à l'envers en sortie), 'tel' (joué tel quel), 'propre' (une sortie
+ * à lui, décrite par « sens » : le défilement sort à gauche, la pluie tombe vers le bas), false
+ * (pas de sens en sortie), ou une fonction des paramètres. aide : explication en bulle d'aide.
+ * choix : valeurs permises des réglages (la première valeur invalide est remplacée par le défaut). */
 const EFFETS = {
   fixe: { nom: 'Image fixe', court: 'Image fixe', minimum: 1, defaut: 32, sortie: false },   // en sortie, ce serait une tenue plus longue
   apparition: { nom: 'Apparition progressive', court: 'Apparition', minimum: 2, defaut: 32, sortie: false },
   disparition: { nom: 'Disparition progressive', court: 'Disparition', minimum: 2, defaut: 32, entree: false, sortie: 'tel' },
   clignotement: { nom: 'Clignotement', court: 'Clignotement', minimum: p => 2 * p.fois, defaut: 48, parametres: { fois: 3 }, sortie: 'tel' },
   trace: { nom: 'Tracé point par point', court: 'Tracé', minimum: 2, defaut: 64, sortie: 'inverse' },
-  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', court: 'Défilement', minimum: 16, defaut: 64, sortie: 'fin' },
+  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', court: 'Défilement', minimum: 16, defaut: 64, sortie: 'propre', sens: 'sort à gauche' },
   construction: { nom: 'Construction progressive (comme la croix)', court: 'Construction', minimum: 32, defaut: 128, sortie: 'inverse' },
   contour: { nom: 'Tracé du contour puis remplissage', court: 'Contour', minimum: 8, defaut: 64, sortie: 'inverse' },
   balayage: { nom: 'Apparition ligne par ligne', court: 'Balayage', minimum: 4, defaut: 32, sortie: 'inverse' },
   eclosion: { nom: 'Éclosion depuis le centre', court: 'Éclosion', minimum: 4, defaut: 32, sortie: 'inverse' },
   battement: { nom: 'Battement (contour / plein)', court: 'Battement', minimum: 8, defaut: 48, sortie: 'tel' },
-  rotation: { nom: 'Rotation', court: 'Rotation', minimum: 4, defaut: 64, parametres: { mode: 'quarts', tours: 1 }, sortie: 'tel' },
+  rotation: { nom: 'Rotation', court: 'Rotation', minimum: 4, defaut: 64, parametres: { mode: 'quarts', tours: 1 }, choix: { mode: ['quarts', 'continu'] }, sortie: 'tel' },
   retournement: { nom: 'Retournement (comme une carte)', court: 'Retournement', minimum: 8, defaut: 48, sortie: 'tel' },
+  quarts: { nom: 'Quarts', court: 'Quarts', aide: 'Chaque matrice a sa propre EPROM', minimum: 4, defaut: 64,
+    parametres: { mode: 'tourniquet' }, choix: { mode: ['cumulatif', 'tourniquet', 'moities'] }, sortie: p => (p.mode === 'cumulatif' ? 'inverse' : 'tel') },
+  dissolution: { nom: 'Dissolution', court: 'Dissolution', aide: 'Les LED s\'allument une à une, dans un désordre toujours le même', minimum: 2, defaut: 48, sortie: 'inverse' },
+  pluie: { nom: 'Pluie', court: 'Pluie', aide: 'Chaque LED tombe du haut jusqu\'à sa place', minimum: 8, defaut: 64, sortie: 'propre', sens: 'tombe vers le bas' },
+  spirale: { nom: 'Spirale', court: 'Spirale', aide: 'Les LED du motif s\'allument en spirale ; les LED éteintes sont sautées', minimum: 2, defaut: 64,
+    parametres: { sens: 'centre' }, choix: { sens: ['centre', 'dehors'] }, sortie: 'inverse' },
+  zoom: { nom: 'Zoom', court: 'Zoom', aide: 'Le motif grandit depuis le centre', minimum: 4, defaut: 32, sortie: 'inverse' },
+  rideau: { nom: 'Rideau', court: 'Rideau', aide: 'Le motif se découvre depuis la colonne centrale vers les deux côtés', minimum: 4, defaut: 32, sortie: 'inverse' },
+  negatif: { nom: 'Négatif', court: 'Négatif', aide: 'Le motif et son négatif (LED éteintes allumées) en alternance', minimum: 8, defaut: 48, sortie: 'tel' },
 };
 /* Effets qui se répètent : sous un calque, ils sont bouclés par défaut (les autres sont ramenés). */
-const EFFETS_REPETES = ['fixe', 'clignotement', 'battement', 'rotation', 'retournement', 'defilement'];
+const EFFETS_REPETES = ['fixe', 'clignotement', 'battement', 'rotation', 'retournement', 'defilement', 'quarts', 'negatif'];
 const effetsPourRole = role => Object.keys(EFFETS).filter(k => (role === 'sortie' ? EFFETS[k].sortie : EFFETS[k].entree !== false));
 function parametresEffet(effet, parametres) {
   const def = EFFETS[effet];
   if (!def) throw new Error(`Effet inconnu : ${effet}`);
   const p = Object.assign({}, def.parametres, parametres);
   if ('fois' in p) p.fois = Math.max(1, Math.min(20, Math.round(+p.fois) || 1));
-  if ('mode' in p) p.mode = p.mode === 'continu' ? 'continu' : 'quarts';
+  for (const [cle, valeurs] of Object.entries(def.choix || {})) if (!valeurs.includes(p[cle])) p[cle] = def.parametres[cle];
   if ('tours' in p) p.tours = Math.max(1, Math.min(4, Math.round(+p.tours) || 1));
   return p;
 }
@@ -1013,13 +1147,25 @@ function imagesEffet(g, effet, n, parametres) {
   if (effet === 'clignotement') return imagesClignotement(g, n, p.fois);
   if (effet === 'rotation') return imagesRotation(g, n, p);
   if (effet === 'retournement') return imagesRetournement(g, n);
+  if (effet === 'quarts') return imagesQuarts(g, n, p);
+  if (effet === 'dissolution') return imagesDansLOrdre(ordreDissolution(g), n);
+  if (effet === 'spirale') return imagesDansLOrdre(ordreSpirale(g, p.sens), n);
+  if (effet === 'negatif') return imagesNegatif(g, n);
+  if (effet === 'pluie') return reechantillonner(etapesPluie(g), n);
+  if (effet === 'zoom') return reechantillonner(etapesZoom(g), n);
+  if (effet === 'rideau') return reechantillonner(etapesRideau(g), n);
   return reechantillonner(etapesEffet(g, effet), n);
 }
 /* Les n images d'un effet de SORTIE : à l'envers pour les effets d'apparition, tel quel sinon. */
+/* Comment l'effet se joue en sortie, avec ces réglages : 'inverse', 'tel', 'propre' ou false. */
+function modeSortie(effet, parametres) {
+  const s = EFFETS[effet] && EFFETS[effet].sortie;
+  return typeof s === 'function' ? s(parametresEffet(effet, parametres)) : s;
+}
 function imagesSortie(g, effet, n, parametres) {
-  const mode = EFFETS[effet] && EFFETS[effet].sortie;
+  const mode = modeSortie(effet, parametres);
   if (!mode) throw new Error(`Effet sans sortie : ${effet}`);
-  if (mode === 'fin') return sortieDefilement(g, n);
+  if (mode === 'propre') return effet === 'pluie' ? sortiePluie(g, n) : sortieDefilement(g, n);
   const imgs = imagesEffet(g, effet, n, parametres);
   return mode === 'inverse' ? imgs.reverse() : imgs;
 }
@@ -1226,12 +1372,14 @@ function decrireFin(scenario) {
     const eff = scenarioEffectif(scenario);
     if (!eff.ok) return { niveau: 'attention', proposerAjuster: false,
       texte: `Impossible : les textes et les images personnalisées ont une durée fixe. La dernière image reste affichée${R > 0 ? ` pendant ${formaterSecondes(R)}` : ''}.` };
-    if (eff.cible === L) return info(fin === 'etirer' ? `Le scénario remplit déjà les ${formaterSecondes(IMAGES_MAX)} : rien à étirer.`
+    if (eff.cible === L) return info(fin === 'etirer' || L === IMAGES_MAX ? `Le scénario remplit déjà les ${formaterSecondes(IMAGES_MAX)} : rien à ${fin === 'etirer' ? 'étirer' : 'ajuster'}.`
       : `Le scénario (${formaterSecondes(L)}) est rejoué ${IMAGES_MAX / L} fois, sans coupure.`);
     const sens = eff.cible > L ? 'allongées' : 'raccourcies';
     return info(fin === 'etirer'
       ? `Étirer : les scènes de motif sont ${sens}, ${formaterSecondes(L)} → ${formaterSecondes(IMAGES_MAX)}, sans image de remplissage.`
-      : `Ajuster pour boucler : ${formaterSecondes(L)} → ${formaterSecondes(eff.cible)} (${eff.cible} images), rejoué ${IMAGES_MAX / eff.cible} fois sans coupure.`);
+      : eff.cible === IMAGES_MAX
+        ? `Ajuster pour boucler : ${formaterSecondes(L)} → ${formaterSecondes(eff.cible)} (${eff.cible} images) : remplit le cycle, sans coupure.`
+        : `Ajuster pour boucler : ${formaterSecondes(L)} → ${formaterSecondes(eff.cible)} (${eff.cible} images), rejoué ${IMAGES_MAX / eff.cible} fois sans coupure.`);
   }
   if (L > IMAGES_MAX) return { texte: `Le scénario dépasse les ${formaterSecondes(IMAGES_MAX)} : il sera coupé.`, niveau: 'attention', proposerAjuster: false };
   if (L === IMAGES_MAX) return info(`Le scénario remplit exactement les ${formaterSecondes(IMAGES_MAX)} : rien n'est ajouté.`);
@@ -1689,7 +1837,7 @@ const PharmaLED = {
   // visuels : image, texte, émojis
   OPTIONS_ANALYSE, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
   // effets et durées
-  EFFETS, EFFETS_REPETES, effetsPourRole, imagesEffet, imagesSortie, sansEffetVisible, minimumEffet,
+  EFFETS, EFFETS_REPETES, effetsPourRole, imagesEffet, imagesSortie, modeSortie, sansEffetVisible, minimumEffet, parametresEffet, QUARTS_HORAIRE, quartsDe,
   tournerQuart, tournerGrille, retournerGrille, aminci, partiesScene, minimumMotif,
   MODES_CALQUE, HAUTEURS_CALQUE, MOTIF_SOUS_CALQUE, imagesCalque, combinerCalque, economieCalque, FORMATS_LUS, EFFETS_TEXTE, VITESSES_TEXTE, etapesTexte, deplier,
   imagesDepuisSecondes, secondesDepuisImages, formaterSecondes,
