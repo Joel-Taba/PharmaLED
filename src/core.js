@@ -927,26 +927,79 @@ function imagesClignotement(g, n, fois) {
   return Array.from({ length: n }, (_, k) => (Math.min(demi - 1, Math.floor(k * demi / n)) % 2 ? copie(g) : vide()));
 }
 
+/* Rotation et retournement : transformations exactes de la grille (pas de flou). */
+const tournerQuart = g => { const t = vide(); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) t[r * N + c] = g[(N - 1 - c) * N + r]; return t; };   // 90° horaire
+const retournerGrille = g => { const t = vide(); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) t[r * N + c] = g[r * N + N - 1 - c]; return t; }; // gauche-droite
+/* Rotation d'un angle quelconque (degrés, sens horaire), au plus proche voisin : sans flou,
+ * avec les marches et les trous qu'impose une grille de 16 × 16 LED. */
+function tournerGrille(g, angle) {
+  const quarts = ((Math.round(angle / 90) % 4) + 4) % 4;
+  if (Math.abs(angle - Math.round(angle / 90) * 90) < 1e-9) { let t = copie(g); for (let k = 0; k < quarts; k++) t = tournerQuart(t); return t; }
+  const a = -angle * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), m = (N - 1) / 2, t = vide();
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const x = c - m, y = r - m, sc = Math.round(m + x * cos - y * sin), sr = Math.round(m + x * sin + y * cos);
+    if (sr >= 0 && sc >= 0 && sr < N && sc < N) t[r * N + c] = g[sr * N + sc];
+  }
+  return t;
+}
+/* Le motif ramené à une largeur de « largeur » colonnes, centré (comme une carte vue de biais). */
+function aminci(g, largeur) {
+  const t = vide(), m = N / 2;
+  for (let c = 0; c < N; c++) {
+    const x = c + 0.5 - m;
+    if (Math.abs(x) > largeur / 2) continue;
+    const sc = Math.min(N - 1, Math.max(0, Math.floor(m + x * N / largeur)));
+    for (let r = 0; r < N; r++) t[r * N + c] = g[r * N + sc];
+  }
+  return t;
+}
+/* Rotation : 0°, 90°, 180°, 270° (« quarts ») ou en continu, sur « tours » tours ; finit sur le motif. */
+function imagesRotation(g, n, p) {
+  return Array.from({ length: n }, (_, k) => {
+    const f = n > 1 ? k / (n - 1) : 1;
+    return p.mode === 'continu' ? tournerGrille(g, f * 360 * p.tours) : tournerGrille(g, Math.floor(f * 4 * p.tours) * 90);
+  });
+}
+/* Retournement : le motif s'amincit jusqu'à une colonne, réapparaît inversé gauche-droite, puis
+ * revient : motif, inversé, motif. La première et la dernière image sont le motif. */
+function imagesRetournement(g, n) {
+  const inverse = retournerGrille(g);
+  return Array.from({ length: n }, (_, k) => {
+    const f = n > 1 ? k / (n - 1) : 1, phase = f * 4, q = Math.min(3, Math.floor(phase)), u = phase - q;
+    const largeur = Math.max(1, Math.round(q % 2 === 0 ? N - u * (N - 1) : 1 + u * (N - 1)));
+    return aminci(q === 1 || q === 2 ? inverse : g, k === n - 1 ? N : largeur);
+  });
+}
+
 /* Catalogue des effets d'un motif. minimum : nombre d'images en dessous duquel l'effet n'est
- * plus lisible ; defaut : durée proposée (en images de 32 ms). */
+ * plus lisible ; defaut : durée proposée (en images de 32 ms).
+ * entree : utilisable en entrée de scène (false : non). sortie : 'inverse' (joué à l'envers en
+ * sortie), 'tel' (joué tel quel) ou false (pas de sens en sortie). */
 const EFFETS = {
-  fixe: { nom: 'Image fixe', minimum: 1, defaut: 32 },
-  apparition: { nom: 'Apparition progressive', minimum: 2, defaut: 32 },
-  disparition: { nom: 'Disparition progressive', minimum: 2, defaut: 32 },
-  clignotement: { nom: 'Clignotement', minimum: p => 2 * p.fois, defaut: 48, parametres: { fois: 3 } },
-  trace: { nom: 'Tracé point par point', minimum: 2, defaut: 64 },
-  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', minimum: 16, defaut: 64 },
-  construction: { nom: 'Construction progressive (comme la croix)', minimum: 32, defaut: 128 },
-  contour: { nom: 'Tracé du contour puis remplissage', minimum: 8, defaut: 64 },
-  balayage: { nom: 'Apparition ligne par ligne', minimum: 4, defaut: 32 },
-  eclosion: { nom: 'Éclosion depuis le centre', minimum: 4, defaut: 32 },
-  battement: { nom: 'Battement (contour / plein)', minimum: 8, defaut: 48 },
+  fixe: { nom: 'Image fixe', minimum: 1, defaut: 32, sortie: 'tel' },
+  apparition: { nom: 'Apparition progressive', minimum: 2, defaut: 32, sortie: false },
+  disparition: { nom: 'Disparition progressive', minimum: 2, defaut: 32, entree: false, sortie: 'tel' },
+  clignotement: { nom: 'Clignotement', minimum: p => 2 * p.fois, defaut: 48, parametres: { fois: 3 }, sortie: 'tel' },
+  trace: { nom: 'Tracé point par point', minimum: 2, defaut: 64, sortie: 'inverse' },
+  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', minimum: 16, defaut: 64, sortie: 'tel' },
+  construction: { nom: 'Construction progressive (comme la croix)', minimum: 32, defaut: 128, sortie: 'inverse' },
+  contour: { nom: 'Tracé du contour puis remplissage', minimum: 8, defaut: 64, sortie: 'inverse' },
+  balayage: { nom: 'Apparition ligne par ligne', minimum: 4, defaut: 32, sortie: 'inverse' },
+  eclosion: { nom: 'Éclosion depuis le centre', minimum: 4, defaut: 32, sortie: 'inverse' },
+  battement: { nom: 'Battement (contour / plein)', minimum: 8, defaut: 48, sortie: 'tel' },
+  rotation: { nom: 'Rotation', minimum: 4, defaut: 64, parametres: { mode: 'quarts', tours: 1 }, sortie: 'tel' },
+  retournement: { nom: 'Retournement (comme une carte)', minimum: 8, defaut: 48, sortie: 'tel' },
 };
+/* Effets qui se répètent : sous un calque, ils sont bouclés par défaut (les autres sont ramenés). */
+const EFFETS_REPETES = ['fixe', 'clignotement', 'battement', 'rotation', 'retournement', 'defilement'];
+const effetsPourRole = role => Object.keys(EFFETS).filter(k => (role === 'sortie' ? EFFETS[k].sortie : EFFETS[k].entree !== false));
 function parametresEffet(effet, parametres) {
   const def = EFFETS[effet];
   if (!def) throw new Error(`Effet inconnu : ${effet}`);
   const p = Object.assign({}, def.parametres, parametres);
   if ('fois' in p) p.fois = Math.max(1, Math.min(20, Math.round(+p.fois) || 1));
+  if ('mode' in p) p.mode = p.mode === 'continu' ? 'continu' : 'quarts';
+  if ('tours' in p) p.tours = Math.max(1, Math.min(4, Math.round(+p.tours) || 1));
   return p;
 }
 function minimumEffet(effet, parametres) {
@@ -957,7 +1010,20 @@ function minimumEffet(effet, parametres) {
 function imagesEffet(g, effet, n, parametres) {
   const p = parametresEffet(effet, parametres);
   if (effet === 'clignotement') return imagesClignotement(g, n, p.fois);
+  if (effet === 'rotation') return imagesRotation(g, n, p);
+  if (effet === 'retournement') return imagesRetournement(g, n);
   return reechantillonner(etapesEffet(g, effet), n);
+}
+/* Les n images d'un effet de SORTIE : à l'envers pour les effets d'apparition, tel quel sinon. */
+function imagesSortie(g, effet, n, parametres) {
+  if (!EFFETS[effet] || !EFFETS[effet].sortie) throw new Error(`Effet sans sortie : ${effet}`);
+  const imgs = imagesEffet(g, effet, n, parametres);
+  return EFFETS[effet].sortie === 'inverse' ? imgs.reverse() : imgs;
+}
+/* Vrai si l'effet ne change rien à l'écran sur ce motif (ex. : rotation par quarts de la croix). */
+function sansEffetVisible(g, effet, parametres, n) {
+  const imgs = imagesEffet(g, effet, n || EFFETS[effet].defaut, parametres);
+  return imgs.every(x => egal(x, imgs[0]));
 }
 
 /* ------------------------------------------------------------------ */
@@ -974,6 +1040,9 @@ const formaterSecondes = n => secondesDepuisImages(n).toFixed(2).replace('.', ',
  *              { type: 'texte',  texte, police }       un texte, plus large que l'écran
  *              { type: 'images', nom, images: [...] }  des images personnalisées (retouchées ou importées)
  * Une SCÈNE :  { visuel, effet, parametres, images }   images = durée choisie (motif seulement)
+ *   Motif : effet = effet d'ENTRÉE ; sortie = { effet, parametres } ou null ; entre les deux, la
+ *   TENUE montre le motif. Sans sortie, l'entrée occupe toute la scène (comme avant pharmaled-3).
+ *   calque = texte qui défile PAR-DESSUS le motif ; la durée de la scène est alors celle du texte.
  * Un SCÉNARIO: { nom, scenes: [...], fin }             fin : 'boucler' | 'tenir' | 'noir'
  * La durée d'un texte découle de sa longueur et de sa vitesse ; celle d'images personnalisées,
  * de leur nombre : seules les scènes de motif se règlent (et s'ajustent au budget). */
@@ -990,36 +1059,99 @@ const visuelMotif = (grille, nom = 'Motif') => ({ type: 'motif', nom, grille: co
 const visuelTexte = (texte, police = 'normal') => ({ type: 'texte', texte: String(texte), police });
 const visuelImages = (images, nom = 'Images personnalisées') => ({ type: 'images', nom, images: images.map(copie) });
 
+/* Calque : texte qui défile par-dessus un motif. Découpe : le texte inverse les LED du motif
+ * (OU exclusif) ; OU : les deux sont allumés. Hauteur (petite police) : haut = lignes 0 à 6,
+ * milieu = lignes 5 à 11 (sur la barre de la croix, lignes 5 à 10), bas = lignes 9 à 15. */
+const MODES_CALQUE = { decoupe: 'Découpe', ou: 'OU' };
+const HAUTEURS_CALQUE = { haut: 'Haut', milieu: 'Milieu', bas: 'Bas' };
+const DECALAGE_CALQUE = { haut: -5, milieu: 0, bas: 4 };
+const MOTIF_SOUS_CALQUE = { etirer: 'Ramené à la durée du texte', boucler: 'Bouclé' };
+function normaliserCalque(c, effetEntree) {
+  if (!c || !String(c.texte || '').trim()) return null;
+  return {
+    texte: String(c.texte), police: POLICES[c.police] ? c.police : 'petit',
+    mode: MODES_CALQUE[c.mode] ? c.mode : 'decoupe', hauteur: HAUTEURS_CALQUE[c.hauteur] ? c.hauteur : 'milieu',
+    vitesse: VITESSES_TEXTE[c.vitesse] ? c.vitesse : 'normale',
+    motif: MOTIF_SOUS_CALQUE[c.motif] ? c.motif : (EFFETS_REPETES.includes(effetEntree) ? 'boucler' : 'etirer'),
+  };
+}
+const decalerVertical = (g, d) => { const t = vide(); for (let r = 0; r < N; r++) { const s = r - d; if (s >= 0 && s < N) for (let c = 0; c < N; c++) t[r * N + c] = g[s * N + c]; } return t; };
+function imagesCalque(c) {
+  const imgs = deplier(etapesTexte(c.texte, c.police, 'defilement', c.vitesse).etapes);
+  const d = c.police === 'petit' ? DECALAGE_CALQUE[c.hauteur] : 0;
+  return d ? imgs.map(g => decalerVertical(g, d)) : imgs;
+}
+function combinerCalque(motif, texte, mode) {
+  const t = vide();
+  for (let i = 0; i < N * N; i++) t[i] = mode === 'ou' ? (motif[i] | texte[i]) : (motif[i] ^ texte[i]);
+  return t;
+}
+
+function normaliserSortie(s) {
+  return s && EFFETS[s.effet] && EFFETS[s.effet].sortie ? { effet: s.effet, parametres: parametresEffet(s.effet, s.parametres) } : null;
+}
 function nouvelleScene(visuel, effet, options = {}) {
   if (visuel.type === 'images') return { visuel, effet: 'images', parametres: {}, images: visuel.images.length };
   if (visuel.type === 'texte') {
     effet = effet || 'defilement';
     if (!EFFETS_TEXTE[effet]) throw new Error(`Effet de texte inconnu : ${effet}`);
     const vitesse = VITESSES_TEXTE[options.vitesse] ? options.vitesse : 'normale';
-    const scene = { visuel, effet, parametres: { vitesse }, images: 0 };
+    const entree = EFFETS[options.entree] && EFFETS[options.entree].entree !== false ? options.entree : null;
+    const scene = { visuel, effet, parametres: entree ? { vitesse, entree } : { vitesse }, images: 0 };
     scene.images = dureeScene(scene);
     return scene;
   }
   if (visuel.type !== 'motif') throw new Error(`Visuel inconnu : ${visuel.type}`);
   effet = effet || 'fixe';
   const parametres = parametresEffet(effet, options.parametres);
-  const voulu = options.images != null ? Math.round(options.images) : EFFETS[effet].defaut;
-  return { visuel, effet, parametres, images: Math.max(minimumEffet(effet, parametres), voulu) };
+  const sortie = normaliserSortie(options.sortie), calque = normaliserCalque(options.calque, effet);
+  const scene = { visuel, effet, parametres, sortie, calque, images: 0 };
+  const voulu = options.images != null ? Math.round(options.images) : EFFETS[effet].defaut + (sortie ? EFFETS[sortie.effet].defaut : 0);
+  scene.images = Math.max(minimumMotif(scene), voulu);
+  return scene;
 }
-const ajustable = scene => scene.visuel.type === 'motif';
+/* Minimum d'une scène de motif : entrée + sortie (la tenue peut tomber à 0). */
+const minimumMotif = s => minimumEffet(s.effet, s.parametres) + (s.sortie ? minimumEffet(s.sortie.effet, s.sortie.parametres) : 0);
+/* Répartition d'une durée n entre entrée, tenue et sortie : entrée et sortie à leur durée par
+ * défaut, la tenue prend le reste ; si n est trop court, entrée et sortie rétrécissent
+ * proportionnellement jusqu'à leurs minimums. Sans sortie, l'entrée occupe tout. */
+function partiesScene(scene, n = scene.images) {
+  if (!scene.sortie) return { entree: n, tenue: 0, sortie: 0 };
+  const me = minimumEffet(scene.effet, scene.parametres), ms = minimumEffet(scene.sortie.effet, scene.sortie.parametres);
+  const de = Math.max(me, EFFETS[scene.effet].defaut), ds = Math.max(ms, EFFETS[scene.sortie.effet].defaut);
+  if (de + ds <= n) return { entree: de, tenue: n - de - ds, sortie: ds };
+  const r = repartir([de, ds], [me, ms], Math.max(n, me + ms));
+  return { entree: r[0], tenue: 0, sortie: r[1] };
+}
+/* Les n images du motif seul : entrée, tenue (le motif), sortie. */
+function imagesMotif(scene, n) {
+  const g = scene.visuel.grille, p = partiesScene(scene, n);
+  const imgs = [...imagesEffet(g, scene.effet, p.entree, scene.parametres), ...Array.from({ length: p.tenue }, () => copie(g))];
+  if (scene.sortie) imgs.push(...imagesSortie(g, scene.sortie.effet, p.sortie, scene.sortie.parametres));
+  return imgs.length === n ? imgs : Array.from({ length: n }, (_, k) => imgs[Math.min(imgs.length - 1, Math.floor(k * imgs.length / n))]);
+}
+const ajustable = scene => scene.visuel.type === 'motif' && !scene.calque;
 function dureeScene(scene) {
   const v = scene.visuel;
-  if (v.type === 'motif') return scene.images;
+  if (v.type === 'motif') return scene.calque ? Math.max(1, imagesCalque(scene.calque).length) : scene.images;
   if (v.type === 'images') return v.images.length;
-  return etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse).etapes.reduce((s, e) => s + e.images, 0);
+  return etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse, scene.parametres.entree).etapes.reduce((s, e) => s + e.images, 0);
 }
-const minimumScene = scene => (ajustable(scene) ? minimumEffet(scene.effet, scene.parametres) : dureeScene(scene));
+const minimumScene = scene => (ajustable(scene) ? minimumMotif(scene) : dureeScene(scene));
 function imagesDeScene(scene) {
   const v = scene.visuel;
-  if (v.type === 'motif') return imagesEffet(v.grille, scene.effet, scene.images, scene.parametres);
+  if (v.type === 'motif') {
+    if (!scene.calque) return imagesMotif(scene, scene.images);
+    const texte = imagesCalque(scene.calque), T = texte.length;
+    if (!T) return imagesMotif(scene, 1);
+    const cycle = scene.calque.motif === 'boucler' ? imagesMotif(scene, scene.images) : imagesMotif(scene, T);
+    return texte.map((t, k) => combinerCalque(cycle[k % cycle.length], t, scene.calque.mode));
+  }
   if (v.type === 'images') return v.images.slice();
-  return deplier(etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse).etapes);
+  return deplier(etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse, scene.parametres.entree).etapes);
 }
+/* Ce que le calque fait gagner : sans lui, le texte demanderait une scène de plus de cette durée. */
+const economieCalque = scene => (scene.calque ? dureeScene(scene) : 0);
 const longueurScenario = scenario => scenario.scenes.reduce((s, sc) => s + dureeScene(sc), 0);
 
 /* « Ajuster pour boucler » vise 128 ou 256 images, la plus proche (256 en cas d'égalité). */
@@ -1255,7 +1387,10 @@ function serialiserScenario(sc) {
       const visuel = v.type === 'motif' ? { type: 'motif', nom: v.nom, grille: versHex(v.grille) }
         : v.type === 'images' ? { type: 'images', nom: v.nom, images: compresserImages(v.images) }
           : { type: 'texte', texte: v.texte, police: v.police };
-      return { visuel, effet: s.effet, parametres: s.parametres, images: s.images };
+      const o = { visuel, effet: s.effet, parametres: s.parametres, images: s.images };
+      if (s.sortie) o.sortie = s.sortie;
+      if (s.calque) o.calque = s.calque;
+      return o;
     }),
   };
 }
@@ -1265,15 +1400,16 @@ function scenarioDepuisDonnees(obj) {
     const v = s && s.visuel;
     if (!v) throw new Error(`Scène ${i + 1} : visuel absent`);
     if (v.type === 'images') return nouvelleScene(visuelImages(deplierImages(v.images), v.nom));
-    if (v.type === 'texte') return nouvelleScene(visuelTexte(v.texte, POLICES[v.police] ? v.police : 'normal'), s.effet, s.parametres || {});
-    if (v.type === 'motif') return nouvelleScene(visuelMotif(depuisHex(String(v.grille)), v.nom), s.effet, { parametres: s.parametres, images: s.images });
+    if (v.type === 'texte') return nouvelleScene(visuelTexte(v.texte, POLICES[v.police] ? v.police : 'normal'), s.effet, (s.parametres || {}));
+    if (v.type === 'motif') return nouvelleScene(visuelMotif(depuisHex(String(v.grille)), v.nom), s.effet, { parametres: s.parametres, images: s.images, sortie: s.sortie, calque: s.calque });
     throw new Error(`Scène ${i + 1} : visuel inconnu (${v.type})`);
   });
   return { nom: String(obj.nom || 'Scénario'), description: obj.description || '', scenes, fin: FINS[obj.fin] ? obj.fin : 'boucler' };
 }
 const scenariosExemples = donnees => donnees.exemples.map(scenarioDepuisDonnees);
 
-const FORMAT_PROJET = 'pharmaled-2';
+const FORMAT_PROJET = 'pharmaled-3';          // pharmaled-3 : sortie et calque des scènes de motif
+const FORMATS_LUS = ['pharmaled-2', 'pharmaled-3'];
 const CLES_ORIENTATION = ['miroir', 'flipX', 'flipY', 'transpose', 'colsActiveBas'];
 function serialiserProjet(scenario, reglages) {
   const r = {}; for (const k of CLES_ORIENTATION) r[k] = reglages[k];
@@ -1290,7 +1426,7 @@ function chargerProjet(obj) {
     if (obj.versionReglages === VERSION_REGLAGES) { for (const k of CLES_ORIENTATION) if (k in obj.reglages) reglages[k] = obj.reglages[k]; }
     else orientationIgnoree = true;
   }
-  if (obj.format === FORMAT_PROJET) return { scenario: scenarioDepuisDonnees(obj.scenario), reglages, orientationIgnoree, avertissements: [] };
+  if (FORMATS_LUS.includes(obj.format)) return { scenario: scenarioDepuisDonnees(obj.scenario), reglages, orientationIgnoree, avertissements: [] };
   // ancien format : clés « banques » et « frames » de pharmaled-1, lues ici pour la migration seulement
   if (obj.format === 'pharmaled-1' && Array.isArray(obj.banques) && obj.banques.length) {
     const anc = obj.banques[0], nom = String(anc.nom || 'Ancienne animation');
@@ -1494,7 +1630,8 @@ const EFFETS_TEXTE = {
 };
 /* Étapes d'un texte. Sa durée découle de sa longueur et de la vitesse : elle ne se choisit pas.
  * Exemple : « PHARMACIE » en défilement normal = 70 positions × 2 images = 140 images = 4,48 s. */
-function etapesTexte(texte, police = 'normal', effet = 'defilement', vitesse = 'normale') {
+const IMAGES_ENTREE_LETTRE = 6;                 // durée de l'effet d'entrée de chaque lettre
+function etapesTexte(texte, police = 'normal', effet = 'defilement', vitesse = 'normale', entreeLettre = null) {
   const v = VITESSES_TEXTE[vitesse];
   if (!v) throw new Error(`Vitesse de texte inconnue : ${vitesse}`);
   if (!EFFETS_TEXTE[effet]) throw new Error(`Effet de texte inconnu : ${effet}`);
@@ -1516,6 +1653,9 @@ function etapesTexte(texte, police = 'normal', effet = 'defilement', vitesse = '
         const pts = []; for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) if (g[r * N + k]) pts.push([r, k]);
         const ordre = ordreTrace(pts), cur = vide(), pas = Math.max(1, Math.ceil(ordre.length / 6));
         ordre.forEach(([r, k], i) => { cur[r * N + k] = 1; if ((i + 1) % pas === 0 && i < ordre.length - 1) etapes.push(etape(copie(cur))); });
+      } else if (entreeLettre && EFFETS[entreeLettre]) {   // effet d'entrée de la lettre (tracé, éclosion, rotation…)
+        const n = Math.max(IMAGES_ENTREE_LETTRE, minimumEffet(entreeLettre));
+        for (const img of imagesEffet(g, entreeLettre, n)) etapes.push(etape(img));
       }
       etapes.push(etape(g, v.parLettre), etape(vide(), 1));
     }
@@ -1534,7 +1674,9 @@ const PharmaLED = {
   // visuels : image, texte, émojis
   OPTIONS_ANALYSE, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
   // effets et durées
-  EFFETS, imagesEffet, minimumEffet, EFFETS_TEXTE, VITESSES_TEXTE, etapesTexte, deplier,
+  EFFETS, EFFETS_REPETES, effetsPourRole, imagesEffet, imagesSortie, sansEffetVisible, minimumEffet,
+  tournerQuart, tournerGrille, retournerGrille, aminci, partiesScene, minimumMotif,
+  MODES_CALQUE, HAUTEURS_CALQUE, MOTIF_SOUS_CALQUE, imagesCalque, combinerCalque, economieCalque, FORMATS_LUS, EFFETS_TEXTE, VITESSES_TEXTE, etapesTexte, deplier,
   imagesDepuisSecondes, secondesDepuisImages, formaterSecondes,
   // scénario et budget
   FINS, visuelMotif, visuelTexte, visuelImages, nouvelleScene, dureeScene, minimumScene, ajustable, imagesDeScene,

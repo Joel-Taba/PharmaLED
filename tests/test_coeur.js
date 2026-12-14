@@ -330,7 +330,7 @@ test('projet : enregistré puis rouvert, le scénario donne exactement les même
     P.nouvelleScene(P.visuelTexte('ÉTÉ ♥', 'gras'), 'lettres', { vitesse: 'rapide' }),
     P.nouvelleScene(P.visuelImages(croix().slice(0, 20), 'Retouche'))], 'tenir');
   const obj = JSON.parse(JSON.stringify(P.serialiserProjet(sc, SANS_MIROIR)));
-  assert.strictEqual(obj.format, 'pharmaled-2');
+  assert.strictEqual(obj.format, 'pharmaled-3');
   const r = P.chargerProjet(obj);
   assert.ok(!r.orientationIgnoree);
   const a = P.deroulerScenario(sc).images, b = P.deroulerScenario(r.scenario).images;
@@ -354,13 +354,147 @@ test('projet de l\'ancien format : première animation reprise, orientation non 
 
 test('scénarios d\'exemple : tous valides, dans le budget, sans coupure au bouclage ; la croix de référence redonne le fichier validé', () => {
   const ex = P.scenariosExemples(JSON.parse(fs.readFileSync(path.join(ICI, '..', 'src', 'defauts.json'), 'utf8')));
-  assert.deepStrictEqual(ex.map(e => e.nom), ['Croix de pharmacie', 'Pharmacie de garde', 'Serpent et bâton', 'Croix de référence', 'Mire de calibration']);
+  assert.deepStrictEqual(ex.map(e => e.nom), ['Croix de pharmacie', 'Pharmacie de garde', 'Serpent et bâton', 'Croix et texte', 'Croix de référence', 'Mire de calibration']);
   for (const e of ex) {
     const d = P.deroulerScenario(e);
     assert.ok(!d.depasse && !d.bouclageCoupe, e.nom);
   }
   const reference = ex.find(e => e.nom === 'Croix de référence');
   assert.ok(memesOctets(P.construireFichierUnique(P.deroulerScenario(reference).images, P.REGLAGES_DEFAUT), lire('feu_pharmacie_8192.bin')));
+});
+
+console.log('Rotation, retournement, entrée et sortie (C3b)');
+
+const ASYM = grilleAvec([0, 0], [0, 1], [0, 2], [1, 0], [2, 0], [5, 9], [12, 3]);    // motif sans symétrie
+test('rotation : 4 quarts de tour redonnent le motif ; la rotation à 90° est exacte', () => {
+  let g = ASYM;
+  for (let k = 0; k < 4; k++) g = P.tournerQuart(g);
+  assert.ok(P.egal(g, ASYM));
+  assert.ok(!P.egal(P.tournerQuart(ASYM), ASYM));
+  assert.ok(P.egal(P.tournerGrille(ASYM, 90), P.tournerQuart(ASYM)) && P.egal(P.tournerGrille(ASYM, 360), ASYM));
+  const imgs = P.imagesEffet(ASYM, 'rotation', 40, { mode: 'quarts' });
+  assert.ok(P.egal(imgs[0], ASYM) && P.egal(imgs[39], ASYM), 'commence et finit sur le motif');
+  assert.ok(imgs.some(x => P.egal(x, P.tournerQuart(ASYM))), 'passe par 90°');
+});
+
+test('rotation par quarts de la croix : détectée « sans effet visible » ; la rotation continue, elle, se voit', () => {
+  assert.ok(P.egal(P.tournerQuart(CROIX), CROIX), 'la croix est symétrique');
+  assert.ok(P.sansEffetVisible(CROIX, 'rotation', { mode: 'quarts' }));
+  assert.ok(!P.sansEffetVisible(CROIX, 'rotation', { mode: 'continu' }));
+  assert.ok(!P.sansEffetVisible(ASYM, 'rotation', { mode: 'quarts' }));
+});
+
+test('retournement : 2 retournements redonnent le motif ; l\'effet passe par une colonne et par le motif inversé', () => {
+  assert.ok(P.egal(P.retournerGrille(P.retournerGrille(ASYM)), ASYM));
+  const n = 49, imgs = P.imagesEffet(ASYM, 'retournement', n);
+  assert.ok(P.egal(imgs[0], ASYM) && P.egal(imgs[n - 1], ASYM), 'commence et finit sur le motif');
+  assert.ok(P.egal(imgs[24], P.retournerGrille(ASYM)), 'au milieu : le motif inversé gauche-droite, en entier');
+  const colonnes = g => new Set([...g.keys()].filter(i => g[i]).map(i => i % P.N)).size;
+  assert.ok(imgs.some(g => colonnes(g) === 1), 'à son plus mince : une seule colonne');
+});
+
+test('rôles : « Disparition » absente des entrées, « Apparition » absente des sorties ; sortie à l\'envers', () => {
+  assert.ok(!P.effetsPourRole('entree').includes('disparition') && P.effetsPourRole('entree').includes('apparition'));
+  assert.ok(!P.effetsPourRole('sortie').includes('apparition') && P.effetsPourRole('sortie').includes('disparition'));
+  const e = P.imagesEffet(CROIX, 'eclosion', 20), s = P.imagesSortie(CROIX, 'eclosion', 20);
+  assert.ok(s.every((g, k) => P.egal(g, e[19 - k])), 'éclosion en sortie = éclosion jouée à l\'envers');
+  assert.ok(P.imagesSortie(CROIX, 'clignotement', 12).every((g, k) => P.egal(g, P.imagesEffet(CROIX, 'clignotement', 12)[k])), 'clignotement : tel quel');
+  assert.throws(() => P.imagesSortie(CROIX, 'apparition', 10));
+});
+
+test('entrée, tenue, sortie : entrée et sortie à leur défaut, la tenue prend le reste ; minimums respectés', () => {
+  const s = P.nouvelleScene(motif(), 'apparition', { images: 100, sortie: { effet: 'eclosion' } });
+  assert.deepStrictEqual(P.partiesScene(s), { entree: 32, tenue: 36, sortie: 32 });
+  const imgs = P.imagesDeScene(s);
+  assert.strictEqual(imgs.length, 100);
+  assert.ok(imgs.slice(32, 68).every(g => P.egal(g, CROIX)), 'la tenue montre le motif');
+  assert.ok(P.compte(imgs[99]) < P.compte(CROIX), 'la sortie (éclosion à l\'envers) se referme');
+  const court = P.nouvelleScene(motif(), 'apparition', { images: 10, sortie: { effet: 'eclosion' } });
+  const pc = P.partiesScene(court);
+  assert.ok(pc.tenue === 0 && pc.entree + pc.sortie === 10 && pc.entree >= 2 && pc.sortie >= 4, JSON.stringify(pc));
+  assert.strictEqual(P.minimumScene(court), 6);
+  const sans = P.nouvelleScene(motif(), 'apparition', { images: 40 });
+  assert.deepStrictEqual(P.partiesScene(sans), { entree: 40, tenue: 0, sortie: 0 });
+  assert.ok(P.imagesDeScene(sans).every((g, k) => P.egal(g, P.imagesEffet(CROIX, 'apparition', 40)[k])), 'sans sortie : comme avant');
+});
+
+console.log('Calque (C3b)');
+
+const calque = (o = {}) => P.nouvelleScene(motif(), o.effet || 'fixe', { images: o.images || 32, calque: Object.assign({ texte: 'PHARMACIE' }, o.calque) });
+test('calque : durée de la scène = durée du texte ; la scène n\'est plus réglable par « Ajuster au budget »', () => {
+  const s = calque();
+  assert.strictEqual(P.dureeScene(s), 140);                     // « PHARMACIE », vitesse normale
+  assert.strictEqual(P.imagesDeScene(s).length, 140);
+  assert.ok(!P.ajustable(s) && P.minimumScene(s) === 140);
+  assert.strictEqual(P.economieCalque(s), 140);
+  const r = P.ajusterAuBudget(scenario([s, sceneMotif(200)]));
+  assert.strictEqual(r.scenario.scenes[0].calque.texte, 'PHARMACIE');
+  assert.strictEqual(P.longueurScenario(r.scenario), 256);
+});
+
+test('calque « Découpe » : le texte inverse les LED du motif ; « OU » : les deux allumés ; hauteur milieu = lignes 5 à 11', () => {
+  const texte = P.imagesCalque({ texte: 'PHARMACIE', police: 'petit', hauteur: 'milieu', vitesse: 'normale' });
+  const lignes = new Set(); texte.forEach(g => g.forEach((v, i) => { if (v) lignes.add(Math.floor(i / P.N)); }));
+  assert.deepStrictEqual([...lignes].sort((a, b) => a - b), [5, 6, 7, 8, 9, 10, 11]);
+  const dec = P.imagesDeScene(calque()), ou = P.imagesDeScene(calque({ calque: { mode: 'ou' } }));
+  for (const k of [40, 70, 100]) {
+    assert.ok(dec[k].every((v, i) => v === (CROIX[i] ^ texte[k][i])), `découpe, image ${k}`);
+    assert.ok(ou[k].every((v, i) => v === (CROIX[i] | texte[k][i])), `OU, image ${k}`);
+  }
+  const bas = P.imagesCalque({ texte: 'PHARMACIE', police: 'petit', hauteur: 'bas', vitesse: 'normale' });
+  const lb = new Set(); bas.forEach(g => g.forEach((v, i) => { if (v) lb.add(Math.floor(i / P.N)); }));
+  assert.ok(Math.min(...lb) === 9 && Math.max(...lb) === 15);
+});
+
+test('calque : effet du motif ramené (apparition) ou bouclé (clignotement) par défaut', () => {
+  const ramene = calque({ effet: 'apparition' }), boucle = calque({ effet: 'clignotement', images: 12 });
+  assert.strictEqual(ramene.calque.motif, 'etirer');
+  assert.strictEqual(boucle.calque.motif, 'boucler');
+  const sansTexte = P.imagesDeScene(P.nouvelleScene(motif(), 'clignotement', { images: 12 }));
+  const texte = P.imagesCalque(boucle.calque), imgs = P.imagesDeScene(boucle);
+  assert.ok(imgs.every((g, k) => g.every((v, i) => v === (sansTexte[k % 12][i] ^ texte[k][i]))), 'clignotement de 12 images bouclé sous le texte');
+});
+
+test('texte lettre par lettre : chaque lettre peut avoir un effet d\'entrée', () => {
+  const s = P.nouvelleScene(P.visuelTexte('AB'), 'lettres', { vitesse: 'normale', entree: 'eclosion' });
+  assert.strictEqual(P.dureeScene(s), 2 * (6 + 16 + 1));
+  assert.strictEqual(P.nouvelleScene(P.visuelTexte('AB'), 'lettres', { entree: 'disparition' }).parametres.entree, undefined, 'Disparition refusée en entrée');
+});
+
+console.log('Format pharmaled-3 et non-régression (C3b)');
+
+test('projet pharmaled-3 : sortie et calque enregistrés et rouverts à l\'identique', () => {
+  const sc = scenario([P.nouvelleScene(motif(ASYM), 'rotation', { images: 90, parametres: { mode: 'continu' }, sortie: { effet: 'retournement' } }), calque({ effet: 'eclosion' })]);
+  const obj = JSON.parse(JSON.stringify(P.serialiserProjet(sc, SANS_MIROIR)));
+  assert.strictEqual(obj.format, 'pharmaled-3');
+  const r = P.chargerProjet(obj);
+  assert.ok(P.deroulerScenario(sc).images.every((g, i) => P.egal(g, P.deroulerScenario(r.scenario).images[i])));
+  assert.strictEqual(r.scenario.scenes[1].calque.mode, 'decoupe');
+});
+
+test('migration : un projet pharmaled-2 s\'ouvre toujours et donne les mêmes images', () => {
+  const sc = scenario([P.nouvelleScene(motif(), 'clignotement', { images: 30, parametres: { fois: 2 } }), P.nouvelleScene(P.visuelTexte('ÉTÉ'), 'lettres', { vitesse: 'rapide' })], 'tenir');
+  const v2 = JSON.parse(JSON.stringify(P.serialiserProjet(sc, SANS_MIROIR)));
+  v2.format = 'pharmaled-2';
+  for (const s of v2.scenario.scenes) { delete s.sortie; delete s.calque; }
+  const r = P.chargerProjet(v2);
+  assert.ok(P.deroulerScenario(sc).images.every((g, i) => P.egal(g, P.deroulerScenario(r.scenario).images[i])));
+});
+
+test('non-régression : le .bin des 5 scénarios d\'exemple d\'avant C3b est identique, octet pour octet', () => {
+  const avant = {
+    'Croix de pharmacie': '888988d759fbb7dd6805b1fd43087708f5e64f25d74342b35243baff99cc6890',
+    'Pharmacie de garde': 'f80e16f6fdd469aa1d3121c21380b6a8d9a9bbb16dafbaf34b1504b17006bf67',
+    'Serpent et bâton': 'e3efbd45dc1e2b0fa55d98f89049465481cd4709af9840dbc174f289d516a45e',
+    'Croix de référence': '27975fd937c1beef95cd1db57480f5be00a408e9181f50feb273fe6c0db9ed36',
+    'Mire de calibration': '9d7fb742715246e01bb1787a06008af55ff96c57e38fa33ee0f748f14f95eee2',
+  };
+  const ex = P.scenariosExemples(JSON.parse(fs.readFileSync(path.join(ICI, '..', 'src', 'defauts.json'), 'utf8')));
+  for (const [nom, h] of Object.entries(avant)) {
+    const e = ex.find(x => x.nom === nom);
+    const bin = P.construireFichierUnique(P.deroulerScenario(e).images, P.REGLAGES_DEFAUT);
+    assert.strictEqual(require('crypto').createHash('sha256').update(bin).digest('hex'), h, nom);
+  }
 });
 
 console.log('Non-régression hors cœur');
