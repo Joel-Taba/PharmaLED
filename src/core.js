@@ -977,7 +977,15 @@ const formaterSecondes = n => secondesDepuisImages(n).toFixed(2).replace('.', ',
  * Un SCÉNARIO: { nom, scenes: [...], fin }             fin : 'boucler' | 'tenir' | 'noir'
  * La durée d'un texte découle de sa longueur et de sa vitesse ; celle d'images personnalisées,
  * de leur nombre : seules les scènes de motif se règlent (et s'ajustent au budget). */
-const FINS = { boucler: 'Boucler', tenir: 'Garder la dernière image', noir: 'Écran noir' };
+/* Fin du scénario, quand il dure moins de 256 images. « etirer » et « ajuster » ne remplissent pas :
+ * ils changent les durées des scènes de motif au moment du déroulé (les durées choisies restent). */
+const FINS = {
+  tenir: 'Garder la dernière image',
+  noir: 'Écran noir',
+  boucler: 'Boucler',
+  etirer: 'Étirer pour remplir',
+  ajuster: 'Ajuster pour boucler',
+};
 const visuelMotif = (grille, nom = 'Motif') => ({ type: 'motif', nom, grille: copie(grille) });
 const visuelTexte = (texte, police = 'normal') => ({ type: 'texte', texte: String(texte), police });
 const visuelImages = (images, nom = 'Images personnalisées') => ({ type: 'images', nom, images: images.map(copie) });
@@ -1014,12 +1022,28 @@ function imagesDeScene(scene) {
 }
 const longueurScenario = scenario => scenario.scenes.reduce((s, sc) => s + dureeScene(sc), 0);
 
+/* « Ajuster pour boucler » vise 128 ou 256 images, la plus proche (256 en cas d'égalité). */
+const cibleAjustement = L => (Math.abs(128 - L) < Math.abs(IMAGES_MAX - L) ? 128 : IMAGES_MAX);
+/* Le scénario réellement joué. Pour « etirer » (256 images) et « ajuster » (128 ou 256), les scènes
+ * de motif sont mises à l'échelle, puis le résultat boucle ; si c'est impossible (scènes à durée
+ * fixe seulement), on garde la dernière image (ok = false). */
+function scenarioEffectif(scenario) {
+  const demandee = FINS[scenario.fin] ? scenario.fin : 'boucler', L = longueurScenario(scenario);
+  if ((demandee !== 'etirer' && demandee !== 'ajuster') || L === 0) return { scenario, fin: demandee, ok: true };
+  const cible = demandee === 'etirer' ? IMAGES_MAX : cibleAjustement(L);
+  if (L === cible) return { scenario, fin: 'boucler', ok: true, cible };
+  const r = ajusterDurees(scenario, cible);
+  return r.ok ? { scenario: r.scenario, fin: 'boucler', ok: true, cible } : { scenario, fin: 'tenir', ok: false, cible };
+}
+
 /* Les 256 images vues par le compteur : le scénario, puis la fin choisie s'il reste de la place.
- * bouclageCoupe : en boucle, la dernière répétition est coupée (256 n'est pas un multiple de la durée). */
+ * longueur : images d'animation réellement jouées (après étirement ou ajustement) ; le reste est
+ * du remplissage. bouclageCoupe : en boucle, la dernière répétition est coupée. */
 function deroulerScenario(scenario) {
+  const eff = scenarioEffectif(scenario), fin = eff.fin;
   let suite = [];
-  for (const scene of scenario.scenes) suite.push(...imagesDeScene(scene));
-  const longueur = suite.length, depasse = longueur > IMAGES_MAX, fin = FINS[scenario.fin] ? scenario.fin : 'boucler';
+  for (const scene of eff.scenario.scenes) suite.push(...imagesDeScene(scene));
+  const longueur = suite.length, depasse = longueur > IMAGES_MAX;
   suite = suite.slice(0, IMAGES_MAX);
   const images = suite.slice();
   for (let i = 0; images.length < IMAGES_MAX; i++) {
@@ -1027,7 +1051,7 @@ function deroulerScenario(scenario) {
     else images.push(fin === 'boucler' ? suite[i % suite.length] : suite[suite.length - 1]);
   }
   const bouclageCoupe = fin === 'boucler' && longueur > 0 && longueur < IMAGES_MAX && IMAGES_MAX % longueur !== 0;
-  return { images, longueur, depasse, fin, bouclageCoupe };
+  return { images, longueur, depasse, fin, bouclageCoupe, effectif: eff.scenario, finDemandee: FINS[scenario.fin] ? scenario.fin : 'boucler', finImpossible: !eff.ok };
 }
 
 /* Description courte d'un déroulé, pour les messages : « 128 images répétées 2 fois (4,10 s) »,
@@ -1042,6 +1066,33 @@ function decrireDeroule(d) {
       : `${L} images répétées ${IMAGES_MAX / L} fois (${formaterSecondes(L)})`;
   }
   return `${L} images (${formaterSecondes(L)}), puis ${d.fin === 'noir' ? 'écran noir' : 'la dernière image est tenue'}`;
+}
+
+/* Ce que fait la fin choisie, en une phrase, avec les vrais chiffres. niveau : 'info' ou 'attention'.
+ * proposerAjuster : « Boucler » couperait la dernière lecture ; « Ajuster pour boucler » est conseillé. */
+function decrireFin(scenario) {
+  const L = longueurScenario(scenario), fin = FINS[scenario.fin] ? scenario.fin : 'boucler';
+  const info = texte => ({ texte, niveau: 'info', proposerAjuster: false });
+  if (!L) return info('Scénario vide : l\'écran reste noir.');
+  const R = IMAGES_MAX - L;
+  if (fin === 'etirer' || fin === 'ajuster') {
+    const eff = scenarioEffectif(scenario);
+    if (!eff.ok) return { niveau: 'attention', proposerAjuster: false,
+      texte: `Impossible : les textes et les images personnalisées ont une durée fixe. La dernière image reste affichée${R > 0 ? ` pendant ${formaterSecondes(R)}` : ''}.` };
+    if (eff.cible === L) return info(fin === 'etirer' ? `Le scénario remplit déjà les ${formaterSecondes(IMAGES_MAX)} : rien à étirer.`
+      : `Le scénario (${formaterSecondes(L)}) est rejoué ${IMAGES_MAX / L} fois, sans coupure.`);
+    const sens = eff.cible > L ? 'allongées' : 'raccourcies';
+    return info(fin === 'etirer'
+      ? `Étirer : les scènes de motif sont ${sens}, ${formaterSecondes(L)} → ${formaterSecondes(IMAGES_MAX)}, sans image de remplissage.`
+      : `Ajuster pour boucler : ${formaterSecondes(L)} → ${formaterSecondes(eff.cible)} (${eff.cible} images), rejoué ${IMAGES_MAX / eff.cible} fois sans coupure.`);
+  }
+  if (L > IMAGES_MAX) return { texte: `Le scénario dépasse les ${formaterSecondes(IMAGES_MAX)} : il sera coupé.`, niveau: 'attention', proposerAjuster: false };
+  if (L === IMAGES_MAX) return info(`Le scénario remplit exactement les ${formaterSecondes(IMAGES_MAX)} : rien n'est ajouté.`);
+  if (fin === 'tenir') return info(`${formaterSecondes(R)} restantes : la dernière image reste affichée.`);
+  if (fin === 'noir') return info(`${formaterSecondes(R)} restantes : l'écran reste noir jusqu'à la reprise.`);
+  if (IMAGES_MAX % L === 0) return info(`Le scénario (${formaterSecondes(L)}) est rejoué ${IMAGES_MAX / L} fois, sans coupure.`);
+  const n = Math.floor(IMAGES_MAX / L), reste = IMAGES_MAX - n * L;
+  return { texte: `Boucler : la ${n + 1}e lecture sera coupée après ${formaterSecondes(reste)}. Choisissez plutôt « ${FINS.ajuster} ».`, niveau: 'attention', proposerAjuster: true };
 }
 
 /* Le budget : 256 images = 8,19 s. Orange au-delà de 90 %, rouge en cas de dépassement. */
@@ -1457,7 +1508,7 @@ const PharmaLED = {
   imagesDepuisSecondes, secondesDepuisImages, formaterSecondes,
   // scénario et budget
   FINS, visuelMotif, visuelTexte, visuelImages, nouvelleScene, dureeScene, minimumScene, ajustable, imagesDeScene,
-  longueurScenario, deroulerScenario, decrireDeroule, budget, repartir, ajusterDurees, ajusterAuBudget, DUREES_BOUCLE, proposerBouclage,
+  longueurScenario, scenarioEffectif, deroulerScenario, decrireDeroule, decrireFin, budget, repartir, ajusterDurees, ajusterAuBudget, DUREES_BOUCLE, proposerBouclage,
   // fichiers et projets
   periode, scenarioDepuisFichier, compresserImages, deplierImages, serialiserScenario, scenarioDepuisDonnees,
   scenariosExemples, FORMAT_PROJET, serialiserProjet, chargerProjet,

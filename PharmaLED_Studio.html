@@ -223,7 +223,14 @@ header { flex-wrap: wrap; row-gap: 6px; }
 }
 .budget.attention .budget-barre { border-color: var(--ambre); box-shadow: 0 0 0 1px var(--ambre); }
 .budget.depasse .budget-barre { border-color: var(--rouge); box-shadow: 0 0 0 1px var(--rouge); }
+.budget-barre { position: relative; }
 .budget-barre span { min-width: 0; }
+/* Remplissage (images ajoutées par la fin du scénario) : voile hachuré par-dessus les cases. */
+.budget-barre .remplissage {
+  position: absolute; top: 0; bottom: 0; pointer-events: none; border-left: 2px solid var(--encre);
+  background: repeating-linear-gradient(135deg, rgba(0, 0, 0, .32) 0 3px, transparent 3px 7px);
+}
+html[data-theme="dark"] .budget-barre .remplissage { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .35) 0 3px, transparent 3px 7px); }
 .budget-barre span.fin { opacity: .3; }                      /* images ajoutées par la fin choisie */
 .budget-barre span.courante { background: var(--encre) !important; opacity: 1; }
 @media (min-width: 1000px) { .budget-barre span + span { box-shadow: inset 1px 0 0 rgba(255, 255, 255, .28); } }
@@ -333,8 +340,22 @@ header { flex-wrap: wrap; row-gap: 6px; }
 .scene-actions button:hover { border-color: var(--filet-fort); color: var(--encre); }
 .scene-actions button[data-a="supprimer"]:hover { border-color: var(--rouge); color: var(--rouge); background: var(--rouge-fond); }
 .vide { padding: 16px; border: 2px dashed var(--filet-fort); border-radius: var(--r-commande); color: var(--encre-2); }
-.champ.fin { margin-top: 16px; max-width: 380px; }
-#bouclage .btn { margin-top: 8px; }
+/* Fin du scénario : sélecteur segmenté, puis ce qui va se passer, en une phrase. */
+.segmente { margin: 20px 0 0; padding: 0; border: 0; min-width: 0; }
+.segmente legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 650; }
+.segments { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--filet); border-radius: 10px; background: var(--surface-2); }
+.segment { position: relative; flex: 1 1 auto; }
+.segment input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.segment span {
+  display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 4px 10px; text-align: center;
+  border: 1px solid transparent; border-radius: var(--r-commande); font-size: 13px; font-weight: 600; color: var(--encre-2); cursor: pointer;
+}
+.segment span:hover { color: var(--encre); background: var(--surface); }
+.segment input:checked + span { border: 2px solid var(--vert); background: var(--vert-fond); color: var(--encre); }
+.segment input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fin-explication { margin-top: 8px; padding: 8px 12px; border-left: 4px solid var(--filet-fort); border-radius: 4px; background: var(--surface-2); font-size: 13px; }
+.fin-explication.attention { border-left-color: var(--ambre); background: var(--ambre-fond); }
+#passerAjuster { margin-top: 8px; }
 .outils { padding: 8px; margin-bottom: 16px; border-radius: var(--r-commande); background: var(--surface-2); border: 1px solid var(--filet); }
 .lecture { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
 .barre { flex: 1; height: 10px; border-radius: 999px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--filet); }
@@ -613,11 +634,12 @@ details.panneau[open] > summary { margin-bottom: 12px; }
         <div class="titre-carte"><h3>Scènes</h3><span class="aide" id="aideScenes"></span></div>
         <ol class="scenes" id="listeScenes"></ol>
         <p class="vide" id="scenesVide" hidden>Le scénario est vide. Chargez un exemple ci-dessus, ou créez un visuel à l'étape 1 puis cliquez sur « Ajouter au scénario ».</p>
-        <label class="champ fin">Fin du scénario, s'il reste de la place
-          <select id="finScenario"></select></label>
-        <div class="etat attention" id="bouclage" hidden>
-          <div><p id="bouclageTexte"></p><button class="btn" id="appliquerBouclage" type="button">Appliquer la durée proposée</button></div>
-        </div>
+        <fieldset class="segmente" id="finScenario">
+          <legend>Fin du scénario (quand il dure moins de 8,19 s)</legend>
+          <div class="segments" id="finChoix"></div>
+        </fieldset>
+        <p class="fin-explication" id="finExplication" aria-live="polite"></p>
+        <button class="btn" id="passerAjuster" type="button" hidden>Passer à « Ajuster pour boucler »</button>
       </div>
       <div class="colonne-apercu">
         <div class="ecran"><canvas id="apercuScenario" role="img" aria-label="Aperçu du scénario sur les 4 matrices"></canvas></div>
@@ -1663,7 +1685,15 @@ const formaterSecondes = n => secondesDepuisImages(n).toFixed(2).replace('.', ',
  * Un SCÉNARIO: { nom, scenes: [...], fin }             fin : 'boucler' | 'tenir' | 'noir'
  * La durée d'un texte découle de sa longueur et de sa vitesse ; celle d'images personnalisées,
  * de leur nombre : seules les scènes de motif se règlent (et s'ajustent au budget). */
-const FINS = { boucler: 'Boucler', tenir: 'Garder la dernière image', noir: 'Écran noir' };
+/* Fin du scénario, quand il dure moins de 256 images. « etirer » et « ajuster » ne remplissent pas :
+ * ils changent les durées des scènes de motif au moment du déroulé (les durées choisies restent). */
+const FINS = {
+  tenir: 'Garder la dernière image',
+  noir: 'Écran noir',
+  boucler: 'Boucler',
+  etirer: 'Étirer pour remplir',
+  ajuster: 'Ajuster pour boucler',
+};
 const visuelMotif = (grille, nom = 'Motif') => ({ type: 'motif', nom, grille: copie(grille) });
 const visuelTexte = (texte, police = 'normal') => ({ type: 'texte', texte: String(texte), police });
 const visuelImages = (images, nom = 'Images personnalisées') => ({ type: 'images', nom, images: images.map(copie) });
@@ -1700,12 +1730,28 @@ function imagesDeScene(scene) {
 }
 const longueurScenario = scenario => scenario.scenes.reduce((s, sc) => s + dureeScene(sc), 0);
 
+/* « Ajuster pour boucler » vise 128 ou 256 images, la plus proche (256 en cas d'égalité). */
+const cibleAjustement = L => (Math.abs(128 - L) < Math.abs(IMAGES_MAX - L) ? 128 : IMAGES_MAX);
+/* Le scénario réellement joué. Pour « etirer » (256 images) et « ajuster » (128 ou 256), les scènes
+ * de motif sont mises à l'échelle, puis le résultat boucle ; si c'est impossible (scènes à durée
+ * fixe seulement), on garde la dernière image (ok = false). */
+function scenarioEffectif(scenario) {
+  const demandee = FINS[scenario.fin] ? scenario.fin : 'boucler', L = longueurScenario(scenario);
+  if ((demandee !== 'etirer' && demandee !== 'ajuster') || L === 0) return { scenario, fin: demandee, ok: true };
+  const cible = demandee === 'etirer' ? IMAGES_MAX : cibleAjustement(L);
+  if (L === cible) return { scenario, fin: 'boucler', ok: true, cible };
+  const r = ajusterDurees(scenario, cible);
+  return r.ok ? { scenario: r.scenario, fin: 'boucler', ok: true, cible } : { scenario, fin: 'tenir', ok: false, cible };
+}
+
 /* Les 256 images vues par le compteur : le scénario, puis la fin choisie s'il reste de la place.
- * bouclageCoupe : en boucle, la dernière répétition est coupée (256 n'est pas un multiple de la durée). */
+ * longueur : images d'animation réellement jouées (après étirement ou ajustement) ; le reste est
+ * du remplissage. bouclageCoupe : en boucle, la dernière répétition est coupée. */
 function deroulerScenario(scenario) {
+  const eff = scenarioEffectif(scenario), fin = eff.fin;
   let suite = [];
-  for (const scene of scenario.scenes) suite.push(...imagesDeScene(scene));
-  const longueur = suite.length, depasse = longueur > IMAGES_MAX, fin = FINS[scenario.fin] ? scenario.fin : 'boucler';
+  for (const scene of eff.scenario.scenes) suite.push(...imagesDeScene(scene));
+  const longueur = suite.length, depasse = longueur > IMAGES_MAX;
   suite = suite.slice(0, IMAGES_MAX);
   const images = suite.slice();
   for (let i = 0; images.length < IMAGES_MAX; i++) {
@@ -1713,7 +1759,7 @@ function deroulerScenario(scenario) {
     else images.push(fin === 'boucler' ? suite[i % suite.length] : suite[suite.length - 1]);
   }
   const bouclageCoupe = fin === 'boucler' && longueur > 0 && longueur < IMAGES_MAX && IMAGES_MAX % longueur !== 0;
-  return { images, longueur, depasse, fin, bouclageCoupe };
+  return { images, longueur, depasse, fin, bouclageCoupe, effectif: eff.scenario, finDemandee: FINS[scenario.fin] ? scenario.fin : 'boucler', finImpossible: !eff.ok };
 }
 
 /* Description courte d'un déroulé, pour les messages : « 128 images répétées 2 fois (4,10 s) »,
@@ -1728,6 +1774,33 @@ function decrireDeroule(d) {
       : `${L} images répétées ${IMAGES_MAX / L} fois (${formaterSecondes(L)})`;
   }
   return `${L} images (${formaterSecondes(L)}), puis ${d.fin === 'noir' ? 'écran noir' : 'la dernière image est tenue'}`;
+}
+
+/* Ce que fait la fin choisie, en une phrase, avec les vrais chiffres. niveau : 'info' ou 'attention'.
+ * proposerAjuster : « Boucler » couperait la dernière lecture ; « Ajuster pour boucler » est conseillé. */
+function decrireFin(scenario) {
+  const L = longueurScenario(scenario), fin = FINS[scenario.fin] ? scenario.fin : 'boucler';
+  const info = texte => ({ texte, niveau: 'info', proposerAjuster: false });
+  if (!L) return info('Scénario vide : l\'écran reste noir.');
+  const R = IMAGES_MAX - L;
+  if (fin === 'etirer' || fin === 'ajuster') {
+    const eff = scenarioEffectif(scenario);
+    if (!eff.ok) return { niveau: 'attention', proposerAjuster: false,
+      texte: `Impossible : les textes et les images personnalisées ont une durée fixe. La dernière image reste affichée${R > 0 ? ` pendant ${formaterSecondes(R)}` : ''}.` };
+    if (eff.cible === L) return info(fin === 'etirer' ? `Le scénario remplit déjà les ${formaterSecondes(IMAGES_MAX)} : rien à étirer.`
+      : `Le scénario (${formaterSecondes(L)}) est rejoué ${IMAGES_MAX / L} fois, sans coupure.`);
+    const sens = eff.cible > L ? 'allongées' : 'raccourcies';
+    return info(fin === 'etirer'
+      ? `Étirer : les scènes de motif sont ${sens}, ${formaterSecondes(L)} → ${formaterSecondes(IMAGES_MAX)}, sans image de remplissage.`
+      : `Ajuster pour boucler : ${formaterSecondes(L)} → ${formaterSecondes(eff.cible)} (${eff.cible} images), rejoué ${IMAGES_MAX / eff.cible} fois sans coupure.`);
+  }
+  if (L > IMAGES_MAX) return { texte: `Le scénario dépasse les ${formaterSecondes(IMAGES_MAX)} : il sera coupé.`, niveau: 'attention', proposerAjuster: false };
+  if (L === IMAGES_MAX) return info(`Le scénario remplit exactement les ${formaterSecondes(IMAGES_MAX)} : rien n'est ajouté.`);
+  if (fin === 'tenir') return info(`${formaterSecondes(R)} restantes : la dernière image reste affichée.`);
+  if (fin === 'noir') return info(`${formaterSecondes(R)} restantes : l'écran reste noir jusqu'à la reprise.`);
+  if (IMAGES_MAX % L === 0) return info(`Le scénario (${formaterSecondes(L)}) est rejoué ${IMAGES_MAX / L} fois, sans coupure.`);
+  const n = Math.floor(IMAGES_MAX / L), reste = IMAGES_MAX - n * L;
+  return { texte: `Boucler : la ${n + 1}e lecture sera coupée après ${formaterSecondes(reste)}. Choisissez plutôt « ${FINS.ajuster} ».`, niveau: 'attention', proposerAjuster: true };
 }
 
 /* Le budget : 256 images = 8,19 s. Orange au-delà de 90 %, rouge en cas de dépassement. */
@@ -2143,7 +2216,7 @@ const PharmaLED = {
   imagesDepuisSecondes, secondesDepuisImages, formaterSecondes,
   // scénario et budget
   FINS, visuelMotif, visuelTexte, visuelImages, nouvelleScene, dureeScene, minimumScene, ajustable, imagesDeScene,
-  longueurScenario, deroulerScenario, decrireDeroule, budget, repartir, ajusterDurees, ajusterAuBudget, DUREES_BOUCLE, proposerBouclage,
+  longueurScenario, scenarioEffectif, deroulerScenario, decrireDeroule, decrireFin, budget, repartir, ajusterDurees, ajusterAuBudget, DUREES_BOUCLE, proposerBouclage,
   // fichiers et projets
   periode, scenarioDepuisFichier, compresserImages, deplierImages, serialiserScenario, scenarioDepuisDonnees,
   scenariosExemples, FORMAT_PROJET, serialiserProjet, chargerProjet,
@@ -2344,22 +2417,25 @@ const couleurScene = i => COULEURS_SCENES[i % COULEURS_SCENES.length];
 const nomScene = s => (s.visuel.type === 'texte' ? `« ${s.visuel.texte} »` : s.visuel.nom);
 const nomEffet = s => (s.visuel.type === 'motif' ? P.EFFETS[s.effet].nom + (s.effet === 'clignotement' ? ` × ${s.parametres.fois}` : '')
   : s.visuel.type === 'texte' ? P.EFFETS_TEXTE[s.effet] : 'Images personnalisées');
-/* Pour chaque image du compteur : la scène qui la produit (-1 : écran noir) et si elle vient de la fin. */
+/* Pour chaque image du compteur : la scène qui la produit (-1 : écran noir) et si c'est du
+ * remplissage (images ajoutées par la fin du scénario). Calculé sur le scénario réellement joué
+ * (après « Étirer » ou « Ajuster pour boucler »). */
 function carteDesImages() {
-  const scenes = [], fin = etat.scenario.fin;
-  etat.scenario.scenes.forEach((s, i) => { for (let k = 0; k < P.dureeScene(s); k++) scenes.push(i); });
-  const L = scenes.length, carte = [];
+  const d = P.deroulerScenario(etat.scenario), scenes = [];
+  d.effectif.scenes.forEach((s, i) => { for (let k = 0; k < P.dureeScene(s); k++) scenes.push(i); });
+  const L = Math.min(scenes.length, P.IMAGES_MAX), carte = [];
   for (let k = 0; k < P.IMAGES_MAX; k++) {
     if (k < L) carte.push({ scene: scenes[k], fin: false });
-    else if (!L || fin === 'noir') carte.push({ scene: -1, fin: true });
-    else carte.push({ scene: fin === 'boucler' ? scenes[(k - L) % L] : scenes[L - 1], fin: true });
+    else if (!L || d.fin === 'noir') carte.push({ scene: -1, fin: true });
+    else carte.push({ scene: d.fin === 'boucler' ? scenes[(k - L) % L] : scenes[L - 1], fin: true });
   }
-  return { carte, longueur: L };
+  return { carte, longueur: L, deroule: d };
 }
 const casesBudget = [];
 (function construireBudget() {
   const barre = $('budgetBarre');
   for (let k = 0; k < P.IMAGES_MAX; k++) { const c = document.createElement('span'); barre.appendChild(c); casesBudget.push(c); }
+  const voile = document.createElement('i'); voile.className = 'remplissage'; voile.id = 'budgetRemplissage'; barre.appendChild(voile);
   const grad = $('budgetGraduations');
   for (let s = 0; s * 1000 / P.DUREE_IMAGE_MS < P.IMAGES_MAX; s++) {
     const t = document.createElement('span'); t.textContent = `${s} s`;
@@ -2370,25 +2446,29 @@ const casesBudget = [];
   barre.addEventListener('pointerleave', () => afficherBudget());
   barre.addEventListener('pointerdown', e => allerImage(indice(e)));
 })();
-/* Texte du survol : numéro d'image, temps, scène. */
+/* Texte du survol : numéro d'image, temps, scène, ou remplissage. */
 function infoBudget(k) {
-  const { carte } = carteDesImages(), c = carte[k], debut = `Image ${k} à ${sec(k)} s`;
-  if (c.scene < 0) return `${debut} : écran noir (fin du scénario)`;
-  const s = etat.scenario.scenes[c.scene];
-  return c.fin ? `${debut} : ${P.FINS[etat.scenario.fin].toLowerCase()} (scène ${c.scene + 1}, ${nomScene(s)})`
-    : `${debut} : scène ${c.scene + 1}, ${nomScene(s)} (${nomEffet(s)})`;
+  const { carte, deroule } = carteDesImages(), c = carte[k], debut = `Image ${k} à ${sec(k)} s`;
+  if (!c.fin) { const s = deroule.effectif.scenes[c.scene]; return `${debut} : scène ${c.scene + 1}, ${nomScene(s)} (${nomEffet(s)})`; }
+  if (c.scene < 0) return `${debut} : remplissage, écran noir`;
+  const s = deroule.effectif.scenes[c.scene];
+  return deroule.fin === 'boucler' ? `${debut} : remplissage, reprise de la scène ${c.scene + 1} (${nomScene(s)})`
+    : `${debut} : remplissage, dernière image tenue (scène ${c.scene + 1}, ${nomScene(s)})`;
 }
 function afficherBudget() {
-  const b = P.budget(etat.scenario), { carte } = carteDesImages();
+  const b = P.budget(etat.scenario), { carte, longueur } = carteDesImages();
   carte.forEach((c, k) => {
     const el = casesBudget[k];
     el.className = c.fin ? 'fin' : '';
     el.style.background = c.scene < 0 ? '' : couleurScene(c.scene);
   });
+  const remplissage = P.IMAGES_MAX - longueur, voile = $('budgetRemplissage');
+  voile.hidden = remplissage <= 0;
+  voile.style.left = `${100 * longueur / P.IMAGES_MAX}%`; voile.style.width = `${100 * remplissage / P.IMAGES_MAX}%`;
   const zone = $('budget');
   zone.className = 'budget ' + b.etat;
-  const suite = { ok: '', attention: ' : presque plein', depasse : ` : trop long, l'animation sera coupée à ${sec(P.IMAGES_MAX)} s` }[b.etat];
-  $('budgetTexte').textContent = b.texte + suite;
+  const suite = { ok: '', attention: ' : presque plein', depasse: ` : trop long, l'animation sera coupée à ${sec(P.IMAGES_MAX)} s` }[b.etat];
+  $('budgetTexte').textContent = b.texte + suite + (remplissage > 0 ? `, puis ${sec(remplissage)} s de remplissage (hachuré)` : '');
   $('budgetBarre').setAttribute('aria-label', `Budget : ${b.texte}`);
   $('ajusterBudget').hidden = b.etat !== 'depasse';
 }
@@ -2433,7 +2513,8 @@ function chargerExemple(e) {
 const versSecondes = n => (n * P.DUREE_IMAGE_MS / 1000).toFixed(2);
 function afficherScenes() {
   const liste = $('listeScenes'); liste.innerHTML = '';
-  const scenes = etat.scenario.scenes;
+  const scenes = etat.scenario.scenes, d = P.deroulerScenario(etat.scenario);
+  const effectif = d.effectif !== etat.scenario ? d.effectif : null;      // durées changées par « Étirer » / « Ajuster »
   $('scenesVide').hidden = scenes.length > 0;
   $('aideScenes').textContent = scenes.length ? `${scenes.length} scène${scenes.length > 1 ? 's' : ''}, à réordonner par glisser-déposer ou avec les flèches` : '';
   scenes.forEach((s, i) => {
@@ -2441,7 +2522,7 @@ function afficherScenes() {
     li.className = 'scene' + (i === etat.sceneChoisie ? ' choisie' : '');
     li.draggable = true; li.dataset.i = i;
     li.style.setProperty('--couleur', couleurScene(i));
-    const imgs = P.imagesDeScene(s), duree = P.dureeScene(s);
+    const imgs = P.imagesDeScene(s), duree = P.dureeScene(s), jouee = effectif ? P.dureeScene(effectif.scenes[i]) : duree;
     li.innerHTML = `<span class="poignee" title="Glisser pour déplacer" aria-hidden="true">⋮⋮</span>
       <canvas width="48" height="48"></canvas>
       <div class="scene-corps"><b class="scene-nom"></b><div class="scene-reglages"></div></div>
@@ -2470,7 +2551,7 @@ function afficherScenes() {
       zoneDuree.innerHTML = '<label><input type="number" min="0.03" step="0.1" aria-label="Durée en secondes"> s</label><small></small>';
       const inp = zoneDuree.querySelector('input'); inp.value = versSecondes(duree);
       inp.onchange = () => modifierScene(i, sc => { sc.images = Math.max(P.minimumScene(sc), P.imagesDepuisSecondes(+inp.value || 0)); });
-      zoneDuree.querySelector('small').textContent = `${duree} images`;
+      zoneDuree.querySelector('small').textContent = jouee === duree ? `${duree} images` : `jouée ${sec(jouee)} s (${jouee} images)`;
     } else if (s.visuel.type === 'texte') {
       ajouterChoix(Object.entries(P.EFFETS_TEXTE), s.effet, 'Effet du texte', (sc, v) => { sc.effet = v; });
       ajouterChoix(Object.entries(P.VITESSES_TEXTE).map(([k, v]) => [k, v.nom]), s.parametres.vitesse, 'Vitesse', (sc, v) => { sc.parametres = { vitesse: v }; });
@@ -2524,20 +2605,31 @@ function ajouterScenes(scenes, libelle) {
   const b = P.budget(etat.scenario);
   toast(`Ajouté au scénario : ${libelle}. Budget : ${b.texte}` + (b.etat === 'depasse' ? ' : trop long, utilisez « Ajuster au budget »' : ''));
 }
+/* Fin du scénario : sélecteur segmenté à 5 choix, et ce qui va se passer, avec les vrais chiffres. */
 function afficherFin() {
-  const sel = $('finScenario');
-  if (!sel.options.length) for (const [k, v] of Object.entries(P.FINS)) sel.add(new Option(v, k));
-  sel.value = etat.scenario.fin;
-  const p = P.proposerBouclage(etat.scenario), zone = $('bouclage');
-  zone.hidden = !p;
-  if (p) { $('bouclageTexte').textContent = p.message; $('appliquerBouclage').hidden = !p.ok; }
+  const zone = $('finChoix');
+  if (!zone.dataset.construit) {
+    zone.dataset.construit = '1';
+    for (const [k, v] of Object.entries(P.FINS)) {
+      const l = document.createElement('label'); l.className = 'segment';
+      l.innerHTML = `<input type="radio" name="finScenario" value="${k}"><span></span>`;
+      l.querySelector('span').textContent = v;
+      l.querySelector('input').onchange = () => choisirFin(k);
+      zone.appendChild(l);
+    }
+  }
+  zone.querySelectorAll('input').forEach(i => { i.checked = i.value === etat.scenario.fin; });
+  const f = P.decrireFin(etat.scenario), p = $('finExplication');
+  p.textContent = f.texte;
+  p.className = 'fin-explication' + (f.niveau === 'attention' ? ' attention' : '');
+  $('passerAjuster').hidden = !f.proposerAjuster;
 }
-$('finScenario').onchange = e => { memoriser(); etat.scenario.fin = e.target.value; apresModification(); toast(`Fin du scénario : ${P.FINS[e.target.value]}`); };
-$('appliquerBouclage').onclick = () => {
-  const p = P.proposerBouclage(etat.scenario); if (!p || !p.ok) return;
-  memoriser(); etat.scenario = p.scenario; apresModification();
-  toast(`Durée ajustée : ${p.cible} images (${sec(p.cible)} s), le scénario boucle sans coupure`);
-};
+function choisirFin(k) {
+  if (etat.scenario.fin === k) return;
+  memoriser(); etat.scenario.fin = k; apresModification();
+  toast(`Fin du scénario : ${P.FINS[k]}. ${P.decrireFin(etat.scenario).texte}`);
+}
+$('passerAjuster').onclick = () => choisirFin('ajuster');
 function apresModification() {
   afficherScenes(); afficherBudget(); afficherFin(); afficherExemples(); afficherExport(); verifier(); sauverLocal();
   if (etat.lecture) lancerLecture(); else allerImage(etat.imageAffichee || 0);
@@ -3174,7 +3266,7 @@ if (prm.get('demo')) {
   exemple(prm.get('demo'));
   if (prm.get('anim')) setTimeout(() => { $('typeAnim').value = prm.get('anim'); $('genererAnim').click(); }, 400);
 }
-window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie };   // pour les essais et la console
+window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin };   // pour les essais et la console
 })();
 </script>
 </body>

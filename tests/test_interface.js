@@ -25,6 +25,7 @@ function universel(nom) {
       if (p === Symbol.iterator) return function* () { for (let k = 0; k < 4; k++) yield universel(nom + '[' + k + ']'); };
       if (p === 'length' || p === 'width' || p === 'height' || p === 'naturalWidth') return 0;
       if (p === 'value') return t.__valeur !== undefined ? t.__valeur : '';
+      if (p === 'style') return (t.__style = t.__style || { setProperty() {} });
       if (p === 'checked' || p === 'hidden' || p === 'disabled' || p === 'open') return t['__' + p] || false;
       if (p in t) return t[p];
       return universel(nom + '.' + String(p));
@@ -93,15 +94,28 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   verifie('message de chargement', message() === 'Scénario chargé : Mire de calibration — 64 images répétées 4 fois (2,05 s)', message());
   verifie('passage à l\'aperçu et lecture lancée', location.hash === 'animation' && !!etat.lecture);
   verifie('budget de la mire : état « ok »', elements.budget.className === 'budget ok', elements.budget.className);
-  verifie('survol après la fin : la fin choisie est indiquée', /^Image 200 à 6,40 s : boucler \(scène 1, Mire\)$/.test(app.infoBudget(200)), app.infoBudget(200));
+  verifie('survol du remplissage : il est indiqué comme tel', app.infoBudget(200) === 'Image 200 à 6,40 s : remplissage, reprise de la scène 1 (Mire)', app.infoBudget(200));
+  verifie('remplissage hachuré : voile visible de 2,05 s à la fin, mentionné dans le texte', elements.budgetRemplissage.hidden === false && elements.budgetRemplissage.style.left === '25%' && /6,14 s de remplissage \(hachuré\)/.test(String(elements.budgetTexte.textContent)), String(elements.budgetTexte.textContent));
   confirmations = 0;
   app.chargerExemple(exemples[0]);
   verifie('remplacer un exemple non modifié ne demande pas de confirmation', confirmations === 0, `${confirmations}`);
-  app.ajouterScenes([motif(44)], 'complément');      // 256 + 44 = 300 -> on retire ensuite pour viser 100
-  etat.scenario.scenes = [motif(100)]; app.ajouterScenes([], 'rien');
-  verifie('bouclage coupé (100 images) : la proposition s\'affiche', elements.bouclage.hidden === false && /128 images/.test(String(elements.bouclageTexte.textContent)), String(elements.bouclageTexte.textContent));
-  elements.appliquerBouclage.onclick();
-  verifie('« Appliquer la durée proposée » : 128 images, la proposition disparaît', longueur() === 128 && elements.bouclage.hidden === true, `${longueur()} images`);
+
+  console.log('Fin du scénario (161 images = 5,15 s)');
+  etat.scenario.scenes = [motif(161, 'apparition')]; app.choisirFin('tenir');
+  const phrase = () => String(elements.finExplication.textContent);
+  verifie('« Garder la dernière image » : phrase avec les vrais chiffres', phrase() === '3,04 s restantes : la dernière image reste affichée.', phrase());
+  verifie('aperçu et export sur 256 images, remplissage compris', P.deroulerScenario(etat.scenario).images.length === 256 && /3,04 s de remplissage/.test(String(elements.budgetTexte.textContent)));
+  app.choisirFin('boucler');
+  verifie('« Boucler » sans diviser 256 : avertissement et proposition d\'ajuster', /^Boucler : la 2e lecture sera coupée après 3,04 s\./.test(phrase()) && /attention/.test(elements.finExplication.className) && elements.passerAjuster.hidden === false, phrase());
+  elements.passerAjuster.onclick();
+  verifie('« Passer à Ajuster pour boucler » : 128 images rejouées 2 fois, sans coupure', etat.scenario.fin === 'ajuster' && P.deroulerScenario(etat.scenario).longueur === 128 && /128 images\), rejoué 2 fois/.test(phrase()) && elements.passerAjuster.hidden === true, phrase());
+  verifie('la durée choisie de la scène n\'est pas modifiée', etat.scenario.scenes[0].images === 161);
+  app.choisirFin('etirer');
+  verifie('« Étirer pour remplir » : 256 images d\'animation, aucun remplissage', P.deroulerScenario(etat.scenario).longueur === 256 && elements.budgetRemplissage.hidden === true, phrase());
+  app.choisirFin('noir');
+  verifie('« Écran noir » : phrase et remplissage noir', phrase() === '3,04 s restantes : l\'écran reste noir jusqu\'à la reprise.' && app.infoBudget(200) === 'Image 200 à 6,40 s : remplissage, écran noir', app.infoBudget(200));
+  app.annuler();
+  verifie('Ctrl+Z annule le changement de fin', etat.scenario.fin === 'etirer', etat.scenario.fin);
 
   console.log('Fichiers');
   confirmations = 0;

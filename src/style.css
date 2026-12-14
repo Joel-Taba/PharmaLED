@@ -217,7 +217,14 @@ header { flex-wrap: wrap; row-gap: 6px; }
 }
 .budget.attention .budget-barre { border-color: var(--ambre); box-shadow: 0 0 0 1px var(--ambre); }
 .budget.depasse .budget-barre { border-color: var(--rouge); box-shadow: 0 0 0 1px var(--rouge); }
+.budget-barre { position: relative; }
 .budget-barre span { min-width: 0; }
+/* Remplissage (images ajoutées par la fin du scénario) : voile hachuré par-dessus les cases. */
+.budget-barre .remplissage {
+  position: absolute; top: 0; bottom: 0; pointer-events: none; border-left: 2px solid var(--encre);
+  background: repeating-linear-gradient(135deg, rgba(0, 0, 0, .32) 0 3px, transparent 3px 7px);
+}
+html[data-theme="dark"] .budget-barre .remplissage { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .35) 0 3px, transparent 3px 7px); }
 .budget-barre span.fin { opacity: .3; }                      /* images ajoutées par la fin choisie */
 .budget-barre span.courante { background: var(--encre) !important; opacity: 1; }
 @media (min-width: 1000px) { .budget-barre span + span { box-shadow: inset 1px 0 0 rgba(255, 255, 255, .28); } }
@@ -327,8 +334,22 @@ header { flex-wrap: wrap; row-gap: 6px; }
 .scene-actions button:hover { border-color: var(--filet-fort); color: var(--encre); }
 .scene-actions button[data-a="supprimer"]:hover { border-color: var(--rouge); color: var(--rouge); background: var(--rouge-fond); }
 .vide { padding: 16px; border: 2px dashed var(--filet-fort); border-radius: var(--r-commande); color: var(--encre-2); }
-.champ.fin { margin-top: 16px; max-width: 380px; }
-#bouclage .btn { margin-top: 8px; }
+/* Fin du scénario : sélecteur segmenté, puis ce qui va se passer, en une phrase. */
+.segmente { margin: 20px 0 0; padding: 0; border: 0; min-width: 0; }
+.segmente legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 650; }
+.segments { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--filet); border-radius: 10px; background: var(--surface-2); }
+.segment { position: relative; flex: 1 1 auto; }
+.segment input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.segment span {
+  display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 4px 10px; text-align: center;
+  border: 1px solid transparent; border-radius: var(--r-commande); font-size: 13px; font-weight: 600; color: var(--encre-2); cursor: pointer;
+}
+.segment span:hover { color: var(--encre); background: var(--surface); }
+.segment input:checked + span { border: 2px solid var(--vert); background: var(--vert-fond); color: var(--encre); }
+.segment input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fin-explication { margin-top: 8px; padding: 8px 12px; border-left: 4px solid var(--filet-fort); border-radius: 4px; background: var(--surface-2); font-size: 13px; }
+.fin-explication.attention { border-left-color: var(--ambre); background: var(--ambre-fond); }
+#passerAjuster { margin-top: 8px; }
 .outils { padding: 8px; margin-bottom: 16px; border-radius: var(--r-commande); background: var(--surface-2); border: 1px solid var(--filet); }
 .lecture { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
 .barre { flex: 1; height: 10px; border-radius: 999px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--filet); }

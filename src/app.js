@@ -191,22 +191,25 @@ const couleurScene = i => COULEURS_SCENES[i % COULEURS_SCENES.length];
 const nomScene = s => (s.visuel.type === 'texte' ? `« ${s.visuel.texte} »` : s.visuel.nom);
 const nomEffet = s => (s.visuel.type === 'motif' ? P.EFFETS[s.effet].nom + (s.effet === 'clignotement' ? ` × ${s.parametres.fois}` : '')
   : s.visuel.type === 'texte' ? P.EFFETS_TEXTE[s.effet] : 'Images personnalisées');
-/* Pour chaque image du compteur : la scène qui la produit (-1 : écran noir) et si elle vient de la fin. */
+/* Pour chaque image du compteur : la scène qui la produit (-1 : écran noir) et si c'est du
+ * remplissage (images ajoutées par la fin du scénario). Calculé sur le scénario réellement joué
+ * (après « Étirer » ou « Ajuster pour boucler »). */
 function carteDesImages() {
-  const scenes = [], fin = etat.scenario.fin;
-  etat.scenario.scenes.forEach((s, i) => { for (let k = 0; k < P.dureeScene(s); k++) scenes.push(i); });
-  const L = scenes.length, carte = [];
+  const d = P.deroulerScenario(etat.scenario), scenes = [];
+  d.effectif.scenes.forEach((s, i) => { for (let k = 0; k < P.dureeScene(s); k++) scenes.push(i); });
+  const L = Math.min(scenes.length, P.IMAGES_MAX), carte = [];
   for (let k = 0; k < P.IMAGES_MAX; k++) {
     if (k < L) carte.push({ scene: scenes[k], fin: false });
-    else if (!L || fin === 'noir') carte.push({ scene: -1, fin: true });
-    else carte.push({ scene: fin === 'boucler' ? scenes[(k - L) % L] : scenes[L - 1], fin: true });
+    else if (!L || d.fin === 'noir') carte.push({ scene: -1, fin: true });
+    else carte.push({ scene: d.fin === 'boucler' ? scenes[(k - L) % L] : scenes[L - 1], fin: true });
   }
-  return { carte, longueur: L };
+  return { carte, longueur: L, deroule: d };
 }
 const casesBudget = [];
 (function construireBudget() {
   const barre = $('budgetBarre');
   for (let k = 0; k < P.IMAGES_MAX; k++) { const c = document.createElement('span'); barre.appendChild(c); casesBudget.push(c); }
+  const voile = document.createElement('i'); voile.className = 'remplissage'; voile.id = 'budgetRemplissage'; barre.appendChild(voile);
   const grad = $('budgetGraduations');
   for (let s = 0; s * 1000 / P.DUREE_IMAGE_MS < P.IMAGES_MAX; s++) {
     const t = document.createElement('span'); t.textContent = `${s} s`;
@@ -217,25 +220,29 @@ const casesBudget = [];
   barre.addEventListener('pointerleave', () => afficherBudget());
   barre.addEventListener('pointerdown', e => allerImage(indice(e)));
 })();
-/* Texte du survol : numéro d'image, temps, scène. */
+/* Texte du survol : numéro d'image, temps, scène, ou remplissage. */
 function infoBudget(k) {
-  const { carte } = carteDesImages(), c = carte[k], debut = `Image ${k} à ${sec(k)} s`;
-  if (c.scene < 0) return `${debut} : écran noir (fin du scénario)`;
-  const s = etat.scenario.scenes[c.scene];
-  return c.fin ? `${debut} : ${P.FINS[etat.scenario.fin].toLowerCase()} (scène ${c.scene + 1}, ${nomScene(s)})`
-    : `${debut} : scène ${c.scene + 1}, ${nomScene(s)} (${nomEffet(s)})`;
+  const { carte, deroule } = carteDesImages(), c = carte[k], debut = `Image ${k} à ${sec(k)} s`;
+  if (!c.fin) { const s = deroule.effectif.scenes[c.scene]; return `${debut} : scène ${c.scene + 1}, ${nomScene(s)} (${nomEffet(s)})`; }
+  if (c.scene < 0) return `${debut} : remplissage, écran noir`;
+  const s = deroule.effectif.scenes[c.scene];
+  return deroule.fin === 'boucler' ? `${debut} : remplissage, reprise de la scène ${c.scene + 1} (${nomScene(s)})`
+    : `${debut} : remplissage, dernière image tenue (scène ${c.scene + 1}, ${nomScene(s)})`;
 }
 function afficherBudget() {
-  const b = P.budget(etat.scenario), { carte } = carteDesImages();
+  const b = P.budget(etat.scenario), { carte, longueur } = carteDesImages();
   carte.forEach((c, k) => {
     const el = casesBudget[k];
     el.className = c.fin ? 'fin' : '';
     el.style.background = c.scene < 0 ? '' : couleurScene(c.scene);
   });
+  const remplissage = P.IMAGES_MAX - longueur, voile = $('budgetRemplissage');
+  voile.hidden = remplissage <= 0;
+  voile.style.left = `${100 * longueur / P.IMAGES_MAX}%`; voile.style.width = `${100 * remplissage / P.IMAGES_MAX}%`;
   const zone = $('budget');
   zone.className = 'budget ' + b.etat;
-  const suite = { ok: '', attention: ' : presque plein', depasse : ` : trop long, l'animation sera coupée à ${sec(P.IMAGES_MAX)} s` }[b.etat];
-  $('budgetTexte').textContent = b.texte + suite;
+  const suite = { ok: '', attention: ' : presque plein', depasse: ` : trop long, l'animation sera coupée à ${sec(P.IMAGES_MAX)} s` }[b.etat];
+  $('budgetTexte').textContent = b.texte + suite + (remplissage > 0 ? `, puis ${sec(remplissage)} s de remplissage (hachuré)` : '');
   $('budgetBarre').setAttribute('aria-label', `Budget : ${b.texte}`);
   $('ajusterBudget').hidden = b.etat !== 'depasse';
 }
@@ -280,7 +287,8 @@ function chargerExemple(e) {
 const versSecondes = n => (n * P.DUREE_IMAGE_MS / 1000).toFixed(2);
 function afficherScenes() {
   const liste = $('listeScenes'); liste.innerHTML = '';
-  const scenes = etat.scenario.scenes;
+  const scenes = etat.scenario.scenes, d = P.deroulerScenario(etat.scenario);
+  const effectif = d.effectif !== etat.scenario ? d.effectif : null;      // durées changées par « Étirer » / « Ajuster »
   $('scenesVide').hidden = scenes.length > 0;
   $('aideScenes').textContent = scenes.length ? `${scenes.length} scène${scenes.length > 1 ? 's' : ''}, à réordonner par glisser-déposer ou avec les flèches` : '';
   scenes.forEach((s, i) => {
@@ -288,7 +296,7 @@ function afficherScenes() {
     li.className = 'scene' + (i === etat.sceneChoisie ? ' choisie' : '');
     li.draggable = true; li.dataset.i = i;
     li.style.setProperty('--couleur', couleurScene(i));
-    const imgs = P.imagesDeScene(s), duree = P.dureeScene(s);
+    const imgs = P.imagesDeScene(s), duree = P.dureeScene(s), jouee = effectif ? P.dureeScene(effectif.scenes[i]) : duree;
     li.innerHTML = `<span class="poignee" title="Glisser pour déplacer" aria-hidden="true">⋮⋮</span>
       <canvas width="48" height="48"></canvas>
       <div class="scene-corps"><b class="scene-nom"></b><div class="scene-reglages"></div></div>
@@ -317,7 +325,7 @@ function afficherScenes() {
       zoneDuree.innerHTML = '<label><input type="number" min="0.03" step="0.1" aria-label="Durée en secondes"> s</label><small></small>';
       const inp = zoneDuree.querySelector('input'); inp.value = versSecondes(duree);
       inp.onchange = () => modifierScene(i, sc => { sc.images = Math.max(P.minimumScene(sc), P.imagesDepuisSecondes(+inp.value || 0)); });
-      zoneDuree.querySelector('small').textContent = `${duree} images`;
+      zoneDuree.querySelector('small').textContent = jouee === duree ? `${duree} images` : `jouée ${sec(jouee)} s (${jouee} images)`;
     } else if (s.visuel.type === 'texte') {
       ajouterChoix(Object.entries(P.EFFETS_TEXTE), s.effet, 'Effet du texte', (sc, v) => { sc.effet = v; });
       ajouterChoix(Object.entries(P.VITESSES_TEXTE).map(([k, v]) => [k, v.nom]), s.parametres.vitesse, 'Vitesse', (sc, v) => { sc.parametres = { vitesse: v }; });
@@ -371,20 +379,31 @@ function ajouterScenes(scenes, libelle) {
   const b = P.budget(etat.scenario);
   toast(`Ajouté au scénario : ${libelle}. Budget : ${b.texte}` + (b.etat === 'depasse' ? ' : trop long, utilisez « Ajuster au budget »' : ''));
 }
+/* Fin du scénario : sélecteur segmenté à 5 choix, et ce qui va se passer, avec les vrais chiffres. */
 function afficherFin() {
-  const sel = $('finScenario');
-  if (!sel.options.length) for (const [k, v] of Object.entries(P.FINS)) sel.add(new Option(v, k));
-  sel.value = etat.scenario.fin;
-  const p = P.proposerBouclage(etat.scenario), zone = $('bouclage');
-  zone.hidden = !p;
-  if (p) { $('bouclageTexte').textContent = p.message; $('appliquerBouclage').hidden = !p.ok; }
+  const zone = $('finChoix');
+  if (!zone.dataset.construit) {
+    zone.dataset.construit = '1';
+    for (const [k, v] of Object.entries(P.FINS)) {
+      const l = document.createElement('label'); l.className = 'segment';
+      l.innerHTML = `<input type="radio" name="finScenario" value="${k}"><span></span>`;
+      l.querySelector('span').textContent = v;
+      l.querySelector('input').onchange = () => choisirFin(k);
+      zone.appendChild(l);
+    }
+  }
+  zone.querySelectorAll('input').forEach(i => { i.checked = i.value === etat.scenario.fin; });
+  const f = P.decrireFin(etat.scenario), p = $('finExplication');
+  p.textContent = f.texte;
+  p.className = 'fin-explication' + (f.niveau === 'attention' ? ' attention' : '');
+  $('passerAjuster').hidden = !f.proposerAjuster;
 }
-$('finScenario').onchange = e => { memoriser(); etat.scenario.fin = e.target.value; apresModification(); toast(`Fin du scénario : ${P.FINS[e.target.value]}`); };
-$('appliquerBouclage').onclick = () => {
-  const p = P.proposerBouclage(etat.scenario); if (!p || !p.ok) return;
-  memoriser(); etat.scenario = p.scenario; apresModification();
-  toast(`Durée ajustée : ${p.cible} images (${sec(p.cible)} s), le scénario boucle sans coupure`);
-};
+function choisirFin(k) {
+  if (etat.scenario.fin === k) return;
+  memoriser(); etat.scenario.fin = k; apresModification();
+  toast(`Fin du scénario : ${P.FINS[k]}. ${P.decrireFin(etat.scenario).texte}`);
+}
+$('passerAjuster').onclick = () => choisirFin('ajuster');
 function apresModification() {
   afficherScenes(); afficherBudget(); afficherFin(); afficherExemples(); afficherExport(); verifier(); sauverLocal();
   if (etat.lecture) lancerLecture(); else allerImage(etat.imageAffichee || 0);
@@ -1021,5 +1040,5 @@ if (prm.get('demo')) {
   exemple(prm.get('demo'));
   if (prm.get('anim')) setTimeout(() => { $('typeAnim').value = prm.get('anim'); $('genererAnim').click(); }, 400);
 }
-window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie };   // pour les essais et la console
+window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin };   // pour les essais et la console
 })();

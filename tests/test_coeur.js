@@ -197,6 +197,37 @@ test('déroulé : boucler, garder la dernière image, écran noir ; scénario vi
   assert.ok(vide.images.every(g => P.compte(g) === 0) && vide.longueur === 0);
 });
 
+test('fin du scénario : phrase exacte pour 161 images (5,15 s), selon les 5 choix', () => {
+  const sc = fin => scenario([sceneMotif(161, 'apparition')], fin);
+  assert.strictEqual(P.decrireFin(sc('tenir')).texte, '3,04 s restantes : la dernière image reste affichée.');
+  assert.strictEqual(P.decrireFin(sc('noir')).texte, '3,04 s restantes : l\'écran reste noir jusqu\'à la reprise.');
+  const boucle = P.decrireFin(sc('boucler'));
+  assert.ok(boucle.texte.startsWith('Boucler : la 2e lecture sera coupée après 3,04 s.') && boucle.niveau === 'attention' && boucle.proposerAjuster, boucle.texte);
+  assert.strictEqual(P.decrireFin(sc('etirer')).texte, 'Étirer : les scènes de motif sont allongées, 5,15 s → 8,19 s, sans image de remplissage.');
+  assert.strictEqual(P.decrireFin(sc('ajuster')).texte, 'Ajuster pour boucler : 5,15 s → 4,10 s (128 images), rejoué 2 fois sans coupure.');
+  assert.ok(!P.decrireFin(scenario([sceneMotif(128)], 'boucler')).proposerAjuster, '128 divise 256 : pas d\'avertissement');
+});
+
+test('fin « Étirer » : 256 images d\'animation, sans remplissage ; durées choisies conservées', () => {
+  const sc = scenario([sceneMotif(100, 'apparition'), sceneMotif(61)], 'etirer');
+  const d = P.deroulerScenario(sc);
+  assert.strictEqual(d.longueur, 256);
+  assert.ok(!d.bouclageCoupe && !d.finImpossible);
+  assert.deepStrictEqual(sc.scenes.map(s => s.images), [100, 61], 'le scénario de l\'utilisateur n\'est pas modifié');
+  assert.strictEqual(P.longueurScenario(d.effectif), 256);
+});
+
+test('fin « Ajuster pour boucler » : 128 ou 256 images, la plus proche ; impossible -> dernière image tenue', () => {
+  const d161 = P.deroulerScenario(scenario([sceneMotif(161)], 'ajuster'));
+  assert.ok(d161.longueur === 128 && d161.fin === 'boucler' && P.egal(d161.images[128], d161.images[0]));
+  assert.strictEqual(P.deroulerScenario(scenario([sceneMotif(200)], 'ajuster')).longueur, 256);
+  assert.strictEqual(P.deroulerScenario(scenario([sceneMotif(192)], 'ajuster')).longueur, 256, 'égalité : la plus longue');
+  const fixe = scenario([P.nouvelleScene(P.visuelImages(Array.from({ length: 100 }, () => CROIX)))], 'ajuster');
+  const d = P.deroulerScenario(fixe);
+  assert.ok(d.finImpossible && d.fin === 'tenir' && d.longueur === 100);
+  assert.strictEqual(P.decrireFin(fixe).niveau, 'attention');
+});
+
 test('déroulé : un scénario trop long est coupé à 256 images et signalé', () => {
   const d = P.deroulerScenario(scenario([sceneMotif(200), sceneMotif(100)]));
   assert.strictEqual(d.longueur, 300);

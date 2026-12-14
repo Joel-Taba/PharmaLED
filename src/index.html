@@ -211,11 +211,12 @@
         <div class="titre-carte"><h3>Scènes</h3><span class="aide" id="aideScenes"></span></div>
         <ol class="scenes" id="listeScenes"></ol>
         <p class="vide" id="scenesVide" hidden>Le scénario est vide. Chargez un exemple ci-dessus, ou créez un visuel à l'étape 1 puis cliquez sur « Ajouter au scénario ».</p>
-        <label class="champ fin">Fin du scénario, s'il reste de la place
-          <select id="finScenario"></select></label>
-        <div class="etat attention" id="bouclage" hidden>
-          <div><p id="bouclageTexte"></p><button class="btn" id="appliquerBouclage" type="button">Appliquer la durée proposée</button></div>
-        </div>
+        <fieldset class="segmente" id="finScenario">
+          <legend>Fin du scénario (quand il dure moins de 8,19 s)</legend>
+          <div class="segments" id="finChoix"></div>
+        </fieldset>
+        <p class="fin-explication" id="finExplication" aria-live="polite"></p>
+        <button class="btn" id="passerAjuster" type="button" hidden>Passer à « Ajuster pour boucler »</button>
       </div>
       <div class="colonne-apercu">
         <div class="ecran"><canvas id="apercuScenario" role="img" aria-label="Aperçu du scénario sur les 4 matrices"></canvas></div>
