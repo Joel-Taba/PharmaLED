@@ -1940,7 +1940,7 @@ const EFFETS_TEXTE = {
   defilement: 'Défilement de droite à gauche',
   lettres: 'Lettre par lettre',
   lettresTracees: 'Lettre par lettre, tracée point par point',
-  volume: 'Volume (cube, prisme, pavé, cylindre, sur soi-même)',
+  volume: 'Volume qui tourne',                      // formes : cube, prisme, pavé, cylindre, sur soi-même
   vertical: 'Défilement vertical (de bas en haut)',
   vague: 'Vague',
   machine: 'Machine à écrire',
@@ -2015,21 +2015,21 @@ function facesTexte(elements, police, parMot) {
  * (x vers la droite, z vers le spectateur) ; la face i va du sommet i au sommet i + 1, la face 0 est
  * de face. faces[i] : ses colonnes, de gauche à droite (null : face noire). angle en radians,
  * positif = vers la gauche. Projection orthogonale ; si le volume déborde de l'écran, il est réduit
- * pour tenir dans les 16 colonnes. Une face est visible si elle se projette de gauche à droite. */
+ * pour tenir dans les 16 colonnes. Une face est visible si elle se projette de gauche à droite.
+ * Une face vue de biais est plus étroite que ses colonnes : chaque colonne de la face est posée sur
+ * la colonne de LED où tombe son milieu (plusieurs peuvent tomber sur la même, on les superpose).
+ * Ainsi aucun trait n'est perdu pendant la rotation (la jambe d'un P, par exemple). Une face plus
+ * étroite qu'une demi-colonne de LED n'est pas dessinée (on la voit par la tranche). */
 function projeterVolume(sommets, faces, angle) {
   const c = Math.cos(angle), s = Math.sin(angle), xs = sommets.map(([x, z]) => x * c - z * s);
   const k = Math.min(1, (N / 2) / Math.max(...xs.map(Math.abs))), g = vide();
-  for (let col = 0; col < N; col++) {
-    const x = (col + 0.5 - N / 2) / k;
-    for (let i = 0; i < xs.length; i++) {
-      const a = xs[i], b = xs[(i + 1) % xs.length];
-      if (b - a < 1e-9 || x < a || x >= b) continue;
-      const contenu = faces[i];
-      if (contenu) {
-        const j = Math.min(contenu.length - 1, Math.floor((x - a) / (b - a) * contenu.length));
-        for (let r = 0; r < N; r++) g[r * N + col] = contenu[j][r];
-      }
-      break;
+  for (let i = 0; i < xs.length; i++) {
+    const a = xs[i], b = xs[(i + 1) % xs.length], contenu = faces[i];
+    if ((b - a) * k < 0.5 || !contenu) continue;            // face cachée (vue de dos), noire, ou vue par la tranche
+    for (let j = 0; j < contenu.length; j++) {
+      const milieu = a + (b - a) * (j + 0.5) / contenu.length, col = Math.floor(milieu * k + N / 2);
+      if (col < 0 || col >= N) continue;
+      for (let r = 0; r < N; r++) if (contenu[j][r]) g[r * N + col] = 1;
     }
   }
   return g;
