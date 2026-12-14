@@ -16,17 +16,17 @@ const T = (() => {
     return out;
   };
   const deplierFrames = frames => { const out = []; frames.forEach(f => { for (let k = 0; k < f.rep; k++) out.push(f.px); }); return out; };
-  const ANIMATIONS = Object.fromEntries(Object.entries(P.EFFETS).map(([k, e]) => [k, e.nom]));
-  const genererAnimation = (g, effet) => versFrames(P.imagesEffet(g, effet, P.EFFETS[effet].defaut));
+  const ANIMATIONS = Object.fromEntries(Object.entries(P.EFFETS).filter(([k]) => k !== 'retourner').map(([k, e]) => [k, e.nom]));   // « Retourner vers… » : en sortie seulement
+  const genererAnimation = (g, effet) => versFrames(P.imagesEffet(g, effet, P.defautEffet(effet)));
   function animationTexte(texte, o) {
-    const r = P.etapesTexte(texte, o.police, o.effet, o.vitesse, o.entree || null);
+    const r = P.etapesTexte(texte, o.police, o.effet, o.vitesse, o.entree || null, o.reglages || {});
     const frames = r.etapes.map(e => ({ px: e.grille, rep: e.images }));
     const images = frames.reduce((s, f) => s + f.rep, 0);
-    return { frames, images, inconnus: r.inconnus, elements: r.elements, trop: images > P.IMAGES_MAX };
+    return { frames, images, inconnus: r.inconnus, elements: r.elements, trop: images > P.IMAGES_MAX, erreur: r.erreur || null };
   }
   function enchainerAnimations(grilles, effet, maintien) {
     const images = [];
-    grilles.forEach(g => images.push(...P.imagesEffet(g, effet, P.EFFETS[effet].defaut), ...P.imagesEffet(g, 'fixe', maintien)));
+    grilles.forEach(g => images.push(...P.imagesEffet(g, effet, P.defautEffet(effet)), ...P.imagesEffet(g, 'fixe', maintien)));
     return { frames: versFrames(images), images: images.length, trop: images.length > P.IMAGES_MAX };
   }
   const exemples = P.scenariosExemples(DEFAUTS);      // scénarios d'exemple (src/defauts.json)
@@ -189,10 +189,16 @@ function imageRepresentative(images) {
 const FINS_COURTES = { tenir: 'Garder', noir: 'Noir', boucler: 'Boucler', etirer: 'Étirer', ajuster: 'Ajuster' };
 const COULEURS_SCENES = ['#2e9e5b', '#3a7bd5', '#8a5cc7', '#1f9aa6', '#b07a1f', '#c2577a'];
 const couleurScene = i => COULEURS_SCENES[i % COULEURS_SCENES.length];
+/* Noms courts des animations de texte, pour la liste étroite d'une scène (la forme du volume a sa
+ * propre liste) ; l'étape Créer garde les noms complets. */
+const TEXTE_COURT = { defilement: 'Défilement', lettresTracees: 'Lettres tracées', volume: 'Volume', vertical: 'Défilement vertical', chute: 'Chute', deuxLignes: 'Deux lignes' };
 const nomScene = s => (s.visuel.type === 'texte' ? `« ${s.visuel.texte} »` : s.visuel.nom);
 const nomEffet = s => (s.visuel.type === 'motif'
   ? nomEffetDe(s.effet, s.parametres) + (s.sortie ? `, puis ${nomEffetDe(s.sortie.effet, s.sortie.parametres)}` : '') + (s.calque ? ', avec texte en calque' : '')
-  : s.visuel.type === 'texte' ? P.EFFETS_TEXTE[s.effet] : 'Images personnalisées');
+  : s.visuel.type === 'texte' ? nomTexte(s.effet, s.parametres) : 'Images personnalisées');
+/* « Volume (cube, vers la gauche) », ou le nom de l'animation de texte. */
+const nomTexte = (effet, p = {}) => (effet === 'volume'
+  ? `Volume (${P.FORMES_VOLUME[P.parametresTexte(effet, p).forme].toLowerCase()}, ${P.SENS_VOLUME[P.parametresTexte(effet, p).sens].toLowerCase()})` : P.EFFETS_TEXTE[effet]);
 /* Pour chaque image du compteur : la scène qui la produit (-1 : écran noir) et si c'est du
  * remplissage (images ajoutées par la fin du scénario). Calculé sur le scénario réellement joué
  * (après « Étirer » ou « Ajuster pour boucler »). */
@@ -408,17 +414,32 @@ function afficherMesVisuels() {
     z.appendChild(bloc);
   });
 }
+/* Prend un motif déjà prêt (Mes visuels, pictogramme) comme visuel de la prochaine scène : pas d'analyse. */
+function prendreVisuel(nom, grille, origine) {
+  clearTimeout(minuterieAnalyse);                  // une analyse en attente ne doit pas remplacer ce visuel
+  etat.image = { nom, repris: true };
+  etat.resultat = { grille: P.copie(grille), leds: P.compte(grille), fidelite: null };
+  $('genererAnim').disabled = false;
+  const phrase = `${origine} : ${etat.resultat.leds} LED allumées. Choisissez un effet, puis « Ajouter au scénario ».`;
+  $('constat').textContent = phrase; $('constatPicto').textContent = phrase;
+  demarrerApercu();
+}
 function reprendreVisuel(i) {
   const v = mesVisuels()[i]; if (!v) return;
   if (etat.onglet !== 'image') changerOnglet('image');
-  clearTimeout(minuterieAnalyse);                  // une analyse en attente ne doit pas remplacer le visuel repris
-  const grille = P.depuisHex(v.grille);
-  etat.image = { nom: v.nom, repris: true };
-  etat.resultat = { grille, leds: P.compte(grille), fidelite: null };
-  $('genererAnim').disabled = false;
-  $('constat').textContent = `Visuel « ${v.nom} » repris de Mes visuels : ${etat.resultat.leds} LED allumées. Choisissez un effet, puis « Ajouter au scénario ».`;
-  demarrerApercu();
+  prendreVisuel(v.nom, P.depuisHex(v.grille), `Visuel « ${v.nom} » repris de Mes visuels`);
   toast(`Visuel « ${v.nom} » repris : choisissez un effet, puis « Ajouter au scénario »`);
+}
+/* Onglet Pictogrammes : un clic prend le pictogramme comme visuel. */
+etat.pictoChoisi = null;
+function afficherPictos() { remplirPictos($('galeriePictos'), prendrePicto, p => p.nom === etat.pictoChoisi); }
+function prendrePicto(p) {
+  if (typeof p === 'string') p = PICTOS.find(x => x.nom === p);
+  if (!p) return;
+  etat.pictoChoisi = p.nom;
+  prendreVisuel(p.nom, p.grille, `Pictogramme « ${p.nom} »`);
+  afficherPictos();
+  toast(`Pictogramme « ${p.nom} » choisi : choisissez un effet, puis « Ajouter au scénario »`);
 }
 function retirerVisuel(i) {
   const liste = mesVisuels(), v = liste[i]; if (!v) return false;
@@ -450,21 +471,25 @@ function afficherScenes() {
       <div class="scene-duree"></div>
       <div class="scene-actions"><button type="button" data-a="monter" title="Monter" aria-label="Monter la scène">${icone('haut')}</button><button type="button" data-a="descendre" title="Descendre" aria-label="Descendre la scène">${icone('bas')}</button><button type="button" data-a="supprimer" title="Supprimer" aria-label="Supprimer la scène">${icone('fermer')}</button></div>`;
     li.querySelector('.scene-nom').textContent = `${i + 1}. ${nomScene(s)}`;
-    dessinerMiniature(li.querySelector('canvas'), imageRepresentative(imgs));
+    const versAutre = s.visuel.type === 'motif' && s.sortie && s.sortie.effet === 'retourner';   // la sortie montre un autre visuel
+    dessinerMiniature(li.querySelector('canvas'), versAutre ? s.visuel.grille : imageRepresentative(imgs));
     const reglages = li.querySelector('.scene-reglages'), zoneDuree = li.querySelector('.scene-duree');
     const ajouterChoix = (options, valeur, libelle, change) => {
       const sel = document.createElement('select'); sel.setAttribute('aria-label', libelle);
       for (const [v, t] of options) sel.add(new Option(t, v));
-      sel.value = valeur; sel.onchange = () => modifierScene(i, sc => change(sc, sel.value)); reglages.appendChild(sel);
+      sel.value = valeur; sel.onchange = () => (s.visuel.type === 'texte' ? changerTexte : modifierScene)(i, sc => change(sc, sel.value)); reglages.appendChild(sel);
     };
     if (s.visuel.type === 'motif') {
-      const bouton = (texte, titre, action) => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-effet';
+      const bouton = (texte, titre, action, classe = 'btn btn-effet') => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = classe;
         b.title = titre; b.textContent = texte; b.onclick = action; reglages.appendChild(b);
       };
       bouton(`Entrée : ${nomEffetDe(s.effet, s.parametres)}`, 'Changer l\'effet d\'entrée', () => ouvrirEffetsScene(i, 'entree'));
       bouton(`Sortie : ${s.sortie ? nomEffetDe(s.sortie.effet, s.sortie.parametres) : 'aucune'}`, 'Changer l\'effet de sortie', () => ouvrirEffetsScene(i, 'sortie'));
       bouton(s.calque ? `Texte en calque : « ${s.calque.texte} »` : '+ Texte en calque', 'Un texte qui défile par-dessus le motif, sans durée en plus', () => basculerCalque(i));
+      if (s.sortie && s.sortie.effet === 'retourner' && !P.imagesDefilementVerso(s.sortie.parametres).length)
+        bouton('Continuer sur le verso', 'Ajoute après cette scène une scène qui commence directement sur le verso, sans effet d\'entrée', () => continuerSurVerso(i), 'btn tertiaire');
+      bouton('Garder ce visuel', 'Ajoute ce motif à Mes visuels (étape Créer)', () => garderVisuelScene(i), 'btn tertiaire');
       if (s.sortie && !s.calque) {
         const pa = P.partiesScene(s), small = document.createElement('small'); small.className = 'parties';
         small.textContent = `entrée ${sec(pa.entree)} s, tenue ${sec(pa.tenue)} s, sortie ${sec(pa.sortie)} s`;
@@ -483,7 +508,15 @@ function afficherScenes() {
       }
       if (etat.calqueOuvert === i) li.appendChild(panneauCalque(s, i));
     } else if (s.visuel.type === 'texte') {
-      ajouterChoix(Object.entries(P.EFFETS_TEXTE), s.effet, 'Effet du texte', (sc, v) => { sc.effet = v; });
+      ajouterChoix(Object.keys(P.EFFETS_TEXTE).map(k => [k, TEXTE_COURT[k] || P.EFFETS_TEXTE[k]]), s.effet, 'Effet du texte',
+        (sc, v) => { sc.effet = v; sc.parametres = parametresTexteScene(v, sc.parametres); });
+      if (s.effet === 'volume') {                  // forme, sens, contenu des faces, dos
+        const q = P.parametresTexte('volume', s.parametres), volume = (cle, v) => sc => { sc.parametres = Object.assign({}, sc.parametres, { [cle]: v }); };
+        ajouterChoix(Object.entries(P.FORMES_VOLUME), q.forme, 'Forme du volume', (sc, v) => volume('forme', v)(sc));
+        ajouterChoix(Object.entries(P.SENS_VOLUME), q.sens, 'Sens de rotation (le sens donne l\'axe)', (sc, v) => volume('sens', v)(sc));
+        if (q.forme !== 'cylindre') ajouterChoix(Object.entries(P.FACES_VOLUME).filter(([k]) => k !== 'phrase' || q.forme === 'soi'), q.faces, 'Contenu des faces', (sc, v) => volume('faces', v)(sc));
+        if (q.forme === 'soi') ajouterChoix(Object.entries(P.DOS_VOLUME), q.dos, 'Dos du bloc', (sc, v) => volume('dos', v)(sc));
+      }
       ajouterChoix(Object.entries(P.VITESSES_TEXTE).map(([k, v]) => [k, v.nom]), s.parametres.vitesse, 'Vitesse', (sc, v) => { sc.parametres = Object.assign({}, sc.parametres, { vitesse: v }); });
       if (s.effet === 'lettres') ajouterChoix([['', 'Entrée des lettres : aucune'], ...P.effetsPourRole('entree').map(k => [k, `Entrée des lettres : ${P.EFFETS[k].nom}`])],
         s.parametres.entree || '', 'Effet d\'entrée de chaque lettre', (sc, v) => { sc.parametres = v ? { vitesse: sc.parametres.vitesse, entree: v } : { vitesse: sc.parametres.vitesse }; });
@@ -528,7 +561,8 @@ function afficherEffetsScene() {
   creerGalerieEffets($('galerieEffetsScene'), {
     role, grille: s.visuel.grille, restant: Infinity, trop: (effet, parametres) => tropScene(i, sceneAvec(s, role, effet, parametres)),
     duree: (effet, parametres) => P.partiesScene(sceneAvec(s, role, effet, parametres))[role === 'sortie' ? 'sortie' : 'entree'],
-    choisi: actuel ? actuel.effet : null, parametresDe: effet => (actuel && actuel.effet === effet ? p : {}), onChoix: choisirEffetScene,
+    choisi: actuel ? actuel.effet : null, onChoix: choisirEffetScene,
+    parametresDe: effet => (actuel && actuel.effet === effet ? p : effet === 'retourner' ? { verso: versoApercu(s.visuel.grille) } : {}),
   });
 }
 /* Images de trop qu'apporterait la scène i remplacée par « sc » : 0 si elle tient dans le budget,
@@ -537,7 +571,8 @@ function tropScene(i, sc) {
   const avant = P.dureeScene(etat.scenario.scenes[i]), apres = P.dureeScene(sc);
   return Math.max(0, Math.min(apres - avant, P.longueurScenario(etat.scenario) - avant + apres - P.IMAGES_MAX));
 }
-function choisirEffetScene(effet, parametres = {}, depuisReglage = false) {
+function choisirEffetScene(effet, parametres = {}, depuisReglage = false, versoChoisi = false) {
+  if (effet === 'retourner' && !versoChoisi) { ouvrirVerso(parametres); return; }     // d'abord choisir le verso
   const i = etat.sceneEffets, role = etat.roleEffets || 'entree', s = etat.scenario.scenes[i];
   const nouvelle = sceneAvec(s, role, effet, parametres), trop = tropScene(i, nouvelle);
   if (trop > 0) {                                  // même avertissement qu'à l'ajout : Ajuster ou Annuler
@@ -614,6 +649,68 @@ function fermerEffets() {
 }
 $('fermerEffets').onclick = fermerEffets;
 
+/* ------------------------------------------------------------------ */
+/* Carte à deux faces : la fenêtre « Retourner vers… »                 */
+/* ------------------------------------------------------------------ */
+/* Un clic sur un pictogramme, un visuel ou un émoji l'applique comme verso ; un texte court
+ * s'applique avec son bouton, ou est refusé avec l'explication s'il ne tient pas dans l'écran. */
+const PICTOS = P.pictogrammesDe(DEFAUTS);
+const gPicto = geometrie(4, 4);                 // panneau LED des cartes de pictogramme : 68 px
+/* Les navigateurs ne savent pas tous couper un mot français : les noms trop longs pour une carte
+ * reçoivent des césures possibles (trait d'union conditionnel, invisible si le mot tient). */
+const CESURES = { 'Électrocardiogramme': 'Électro\u00ADcardio\u00ADgramme' };
+const coupable = nom => nom.replace(/[^\s]+/g, mot => CESURES[mot] || mot);
+function carteVisuel(nom, grille, action, choisi) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'carte-picto' + (choisi ? ' choisi' : '');
+  b.setAttribute('aria-pressed', String(!!choisi)); b.title = nom;
+  b.innerHTML = `<canvas width="${gPicto.cote}" height="${gPicto.cote}"></canvas><span></span>`;
+  b.querySelector('span').textContent = coupable(nom);
+  dessinerLED(b.querySelector('canvas').getContext('2d'), grille, gPicto, { lueur: false });
+  b.onclick = action;
+  return b;
+}
+/* Les pictogrammes, par catégorie (un titre par catégorie). */
+function remplirPictos(zone, action, choisi) {
+  zone.innerHTML = ''; let categorie = null;
+  for (const p of PICTOS) {
+    if (p.categorie !== categorie) { categorie = p.categorie; const h = document.createElement('h4'); h.textContent = categorie; zone.appendChild(h); }
+    zone.appendChild(carteVisuel(p.nom, p.grille, () => action(p), choisi(p)));
+  }
+}
+/* Verso montré sur la carte « Retourner vers… » avant tout choix : la croix en contour (ou pleine). */
+const versoApercu = recto => {
+  const p = PICTOS.find(x => x.nom === 'Croix en contour' && !P.egal(x.grille, recto)) || PICTOS.find(x => x.nom === 'Croix pleine');
+  return { nom: p.nom, grille: P.versHex(p.grille) };
+};
+for (const [k, v] of Object.entries(P.POLICES)) $('versoPolice').add(new Option(v, k));
+function ouvrirVerso(p = {}) {
+  const v = P.normaliserVerso(p.verso), hex = v && v.grille, choisi = g => hex === P.versHex(g);
+  document.querySelectorAll('input[name="versoSens"]').forEach(r => { r.checked = r.value === (p.sens === 'vertical' ? 'vertical' : 'horizontal'); });
+  remplirPictos($('versoPictos'), x => appliquerVerso({ nom: x.nom, grille: P.versHex(x.grille) }), x => choisi(x.grille));
+  const visuels = mesVisuels(), zv = $('versoVisuels'), ze = $('versoEmojis');
+  zv.innerHTML = ''; $('versoVisuelsVide').hidden = visuels.length > 0;
+  for (const x of visuels) zv.appendChild(carteVisuel(x.nom, P.depuisHex(x.grille), () => appliquerVerso({ nom: x.nom, grille: x.grille }), hex === x.grille));
+  ze.innerHTML = '';
+  for (const e of P.EMOJIS) ze.appendChild(carteVisuel(e.titre, e.grille, () => appliquerVerso({ nom: e.titre, grille: P.versHex(e.grille) }), choisi(e.grille)));
+  $('versoTexte').value = v && v.texte ? v.texte : ''; $('versoPolice').value = v && v.texte ? v.police : 'petit';
+  $('versoDefiler').checked = !!p.defiler; $('versoErreur').hidden = true;
+  const d = $('dialogueVerso'); if (d.showModal && !d.open) d.showModal();
+}
+const sensVerso = () => { const r = [...document.querySelectorAll('input[name="versoSens"]')].find(x => x.checked); return r ? r.value : 'horizontal'; };
+function fermerVerso() { const d = $('dialogueVerso'); if (d.open && d.close) d.close(); }
+/* Applique le verso à la sortie de la scène en cours (etat.sceneEffets) ; rend false si refusé. */
+function appliquerVerso(verso, defiler = false, sens = sensVerso()) {
+  const erreur = $('versoErreur');
+  if (verso && verso.texte !== undefined && !String(verso.texte).trim()) { erreur.textContent = 'Tapez un texte court (2 lettres au plus), ou choisissez un visuel.'; erreur.hidden = false; return false; }
+  const p = P.parametresEffet('retourner', { verso, sens, defiler }), refus = P.refusVerso(p);
+  if (refus) { erreur.textContent = refus; erreur.hidden = false; return false; }
+  fermerVerso();
+  choisirEffetScene('retourner', p, false, true);
+  return true;
+}
+$('formVerso').onsubmit = e => { e.preventDefault(); appliquerVerso({ texte: $('versoTexte').value, police: $('versoPolice').value }, $('versoDefiler').checked); };
+$('versoAnnuler').onclick = () => { fermerVerso(); toast('Aucun verso choisi : la sortie n\'a pas changé'); };
+
 function modifierScene(i, change) {
   memoriser();
   const sc = Object.assign({}, etat.scenario.scenes[i]);
@@ -621,6 +718,35 @@ function modifierScene(i, change) {
   if (sc.visuel.type === 'texte') sc.images = P.dureeScene(sc);
   etat.scenario.scenes[i] = sc; etat.sceneChoisie = i;
   apresModification();
+}
+/* Réglages d'une scène de texte quand l'animation change : la vitesse (et l'entrée des lettres) restent,
+ * ceux du volume sont ajoutés ou retirés. */
+const parametresTexteScene = (effet, p) => Object.assign(p.entree && effet === 'lettres' ? { vitesse: p.vitesse, entree: p.entree } : { vitesse: p.vitesse }, P.parametresTexte(effet, p));
+/* Change une scène de texte, sauf si le texte ne peut pas être affiché ainsi (un mot trop large pour une face) :
+ * la scène reste alors inchangée et l'explication s'affiche. */
+function changerTexte(i, change) {
+  const sc = Object.assign({}, etat.scenario.scenes[i]); sc.parametres = Object.assign({}, sc.parametres);
+  change(sc);
+  const r = P.etapesTexte(sc.visuel.texte, sc.visuel.police, sc.effet, sc.parametres.vitesse, sc.parametres.entree, sc.parametres);
+  if (r.erreur) { toast(`Réglage refusé : ${r.erreur}`); afficherScenes(); return false; }
+  modifierScene(i, x => Object.assign(x, sc));
+  return true;
+}
+/* « Continuer sur le verso » : après une scène qui se retourne vers un visuel, la scène suivante
+ * commence directement sur ce verso (image fixe, sans effet d'entrée). */
+function continuerSurVerso(i) {
+  const s = etat.scenario.scenes[i];
+  if (!s || !s.sortie || s.sortie.effet !== 'retourner') return;
+  const v = P.visuelVerso(s.sortie.parametres), scene = P.nouvelleScene(v, 'fixe');
+  ajouterScenes([scene], `« ${v.nom} », sur le verso de la scène ${i + 1}, ${sec(scene.images)} s`, i + 1);
+}
+/* « Garder ce visuel » : le motif de la scène rejoint Mes visuels. */
+function garderVisuelScene(i) {
+  const s = etat.scenario.scenes[i];
+  if (!s || s.visuel.type !== 'motif') return;
+  const deja = mesVisuels().some(v => v.grille === P.versHex(s.visuel.grille));
+  garderVisuels([s]);
+  toast(deja ? `« ${s.visuel.nom} » est déjà dans Mes visuels : il passe en tête` : `« ${s.visuel.nom} » gardé dans Mes visuels (étape Créer)`);
 }
 function deplacerScene(de, vers) {
   const sc = etat.scenario.scenes;
@@ -644,10 +770,10 @@ function choisirScene(i) {
 /* Ajoute des scènes à la fin du scénario (depuis l'étape Créer). Si l'ajout ne tient pas dans le
  * budget, on prévient AVANT, avec le temps restant, et on propose : ajuster, remplacer, annuler. */
 const fmtImages = n => `${sec(n)} s (${n} images)`;
-function ajouterScenes(scenes, libelle) {
+function ajouterScenes(scenes, libelle, position = null) {
   const avant = P.longueurScenario(etat.scenario), ajout = scenes.reduce((t, s) => t + P.dureeScene(s), 0);
   if (avant + ajout > P.IMAGES_MAX) {
-    etat.ajoutEnAttente = { scenes, libelle };
+    etat.ajoutEnAttente = { scenes, libelle, position };
     $('dialogueAjoutTitre').textContent = 'Cet ajout ne tient pas dans le budget';
     $('ajoutAjuster').disabled = false; $('ajoutRemplacer').hidden = false;
     const reste = P.IMAGES_MAX - avant;
@@ -657,18 +783,20 @@ function ajouterScenes(scenes, libelle) {
     const d = $('dialogueAjout'); if (d.showModal) d.showModal();
     return;
   }
-  appliquerAjout(scenes, libelle, 'ajouter');
+  appliquerAjout(scenes, libelle, 'ajouter', position);
 }
-function appliquerAjout(scenes, libelle, mode) {
+function appliquerAjout(scenes, libelle, mode, position = null) {
   arreter(); memoriser(); garderVisuels(scenes);
-  if (mode === 'remplacer') etat.scenario.scenes = scenes.slice(); else etat.scenario.scenes.push(...scenes);
+  if (mode === 'remplacer') etat.scenario.scenes = scenes.slice();
+  else if (position != null) etat.scenario.scenes.splice(position, 0, ...scenes);
+  else etat.scenario.scenes.push(...scenes);
   let message = mode === 'remplacer' ? `Scénario remplacé par : ${libelle}` : `Ajouté au scénario : ${libelle}`;
   if (mode === 'ajuster') {
     const r = P.ajusterAuBudget(etat.scenario);
     if (r.change) etat.scenario = r.scenario;
     message += `. ${r.message}`;
   }
-  etat.sceneChoisie = etat.scenario.scenes.length - 1;
+  etat.sceneChoisie = mode !== 'remplacer' && position != null ? position : etat.scenario.scenes.length - 1;
   apresModification();
   toast(`${message}. Budget : ${P.decrireBudget(etat.scenario).texte}`);
 }
@@ -682,7 +810,7 @@ function fermerAjout(mode) {
     else { if (c.depuisReglage) afficherEffetsScene(); toast('Changement annulé : le scénario n\'a pas changé'); }
     return;
   }
-  if (mode) appliquerAjout(a.scenes, a.libelle, mode); else toast('Ajout annulé : le scénario n\'a pas changé');
+  if (mode) appliquerAjout(a.scenes, a.libelle, mode, a.position); else toast('Ajout annulé : le scénario n\'a pas changé');
 }
 $('ajoutAjuster').onclick = () => fermerAjout('ajuster');
 $('ajoutRemplacer').onclick = () => fermerAjout('remplacer');
@@ -908,13 +1036,17 @@ const REGLAGES_CARTE = {
   quarts: { cle: 'mode', titre: 'Cumulatif : les quarts s\'ajoutent. Tourniquet : un quart à la fois. Moitiés : gauche, droite, haut, bas.',
     options: [['cumulatif', 'Cumulatif'], ['tourniquet', 'Tourniquet'], ['moities', 'Moitiés']] },
   spirale: { cle: 'sens', titre: 'Du bord vers le centre, ou du centre vers le bord', options: [['centre', 'Vers le centre'], ['dehors', 'Depuis le centre']] },
+  defilement: { cle: 'mode', titre: 'Traverse l\'écran, ou en boucle : ce qui sort à gauche rentre à droite', options: [['traverse', 'Traverse'], ['boucle', 'En boucle']] },
 };
 const NOMS_REGLAGES = { rotation: { quarts: 'par quarts', continu: 'en continu' }, quarts: { cumulatif: 'cumulatif', tourniquet: 'tourniquet', moities: 'moitiés' },
+  defilement: { traverse: 'traverse', boucle: 'en boucle' },
   spirale: { centre: 'vers le centre', dehors: 'depuis le centre' } };
 /* Nom d'un effet avec ses réglages : « Clignotement × 3 », « Rotation (en continu) », « Quarts (tourniquet) ». */
 function nomEffetDe(effet, p = {}) {
   if (!effet) return 'aucune';
   const q = P.parametresEffet(effet, p), r = REGLAGES_CARTE[effet];
+  if (effet === 'defilement') return q.mode === 'boucle' ? 'Défilement en boucle' : P.EFFETS[effet].nom;
+  if (effet === 'retourner') return q.verso ? `Retourner vers ${q.verso.texte ? `le texte « ${q.verso.texte} »` : `« ${q.verso.nom} »`}${q.defiler ? ', puis défiler' : ''}${q.sens === 'vertical' ? ' (vertical)' : ''}` : P.EFFETS[effet].nom;
   return P.EFFETS[effet].nom + (effet === 'clignotement' ? ` × ${q.fois}` : r ? ` (${NOMS_REGLAGES[effet][q[r.cle]]})` : '');
 }
 /* Construit la galerie dans « conteneur ». o : { role ('entree' | 'sortie'), grille,
@@ -987,7 +1119,7 @@ function creerGalerieEffets(conteneur, o) {
 /* Étape Créer : l'effet de la scène qui sera ajoutée, choisi dans la galerie. */
 etat.effetCreer = 'construction'; etat.reglagesCreer = {};          // réglages choisis sur les cartes, par effet
 const parametresCreer = () => P.parametresEffet(etat.effetCreer, etat.reglagesCreer[etat.effetCreer]);
-const dureeCreer = (effet, parametres) => Math.max(P.minimumEffet(effet, parametres), P.EFFETS[effet].defaut);
+const dureeCreer = (effet, parametres) => Math.max(P.minimumEffet(effet, parametres), P.defautEffet(effet, parametres));
 const nomEffetCreer = () => nomEffetDe(etat.effetCreer, parametresCreer());
 function afficherEffetsCreer() {
   const r = etat.resultat; if (!r) return;
@@ -1096,6 +1228,7 @@ const TITRES_ONGLETS = {
   dessin: ['Dessiner un motif', 'pixelisé automatiquement'],
   texte: ['Écrire un texte', 'toutes les lettres, chiffres et accents'],
   emoji: ['Émojis d\'expression', '16 visages en 16×16'],
+  picto: ['Pictogrammes', `${P.pictogrammesDe(DEFAUTS).length} dessins 16×16, LED par LED`],
 };
 function changerOnglet(o) {
   etat.onglet = o;
@@ -1106,6 +1239,7 @@ function changerOnglet(o) {
   if (o === 'dessin' && !dessinVide()) pixeliserDessin();
   if (o === 'texte') majTexte();
   if (o === 'emoji') majEmojis();
+  if (o === 'picto') afficherPictos();
 }
 document.querySelectorAll('.onglet').forEach(b => b.onclick = () => changerOnglet(b.dataset.onglet));
 
@@ -1186,21 +1320,46 @@ P.EMOJIS.forEach(e => {
   $('paletteTexte').appendChild(b);
 });
 document.querySelectorAll('[data-texte]').forEach(b => b.onclick = () => { $('texteSaisie').value = b.dataset.texte; majTexte(); });
-['texteSaisie', 'texteStyle', 'texteEffet', 'texteVitesse', 'texteEntree'].forEach(id => $(id).addEventListener('input', () => majTexte()));
+['texteSaisie', 'texteStyle', 'texteEffet', 'texteVitesse', 'texteEntree', 'volForme', 'volAxe', 'volSens', 'volFaces', 'volDos', 'volRepere'].forEach(id => $(id).addEventListener('input', () => majTexte()));
+for (const [k, v] of Object.entries(P.FORMES_VOLUME)) $('volForme').add(new Option(v, k));
+for (const [k, v] of Object.entries(P.AXES_VOLUME)) $('volAxe').add(new Option(v, k));
+for (const [k, v] of Object.entries(P.DOS_VOLUME)) $('volDos').add(new Option(v, k));
+$('volForme').value = 'cube'; $('volAxe').value = 'horizontal';
+/* Les listes du volume suivent la forme et l'axe : 2 sens par axe ; « phrase entière » pour « sur soi-même »
+ * seulement ; pas de faces pour le cylindre (il porte tout le texte) ; dos pour « sur soi-même » ; repère pour le pavé. */
+function majReglagesVolume() {
+  const forme = $('volForme').value, axe = $('volAxe').value;
+  const remplir = (sel, options) => {
+    const avant = sel.value; sel.innerHTML = '';
+    for (const [k, v] of options) sel.add(new Option(v, k));
+    sel.value = options.some(([k]) => k === avant) ? avant : options[0][0];
+  };
+  remplir($('volSens'), P.SENS_PAR_AXE[axe].map(k => [k, P.SENS_VOLUME[k]]));
+  remplir($('volFaces'), Object.entries(P.FACES_VOLUME).filter(([k]) => k !== 'phrase' || forme === 'soi'));
+  $('lblFaces').hidden = forme === 'cylindre'; $('lblDos').hidden = forme !== 'soi'; $('lblRepere').hidden = forme !== 'pave';
+}
+const reglagesVolume = () => P.parametresTexte('volume', { forme: $('volForme').value, sens: $('volSens').value, faces: $('volFaces').value, dos: $('volDos').value, repere: $('volRepere').value });
 for (const k of P.effetsPourRole('entree')) $('texteEntree').add(new Option(P.EFFETS[k].nom, k));
 function majTexte() {
-  const effet = $('texteEffet').value;
+  const effet = $('texteEffet').value, volume = effet === 'volume';
   const vitesse = $('texteVitesse').value;
   $('lblEntree').hidden = effet !== 'lettres';
-  const r = T.animationTexte($('texteSaisie').value, { police: $('texteStyle').value, effet, vitesse, entree: effet === 'lettres' ? $('texteEntree').value || null : null });
+  $('reglagesVolume').hidden = !volume;
+  if (volume) majReglagesVolume();
+  const reglages = volume ? reglagesVolume() : {};
+  const aide = (P.AIDES_TEXTE[effet] || '') + (volume ? ` : ${P.AIDES_FORMES[reglages.forme].replace(/^./, c => c.toLowerCase())}.` : P.AIDES_TEXTE[effet] ? '.' : '');
+  $('aideTexteEffet').textContent = aide; $('aideTexteEffet').hidden = !aide;
+  const r = T.animationTexte($('texteSaisie').value, { police: $('texteStyle').value, effet, vitesse, entree: effet === 'lettres' ? $('texteEntree').value || null : null, reglages });
   etat.animTexte = r;
   jouerApercu('texte', $('apercuTexte'), r.frames, $('legendeTexte'), 'Aperçu sur les 4 matrices');
   const info = $('infoTexte');
-  info.classList.toggle('alerte', r.trop || r.inconnus.length > 0);
+  info.classList.toggle('alerte', r.trop || r.inconnus.length > 0 || !!r.erreur);
   if (!r.elements) { info.textContent = 'Tapez un mot ou une phrase.'; $('placerTexte').disabled = true; return; }
+  if (r.erreur) { info.innerHTML = icone('avertissement'); info.append(` ${r.erreur}`); $('placerTexte').disabled = true; return; }
   let h = `<b>${r.elements}</b> caractères · <b>${r.frames.length}</b> étapes · <b>${r.images}</b> images = <b>${sec(r.images)} s</b>`;
-  const v = P.VITESSES_TEXTE[vitesse];
-  h += ` · vitesse <b>${v.nom.toLowerCase()}</b> (` + (effet === 'defilement' ? `${v.parColonne} image${v.parColonne > 1 ? 's' : ''} par colonne)` : `${v.parLettre} images par lettre)`);
+  const v = P.VITESSES_TEXTE[vitesse], parColonne = ['defilement', 'vertical', 'vague', 'deuxLignes'].includes(effet) || (volume && (reglages.forme === 'cylindre' || reglages.faces === 'phrase'));
+  h += ` · vitesse <b>${v.nom.toLowerCase()}</b> (` + (parColonne ? `${v.parColonne} image${v.parColonne > 1 ? 's' : ''} par ${effet === 'vertical' ? 'ligne' : 'colonne'})`
+    : volume ? `${v.parLettre} images par face, ${v.parRotation} par rotation)` : `${v.parLettre} images par lettre)`);
   if (r.trop) h += `<br>${icone('avertissement')} Plus long que le budget (${sec(r.images)} s pour ${sec(P.IMAGES_MAX)} s) : choisissez une vitesse plus rapide ou un texte plus court.`;
   if (r.inconnus.length) h += `<br>${icone('avertissement')} Caractères non affichables ignorés : ${r.inconnus.map(c => `« ${c} »`).join(' ')}`;
   info.innerHTML = h; $('placerTexte').disabled = !r.elements;
@@ -1208,7 +1367,8 @@ function majTexte() {
 $('placerTexte').onclick = () => {
   const r = etat.animTexte; if (!r || !r.elements) return;
   const texte = $('texteSaisie').value;
-  const s = P.nouvelleScene(P.visuelTexte(texte, $('texteStyle').value), $('texteEffet').value, { vitesse: $('texteVitesse').value, entree: $('texteEntree').value || null });
+  const effet = $('texteEffet').value;
+  const s = P.nouvelleScene(P.visuelTexte(texte, $('texteStyle').value), effet, Object.assign({ vitesse: $('texteVitesse').value, entree: $('texteEntree').value || null }, effet === 'volume' ? reglagesVolume() : {}));
   ajouterScenes([s], `texte « ${texte.trim().slice(0, 18)} », ${sec(s.images)} s`);
 };
 
@@ -1384,7 +1544,7 @@ function afficherDossierProteus(phrase) {
   $('envoyerProteus').hidden = !apiDossier(); $('changerDossier').hidden = !apiDossier() || !h;
   if (phrase) { z.textContent = phrase; return; }
   z.textContent = !apiDossier()
-    ? 'Ce navigateur ne permet pas d\'écrire directement dans un dossier (il faut Edge ou Chrome) : utilisez « Télécharger », puis copiez le fichier dans le dossier 0 du projet Proteus.'
+    ? '« Envoyer vers Proteus » demande Edge ou Chrome : utilisez « Télécharger » ci-dessus.'
     : h ? `Dossier choisi : « ${h.name} »${h.name !== '0' ? ' (attention : le projet Proteus lit le dossier « 0 »)' : ''}. Chaque envoi y remplace ${NOM_BIN}.`
       + (etat.dossierRetenu === false ? ' Ce navigateur ne peut pas le retenir : il sera redemandé à la prochaine ouverture.' : '')
       : 'Au premier envoi, choisissez le dossier « 0 » du projet Proteus : il sera retenu pour les envois suivants.';
@@ -1561,5 +1721,6 @@ if (prm.get('demo')) {
 window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
   choisirEffetCreer, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte, tropScene,
   enregistrerMonScenario, chargerMonScenario, renommerMonScenario, supprimerMonScenario, reprendreVisuel, retirerVisuel, mesScenarios, mesVisuels,
-  envoyerVersProteus, dossierPret, oublierDossier: () => { etat.dossierProteus = null; afficherDossierProteus(); } };   // pour les essais et la console
+  envoyerVersProteus, dossierPret, oublierDossier: () => { etat.dossierProteus = null; afficherDossierProteus(); },
+  prendrePicto, ouvrirVerso, appliquerVerso, continuerSurVerso, garderVisuelScene, changerTexte, PICTOS };   // pour les essais et la console
 })();

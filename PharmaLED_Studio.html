@@ -273,8 +273,8 @@ html[data-theme="dark"] .budget-barre .remplissage { background: repeating-linea
 /* ------------------------------------------------------------------ */
 /* Créer                                                               */
 /* ------------------------------------------------------------------ */
-.onglets { display: flex; gap: 4px; padding: 4px; margin-bottom: 16px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--filet); }
-.onglet { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: .45em; min-height: 38px; border: 0; border-radius: var(--r-commande); background: transparent; color: var(--encre-2); cursor: pointer; font-weight: 600; }
+.onglets { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-bottom: 16px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--filet); }
+.onglet { flex: 1 1 auto; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: .45em; min-height: 38px; border: 0; border-radius: var(--r-commande); background: transparent; color: var(--encre-2); cursor: pointer; font-weight: 600; }
 .onglet:hover { color: var(--encre); }
 .onglet.actif { background: var(--surface); color: var(--encre); box-shadow: inset 0 0 0 2px var(--vert); }
 .depot { padding: 24px 16px; text-align: center; cursor: pointer; color: var(--encre-2); border: 2px dashed var(--filet-fort); border-radius: var(--r-panneau); background: var(--surface-2); }
@@ -512,6 +512,25 @@ dialog p { margin: 8px 0 16px; }
 .export-detail .envoi .btn.grand { margin-top: 0; }
 .envoi-dossier { margin-top: 8px; max-width: 60ch; font-size: 13px; color: var(--encre-2); }
 .erreur-nom { margin: 8px 0 0; font-size: 13px; color: var(--rouge); }
+/* Pictogrammes (étape Créer, verso de la carte) : une carte par dessin, groupées par catégorie */
+.pictos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.pictos h4 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 13px; font-weight: 650; color: var(--encre-2); }
+.carte-picto {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px; cursor: pointer;
+  border: 1px solid var(--filet); border-radius: var(--r-commande); background: var(--surface); color: inherit; font: inherit;
+  font-size: 13px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; hyphens: auto;   /* « Électro-cardiogramme » coupé avec un trait d'union */
+}
+.carte-picto:hover { border-color: var(--filet-fort); }
+.carte-picto.choisi { border: 2px solid var(--vert); background: var(--vert-fond); }
+.carte-picto canvas { width: 68px; height: 68px; border-radius: 4px; }
+#dialogueVerso { max-width: min(760px, 100% - 32px); }
+#dialogueVerso .sous-titre-carte { margin-top: 16px; }
+.verso-texte { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.verso-texte .cases { margin: 0; }
+/* Exporter : le téléchargement d'abord ; l'envoi direct, discret, en dessous */
+.aide-nom { margin: 8px 0 0; max-width: 60ch; font-size: 13px; color: var(--encre-2); }
+.envoi-secondaire { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--filet); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.envoi-secondaire .envoi-dossier { flex-basis: 100%; margin-top: 0; }
 </style>
 </head>
 <body>
@@ -546,6 +565,12 @@ dialog p { margin: 8px 0 16px; }
         <button class="onglet" data-onglet="dessin">Dessin</button>
         <button class="onglet" data-onglet="texte">Texte</button>
         <button class="onglet" data-onglet="emoji">Émojis</button>
+        <button class="onglet" data-onglet="picto">Pictogrammes</button>
+      </div>
+      <div data-p="picto" hidden>
+        <div class="aide-anim">Un clic prend le pictogramme comme visuel : choisissez ensuite un effet, puis « Ajouter au scénario ». Chaque pictogramme est dessiné LED par LED.</div>
+        <div id="galeriePictos" class="pictos"></div>
+        <div class="constat" id="constatPicto">Aucun pictogramme choisi.</div>
       </div>
       <div data-p="image">
       <div class="depot" id="depot">
@@ -649,10 +674,12 @@ dialog p { margin: 8px 0 16px; }
         <label><input type="checkbox" id="o_proportions">Garder les proportions</label>
         <label><input type="checkbox" id="o_inverser">Inverser</label>
       </div>
+      </div>
+      <div data-p="image dessin picto">
       <div class="sous-titre-carte">Effet de la scène</div>
       <div class="galerie-effets" id="galerieEffets" aria-label="Effets : un clic choisit l'effet de la scène"></div>
       <div class="aide-anim" id="resumeAnim">L'animation est définie automatiquement dès qu'une image est analysée.</div>
-      <div class="rangee">
+      <div class="rangee" data-p="image dessin">
         <label class="cases" style="margin:0"><input type="checkbox" id="apercuAnime" checked>Aperçu animé sur la vue LED</label>
       </div>
       <div class="rangee"><button class="btn principal pleine" id="genererAnim" disabled>Ajouter au scénario</button></div>
@@ -680,6 +707,15 @@ dialog p { margin: 8px 0 16px; }
             </select></label>
           <label id="lblEntree" hidden>Entrée de chaque lettre
             <select id="texteEntree"><option value="">Aucune</option></select></label>
+        </div>
+        <p class="aide-anim" id="aideTexteEffet" hidden></p>
+        <div class="reglages" id="reglagesVolume" hidden>
+          <label>Forme <select id="volForme"></select></label>
+          <label>Axe <select id="volAxe"></select></label>
+          <label>Sens <select id="volSens"></select></label>
+          <label id="lblFaces">Contenu des faces <select id="volFaces"></select></label>
+          <label id="lblDos" hidden>Dos <select id="volDos"></select></label>
+          <label id="lblRepere" hidden>Repère de la face étroite <input type="text" id="volRepere" maxlength="2" value="+" spellcheck="false"></label>
         </div>
         <div class="apercu-bloc">
           <canvas id="apercuTexte" width="300" height="300"></canvas>
@@ -766,17 +802,20 @@ dialog p { margin: 8px 0 16px; }
           <span class="nom" id="exportNom"></span>
           <span class="duree" id="exportDuree"></span>
           <div class="rangee envoi">
-            <button class="btn principal grand" id="envoyerProteus" type="button" title="Écrit feu_pharmacie_8192.bin dans le dossier « 0 » du projet Proteus, en remplaçant l'ancien">Envoyer vers Proteus</button>
-            <button class="btn" id="telechargerUnique" type="button">Télécharger feu_pharmacie_8192.bin</button>
+            <button class="btn principal grand" id="telechargerUnique" type="button">Télécharger feu_pharmacie_8192.bin</button>
           </div>
-          <p class="envoi-dossier" id="envoiDossier" aria-live="polite"></p>
-          <div class="rangee"><button class="btn" id="changerDossier" type="button" hidden>Changer de dossier</button></div>
+          <p class="aide-nom" id="aideNomBin">Le nom doit rester exactement <code>feu_pharmacie_8192.bin</code> : c'est celui que lisent les 4 EPROM dans Proteus. Pour éviter les copies « (1) », activez dans le navigateur « Toujours demander où enregistrer », puis enregistrez directement dans le dossier <code>0</code> en remplaçant l'ancien fichier.</p>
+          <div class="envoi-secondaire">
+            <button class="btn tertiaire" id="envoyerProteus" type="button" title="Edge ou Chrome : écrit feu_pharmacie_8192.bin dans le dossier « 0 » du projet Proteus, en remplaçant l'ancien">Envoyer vers Proteus</button>
+            <button class="btn tertiaire" id="changerDossier" type="button" hidden>Changer de dossier</button>
+            <p class="envoi-dossier" id="envoiDossier" aria-live="polite"></p>
+          </div>
         </div>
       </div>
       <div class="verif" id="verif" role="status"></div>
       <h3 class="sous-titre-carte">Charger le fichier dans Proteus</h3>
       <ol class="marche">
-        <li>Cliquez « Envoyer vers Proteus » : le fichier est écrit dans le dossier <code>0</code> du projet (celui de la propriété <b>Image File</b> des EPROM, <code>..\0\</code>), en remplaçant l'ancien. Sans Edge ni Chrome : « Télécharger », puis copiez le fichier dans ce dossier.</li>
+        <li>Cliquez « Télécharger feu_pharmacie_8192.bin » et enregistrez-le dans le dossier <code>0</code> du projet (celui de la propriété <b>Image File</b> des EPROM, <code>..\0\</code>), en remplaçant l'ancien. Avec Edge ou Chrome, « Envoyer vers Proteus » l'écrit directement dans ce dossier.</li>
         <li>Ouvrez le projet Proteus et lancez la simulation : les 4 EPROM relisent le fichier à chaque démarrage.</li>
         <li>L'animation dure au plus 256 images de 32 ms (8,19 s), puis recommence.</li>
       </ol>
@@ -825,6 +864,33 @@ dialog p { margin: 8px 0 16px; }
     <button class="btn" id="ajoutRemplacer" type="button">Remplacer le scénario</button>
     <button class="btn tertiaire" id="ajoutAnnuler" type="button">Annuler</button>
   </div>
+</dialog>
+
+<dialog id="dialogueVerso" aria-labelledby="dialogueVersoTitre">
+  <div class="titre-carte"><h3 id="dialogueVersoTitre">Retourner vers…</h3><span class="aide">un clic choisit le visuel du verso de la carte</span></div>
+  <fieldset class="segmente" id="versoSensChoix">
+    <legend>Sens du retournement</legend>
+    <div class="segments">
+      <label class="segment"><input type="radio" name="versoSens" value="horizontal" checked><span>Horizontal</span></label>
+      <label class="segment"><input type="radio" name="versoSens" value="vertical"><span>Vertical</span></label>
+    </div>
+  </fieldset>
+  <h4 class="sous-titre-carte">Pictogrammes</h4>
+  <div class="pictos" id="versoPictos"></div>
+  <h4 class="sous-titre-carte">Mes visuels</h4>
+  <div class="pictos" id="versoVisuels"></div>
+  <p class="vide" id="versoVisuelsVide">Aucun visuel dans Mes visuels pour l'instant.</p>
+  <h4 class="sous-titre-carte">Émojis</h4>
+  <div class="pictos" id="versoEmojis"></div>
+  <h4 class="sous-titre-carte">Texte court</h4>
+  <form id="formVerso" class="verso-texte">
+    <label class="champ">Texte du verso <input type="text" id="versoTexte" maxlength="40" autocomplete="off" placeholder="Ex. : 24, H, OK"></label>
+    <label>Police <select id="versoPolice"></select></label>
+    <label class="cases"><input type="checkbox" id="versoDefiler">puis défiler (texte plus large que l'écran)</label>
+    <button class="btn" type="submit" id="versoTexteValider">Retourner vers ce texte</button>
+  </form>
+  <p class="erreur-nom" id="versoErreur" role="alert" hidden></p>
+  <div class="rangee" style="margin-top:16px"><button class="btn tertiaire" type="button" id="versoAnnuler">Annuler</button></div>
 </dialog>
 
 <dialog id="dialogueNom" aria-labelledby="dialogueNomTitre">
@@ -1932,6 +1998,133 @@ function imagesNegatif(g, n) {
   return Array.from({ length: n }, (_, k) => (Math.min(7, Math.floor(k * 8 / n)) % 2 ? copie(g) : copie(neg)));
 }
 
+/* ------------------------------------------------------------------ */
+/* Effets C4a : saut, rassemblement, défilement en boucle, carte à     */
+/* deux faces (sortie « Retourner vers… »)                             */
+/* ------------------------------------------------------------------ */
+/* Le motif à l'échelle s (1 = taille réelle, 0,5 = moitié), centré sur (cy, cx), au plus proche
+ * voisin (sans flou). Chaque moitié est calculée en miroir de l'autre autour du centre : un motif
+ * symétrique le reste. À la moitié, une LED sur deux est gardée, celle qui est du côté du centre :
+ * le contour de la croix (colonnes 5 et 10) est conservé. */
+function sourceEchelle(p, centre, s) {
+  const d = p + 0.5 - centre, j = Math.floor(N / 2 + Math.abs(d) / s - 0.25);
+  if (j >= N) return -1;
+  return d >= 0 ? j : N - 1 - j;
+}
+function placer(g, s, cy, cx) {
+  const t = vide();
+  for (let r = 0; r < N; r++) {
+    const sr = sourceEchelle(r, cy, s); if (sr < 0) continue;
+    for (let c = 0; c < N; c++) { const sc = sourceEchelle(c, cx, s); if (sc >= 0 && g[sr * N + sc]) t[r * N + c] = 1; }
+  }
+  return t;
+}
+/* Saut : le motif réduit de moitié apparaît au centre, puis dans chaque coin (chaque coin est une
+ * matrice), dans le sens horaire, revient au centre, puis reprend sa taille. La 1re étape est noire :
+ * en sortie, jouée à l'envers, l'effet finit éteint. */
+const PLACES_SAUT = [[8, 8], [4, 4], [4, 12], [12, 12], [12, 4], [8, 8]];
+const etapesSaut = g => [etape(vide()), ...PLACES_SAUT.map(([cy, cx]) => etape(placer(g, 0.5, cy, cx), 4)), etape(copie(g), 6)];
+/* Rassemblement : quatre copies réduites de moitié, une au centre de chaque matrice, glissent vers
+ * le centre de l'écran en grandissant, et se superposent en un seul motif : la dernière image est le
+ * motif entier. 1re étape noire (en sortie, le motif se divise en quatre puis s'éteint). */
+const CENTRES_MATRICES = [[4, 4], [4, 12], [12, 4], [12, 12]];
+function etapesRassemblement(g) {
+  const out = [etape(vide())];
+  for (let k = 0; k <= 12; k++) {
+    const t = k / 12, s = 0.5 + 0.5 * t, f = vide();
+    for (const [cy, cx] of CENTRES_MATRICES) {
+      const copieK = placer(g, s, cy + (8 - cy) * t, cx + (8 - cx) * t);
+      for (let i = 0; i < N * N; i++) f[i] |= copieK[i];
+    }
+    out.push(etape(f, k === 0 ? 4 : k === 12 ? 6 : 1));
+  }
+  return out;
+}
+/* Défilement en boucle : le motif glisse vers la gauche d'une colonne toutes les 2 images ; ce qui
+ * sort à gauche rentre à droite (un motif qui se raccorde à lui-même, comme l'électrocardiogramme,
+ * défile sans coupure). 32 images = un tour ; un multiple de 32 finit sur le motif. */
+const IMAGES_PAR_COLONNE_BOUCLE = 2;
+function imagesDefilementBoucle(g, n) {
+  return Array.from({ length: n }, (_, k) => {
+    const dec = Math.floor(k / IMAGES_PAR_COLONNE_BOUCLE) % N, f = vide();
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) f[r * N + c] = g[r * N + (c + dec) % N];
+    return f;
+  });
+}
+
+/* Carte à deux faces. Le recto (le motif de la scène) s'amincit jusqu'à une colonne (ou une ligne,
+ * en vertical), puis le VERSO (un autre visuel) s'élargit à sa place : la dernière image est le verso
+ * entier. Verso : { nom, grille } (pictogramme, visuel, émoji : grille en hexadécimal) ou
+ * { nom, texte, police } (un texte court). Un texte plus large que l'écran est refusé, sauf avec
+ * « puis défiler » : la carte se retourne sur le début du texte, qui défile ensuite vers la gauche
+ * jusqu'à sortir de l'écran. Cette partie a une durée fixe (celle du texte) : rien ne la réduit. */
+const transposer = g => { const t = vide(); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) t[c * N + r] = g[r * N + c]; return t; };
+/* La carte vue de biais, ramenée à « largeur » colonnes et centrée : chaque colonne allumée montre la
+ * colonne du motif qui tombe au milieu de la partie de carte qu'elle couvre (au plus proche). Même à
+ * une colonne, la carte montre son milieu, pas ses bords. */
+function amincirCarte(g, largeur) {
+  const t = vide(), m = N / 2, h = largeur / 2;
+  for (let c = 0; c < N; c++) {
+    const a = Math.max(c - m, -h), b = Math.min(c + 1 - m, h);
+    if (b - a < 0.5) continue;
+    const sc = Math.min(N - 1, Math.max(0, Math.floor(m + (a + b) / 2 * N / largeur)));
+    for (let r = 0; r < N; r++) t[r * N + c] = g[r * N + sc];
+  }
+  return t;
+}
+const amincirVertical = (g, hauteur) => transposer(amincirCarte(transposer(g), hauteur));
+function normaliserVerso(v) {
+  if (!v || typeof v !== 'object') return null;
+  if (typeof v.texte === 'string' && v.texte.trim()) return { nom: String(v.nom || `Texte « ${v.texte.trim()} »`), texte: v.texte.trim(), police: POLICES[v.police] ? v.police : 'petit' };
+  if (typeof v.grille === 'string' && /^[0-9a-f]{64}$/i.test(v.grille)) return { nom: String(v.nom || 'Verso'), grille: v.grille.toLowerCase() };
+  return null;
+}
+/* Colonnes d'un verso texte, et s'il tient dans les 16 colonnes de l'écran. */
+function colonnesVerso(verso) {
+  const { cols } = colonnesTexte(elementsTexte(verso.texte).elements, verso.police);
+  return { cols, tient: cols.length <= N };
+}
+/* Explication du refus, ou null si le verso est utilisable tel quel. */
+function refusVerso(p) {
+  const v = p && p.verso;
+  if (!v) return 'Choisissez le visuel du verso.';
+  if (!v.texte) return null;
+  const { cols, tient } = colonnesVerso(v);
+  if (!cols.length) return 'Le texte du verso ne contient aucun caractère affichable.';
+  if (tient || p.defiler) return null;
+  return `« ${v.texte} » fait ${cols.length} colonnes en police ${POLICES[v.police].toLowerCase()} : l'écran n'en a que ${N}. `
+    + 'Cochez « puis défiler » pour que la carte se retourne sur le début du texte, qui défile ensuite, ou raccourcissez le texte (2 lettres au plus).';
+}
+/* La grille du verso telle qu'elle apparaît à la fin du retournement. */
+function grilleVerso(p) {
+  const v = p && p.verso;
+  if (!v) return vide();
+  if (v.grille) return depuisHex(v.grille);
+  const { cols, tient } = colonnesVerso(v);
+  return tient ? grilleCentree(cols) : grilleDepuisColonnes(cols, 0);   // trop large : le début du texte
+}
+const defileVerso = p => !!(p && p.defiler && p.verso && p.verso.texte && !colonnesVerso(p.verso).tient);
+/* Images du défilement qui suit le retournement (0 sans « puis défiler »). */
+function imagesDefilementVerso(p) {
+  if (!defileVerso(p)) return [];
+  const { cols } = colonnesVerso(p.verso), v = VITESSES_TEXTE[p.vitesse] || VITESSES_TEXTE.normale;
+  const bande = [...cols, ...Array.from({ length: N }, () => new Uint8Array(N))], out = [];
+  for (let d = 1; d <= cols.length; d++) { const g = grilleDepuisColonnes(bande, d); for (let k = 0; k < v.parColonne; k++) out.push(g); }
+  return out;
+}
+const MINIMUM_RETOURNEMENT = 8;
+function imagesRetournerVers(g, n, p) {
+  const defil = imagesDefilementVerso(p), nf = Math.max(2, n - defil.length), verso = grilleVerso(p);
+  const amincir = p.sens === 'vertical' ? amincirVertical : amincirCarte, out = [];
+  for (let k = 0; k < nf; k++) {
+    const f = k / (nf - 1), largeur = f < 0.5 ? Math.round(N - (f / 0.5) * (N - 1)) : Math.round(1 + ((f - 0.5) / 0.5) * (N - 1));
+    out.push(k === 0 ? copie(g) : k === nf - 1 ? copie(verso) : amincir(f < 0.5 ? g : verso, Math.max(1, Math.min(N - 2, largeur))));   // au plus 14 : déjà de biais
+  }
+  return out.concat(defil).slice(0, Math.max(n, 1));
+}
+/* Le visuel du verso, pour « Continuer sur le verso » (la scène suivante commence sur lui). */
+const visuelVerso = p => visuelMotif(grilleVerso(p), (p.verso && p.verso.nom) || 'Verso');
+
 /* Catalogue des effets d'un motif. nom : nom complet ; court : nom affiché sur les cartes.
  * minimum : nombre d'images en dessous duquel l'effet n'est plus lisible ; defaut : durée
  * proposée (en images de 32 ms). entree : utilisable en entrée de scène (false : non).
@@ -1945,7 +2138,8 @@ const EFFETS = {
   disparition: { nom: 'Disparition progressive', court: 'Disparition', minimum: 2, defaut: 32, entree: false, sortie: 'tel' },
   clignotement: { nom: 'Clignotement', court: 'Clignotement', minimum: p => 2 * p.fois, defaut: 48, parametres: { fois: 3 }, sortie: 'tel' },
   trace: { nom: 'Tracé point par point', court: 'Tracé', minimum: 2, defaut: 64, sortie: 'inverse' },
-  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', court: 'Défilement', minimum: 16, defaut: 64, sortie: 'propre', sens: 'sort à gauche' },
+  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', court: 'Défilement', minimum: 16, defaut: 64,
+    parametres: { mode: 'traverse' }, choix: { mode: ['traverse', 'boucle'] }, sortie: p => (p.mode === 'boucle' ? 'tel' : 'propre'), sens: 'sort à gauche' },
   construction: { nom: 'Construction progressive (comme la croix)', court: 'Construction', minimum: 32, defaut: 128, sortie: 'inverse' },
   contour: { nom: 'Tracé du contour puis remplissage', court: 'Contour', minimum: 8, defaut: 64, sortie: 'inverse' },
   balayage: { nom: 'Apparition ligne par ligne', court: 'Balayage', minimum: 4, defaut: 32, sortie: 'inverse' },
@@ -1962,6 +2156,13 @@ const EFFETS = {
   zoom: { nom: 'Zoom', court: 'Zoom', aide: 'Le motif grandit depuis le centre', minimum: 4, defaut: 32, sortie: 'inverse' },
   rideau: { nom: 'Rideau', court: 'Rideau', aide: 'Le motif se découvre depuis la colonne centrale vers les deux côtés', minimum: 4, defaut: 32, sortie: 'inverse' },
   negatif: { nom: 'Négatif', court: 'Négatif', aide: 'Le motif et son négatif (LED éteintes allumées) en alternance', minimum: 8, defaut: 48, sortie: 'tel' },
+  saut: { nom: 'Saut', court: 'Saut', aide: 'Le motif réduit de moitié saute du centre aux quatre coins (une matrice chacun), puis reprend sa taille', minimum: 8, defaut: 64, sortie: 'inverse' },
+  rassemblement: { nom: 'Rassemblement', court: 'Rassemblement', aide: 'Quatre copies réduites, une par matrice, se rejoignent au centre et forment le motif', minimum: 8, defaut: 48, sortie: 'inverse' },
+  retourner: { nom: 'Retourner vers…', court: 'Retourner vers…', aide: 'Le motif se retourne comme une carte : un autre visuel apparaît au verso',
+    minimum: p => MINIMUM_RETOURNEMENT + imagesDefilementVerso(p).length, defaut: p => 32 + imagesDefilementVerso(p).length,
+    parametres: { sens: 'horizontal', verso: null, defiler: false, vitesse: 'normale' }, choix: { sens: ['horizontal', 'vertical'], vitesse: ['lente', 'normale', 'rapide'] },
+    normaliser: p => { p.verso = normaliserVerso(p.verso); p.defiler = !!p.defiler && !!(p.verso && p.verso.texte); },
+    entree: false, sortie: 'propre', sens: 'vers un autre visuel' },
 };
 /* Effets qui se répètent : sous un calque, ils sont bouclés par défaut (les autres sont ramenés). */
 const EFFETS_REPETES = ['fixe', 'clignotement', 'battement', 'rotation', 'retournement', 'defilement', 'quarts', 'negatif'];
@@ -1973,11 +2174,18 @@ function parametresEffet(effet, parametres) {
   if ('fois' in p) p.fois = Math.max(1, Math.min(20, Math.round(+p.fois) || 1));
   for (const [cle, valeurs] of Object.entries(def.choix || {})) if (!valeurs.includes(p[cle])) p[cle] = def.parametres[cle];
   if ('tours' in p) p.tours = Math.max(1, Math.min(4, Math.round(+p.tours) || 1));
+  if (def.normaliser) def.normaliser(p);
   return p;
 }
 function minimumEffet(effet, parametres) {
   const def = EFFETS[effet], p = parametresEffet(effet, parametres);
   return typeof def.minimum === 'function' ? def.minimum(p) : def.minimum;
+}
+/* Durée proposée d'un effet (en images), avec ses réglages. */
+function defautEffet(effet, parametres) {
+  const def = EFFETS[effet];
+  if (!def) throw new Error(`Effet inconnu : ${effet}`);
+  return typeof def.defaut === 'function' ? def.defaut(parametresEffet(effet, parametres)) : def.defaut;
 }
 /* Les n images d'un effet appliqué au motif g. */
 function imagesEffet(g, effet, n, parametres) {
@@ -1992,6 +2200,10 @@ function imagesEffet(g, effet, n, parametres) {
   if (effet === 'pluie') return reechantillonner(etapesPluie(g), n);
   if (effet === 'zoom') return reechantillonner(etapesZoom(g), n);
   if (effet === 'rideau') return reechantillonner(etapesRideau(g), n);
+  if (effet === 'saut') return reechantillonner(etapesSaut(g), n);
+  if (effet === 'rassemblement') return reechantillonner(etapesRassemblement(g), n);
+  if (effet === 'defilement' && p.mode === 'boucle') return imagesDefilementBoucle(g, n);
+  if (effet === 'retourner') return imagesRetournerVers(g, n, p);
   return reechantillonner(etapesEffet(g, effet), n);
 }
 /* Les n images d'un effet de SORTIE : à l'envers pour les effets d'apparition, tel quel sinon. */
@@ -2003,7 +2215,7 @@ function modeSortie(effet, parametres) {
 function imagesSortie(g, effet, n, parametres) {
   const mode = modeSortie(effet, parametres);
   if (!mode) throw new Error(`Effet sans sortie : ${effet}`);
-  if (mode === 'propre') return effet === 'pluie' ? sortiePluie(g, n) : sortieDefilement(g, n);
+  if (mode === 'propre') return effet === 'pluie' ? sortiePluie(g, n) : effet === 'retourner' ? imagesRetournerVers(g, n, parametresEffet(effet, parametres)) : sortieDefilement(g, n);
   const imgs = imagesEffet(g, effet, n, parametres);
   return mode === 'inverse' ? imgs.reverse() : imgs;
 }
@@ -2021,7 +2233,7 @@ function sortieDefilement(g, n) {
 }
 /* Vrai si l'effet ne change rien à l'écran sur ce motif (ex. : rotation par quarts de la croix). */
 function sansEffetVisible(g, effet, parametres, n) {
-  const imgs = imagesEffet(g, effet, n || EFFETS[effet].defaut, parametres);
+  const imgs = imagesEffet(g, effet, n || defautEffet(effet, parametres), parametres);
   return imgs.every(x => egal(x, imgs[0]));
 }
 
@@ -2096,7 +2308,7 @@ function nouvelleScene(visuel, effet, options = {}) {
     if (!EFFETS_TEXTE[effet]) throw new Error(`Effet de texte inconnu : ${effet}`);
     const vitesse = VITESSES_TEXTE[options.vitesse] ? options.vitesse : 'normale';
     const entree = EFFETS[options.entree] && EFFETS[options.entree].entree !== false ? options.entree : null;
-    const scene = { visuel, effet, parametres: entree ? { vitesse, entree } : { vitesse }, images: 0 };
+    const scene = { visuel, effet, parametres: Object.assign(entree ? { vitesse, entree } : { vitesse }, parametresTexte(effet, options)), images: 0 };
     scene.images = dureeScene(scene);
     return scene;
   }
@@ -2105,7 +2317,7 @@ function nouvelleScene(visuel, effet, options = {}) {
   const parametres = parametresEffet(effet, options.parametres);
   const sortie = normaliserSortie(options.sortie), calque = normaliserCalque(options.calque, effet);
   const scene = { visuel, effet, parametres, sortie, calque, images: 0 };
-  const voulu = options.images != null ? Math.round(options.images) : EFFETS[effet].defaut + (sortie ? EFFETS[sortie.effet].defaut : 0);
+  const voulu = options.images != null ? Math.round(options.images) : defautEffet(effet, parametres) + (sortie ? defautEffet(sortie.effet, sortie.parametres) : 0);
   scene.images = Math.max(minimumMotif(scene), voulu);
   return scene;
 }
@@ -2117,7 +2329,7 @@ const minimumMotif = s => minimumEffet(s.effet, s.parametres) + (s.sortie ? mini
 function partiesScene(scene, n = scene.images) {
   if (!scene.sortie) return { entree: n, tenue: 0, sortie: 0 };
   const me = minimumEffet(scene.effet, scene.parametres), ms = minimumEffet(scene.sortie.effet, scene.sortie.parametres);
-  const de = Math.max(me, EFFETS[scene.effet].defaut), ds = Math.max(ms, EFFETS[scene.sortie.effet].defaut);
+  const de = Math.max(me, defautEffet(scene.effet, scene.parametres)), ds = Math.max(ms, defautEffet(scene.sortie.effet, scene.sortie.parametres));
   if (de + ds <= n) return { entree: de, tenue: n - de - ds, sortie: ds };
   const r = repartir([de, ds], [me, ms], Math.max(n, me + ms));
   return { entree: r[0], tenue: 0, sortie: r[1] };
@@ -2134,7 +2346,7 @@ function dureeScene(scene) {
   const v = scene.visuel;
   if (v.type === 'motif') return scene.calque ? Math.max(1, imagesCalque(scene.calque).length) : scene.images;
   if (v.type === 'images') return v.images.length;
-  return etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse, scene.parametres.entree).etapes.reduce((s, e) => s + e.images, 0);
+  return etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse, scene.parametres.entree, scene.parametres).etapes.reduce((s, e) => s + e.images, 0);
 }
 const minimumScene = scene => (ajustable(scene) ? minimumMotif(scene) : dureeScene(scene));
 function imagesDeScene(scene) {
@@ -2147,7 +2359,7 @@ function imagesDeScene(scene) {
     return texte.map((t, k) => combinerCalque(cycle[k % cycle.length], t, scene.calque.mode));
   }
   if (v.type === 'images') return v.images.slice();
-  return deplier(etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse, scene.parametres.entree).etapes);
+  return deplier(etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse, scene.parametres.entree, scene.parametres).etapes);
 }
 /* Ce que le calque fait gagner : sans lui, le texte demanderait une scène de plus de cette durée. */
 const economieCalque = scene => (scene.calque ? dureeScene(scene) : 0);
@@ -2408,6 +2620,8 @@ function scenarioDepuisDonnees(obj) {
   return { nom: String(obj.nom || 'Scénario'), description: obj.description || '', scenes, fin: FINS[obj.fin] ? obj.fin : 'boucler' };
 }
 const scenariosExemples = donnees => donnees.exemples.map(scenarioDepuisDonnees);
+/* Pictogrammes 16×16 dessinés LED par LED (src/defauts.json) : { categorie, nom, grille }. */
+const pictogrammesDe = donnees => (donnees.pictogrammes || []).map(p => ({ categorie: String(p.categorie), nom: String(p.nom), grille: depuisHex(String(p.grille)) }));
 
 const FORMAT_PROJET = 'pharmaled-3';          // pharmaled-3 : sortie et calque des scènes de motif
 const FORMATS_LUS = ['pharmaled-2', 'pharmaled-3'];
@@ -2602,8 +2816,7 @@ function glypheColonnes(el, police, avecAccent) {
   }
   return cols;
 }
-function colonnesTexte(elements, police) {
-  const avecAccent = elements.some(e => e.car && LETTRES_ACCENTUEES[e.car]);
+function colonnesTexte(elements, police, avecAccent = elements.some(e => e.car && LETTRES_ACCENTUEES[e.car])) {
   const cols = [];
   elements.forEach((e, i) => {
     cols.push(...glypheColonnes(e, police, avecAccent));
@@ -2611,6 +2824,8 @@ function colonnesTexte(elements, police) {
   });
   return { cols, avecAccent };
 }
+/* Des colonnes (au plus 16) centrées sur l'écran. */
+const grilleCentree = cols => grilleDepuisColonnes([...Array.from({ length: Math.max(0, Math.floor((N - cols.length) / 2)) }, () => new Uint8Array(N)), ...cols], 0);
 function grilleDepuisColonnes(cols, depart) {
   const g = vide();
   for (let k = 0; k < N; k++) { const c = cols[depart + k]; if (c) for (let r = 0; r < N; r++) if (c[r]) g[r * N + k] = 1; }
@@ -2620,19 +2835,291 @@ function grilleDepuisColonnes(cols, depart) {
 /* Vitesse du texte (docs/vision_appli.md) : défilement = images par décalage d'une colonne ;
  * lettre par lettre = images par lettre. */
 const VITESSES_TEXTE = {
-  lente: { nom: 'Lente', parColonne: 3, parLettre: 24 },
-  normale: { nom: 'Normale', parColonne: 2, parLettre: 16 },
-  rapide: { nom: 'Rapide', parColonne: 1, parLettre: 8 },
+  lente: { nom: 'Lente', parColonne: 3, parLettre: 24, parRotation: 12 },
+  normale: { nom: 'Normale', parColonne: 2, parLettre: 16, parRotation: 8 },
+  rapide: { nom: 'Rapide', parColonne: 1, parLettre: 8, parRotation: 4 },
 };
+/* parRotation : images d'un pas de rotation (volume) ou de la chute d'une lettre. */
 const EFFETS_TEXTE = {
   defilement: 'Défilement de droite à gauche',
   lettres: 'Lettre par lettre',
   lettresTracees: 'Lettre par lettre, tracée point par point',
+  volume: 'Volume qui tourne',                      // formes : cube, prisme, pavé, cylindre, sur soi-même
+  vertical: 'Défilement vertical (de bas en haut)',
+  vague: 'Vague',
+  machine: 'Machine à écrire',
+  chute: 'Chute des lettres',
+  deuxLignes: 'Deux lignes (petite police)',
 };
+const AIDES_TEXTE = {
+  volume: 'Le texte posé sur les faces d\'un volume qui tourne',
+  vertical: 'Les lettres, l\'une sous l\'autre, montent du bas de l\'écran',
+  vague: 'Le texte défile en ondulant d\'une ou deux lignes',
+  machine: 'Les lettres arrivent une à une ; le texte glisse pour laisser la place',
+  chute: 'Chaque lettre tombe du haut jusqu\'à sa place',
+  deuxLignes: 'Le premier mot en haut, la suite en bas ; une ligne trop large défile',
+};
+/* ------------------------------------------------------------------ */
+/* Animations de texte C4a : volume (cube, prisme, pavé, cylindre, sur */
+/* soi-même), défilement vertical, vague, machine à écrire, chute,     */
+/* deux lignes. Tout est calculé au plus proche : aucun flou.          */
+/* ------------------------------------------------------------------ */
+const FORMES_VOLUME = { cube: 'Cube', prisme: 'Prisme', pave: 'Pavé', cylindre: 'Cylindre', soi: 'Sur soi-même' };
+const AIDES_FORMES = {
+  cube: '4 faces : à chaque quart de tour, la face qui part s\'écrase pendant que la suivante grandit',
+  prisme: '3 faces : un tiers de tour (120°) d\'une face à la suivante',
+  pave: 'Une face large (le mot) alterne avec une face étroite qui porte un repère (« + » ou 1 à 2 caractères)',
+  cylindre: 'Le texte entier, enroulé sur un tambour qui tourne : colonnes larges au centre, comprimées vers les bords',
+  soi: 'Le bloc affiché fait un tour complet sur lui-même',
+};
+const AXES_VOLUME = { horizontal: 'Horizontal', vertical: 'Vertical' };
+const SENS_VOLUME = { gauche: 'Vers la gauche', droite: 'Vers la droite', haut: 'Vers le haut', bas: 'Vers le bas' };
+const SENS_PAR_AXE = { horizontal: ['gauche', 'droite'], vertical: ['haut', 'bas'] };
+const axeDuSens = sens => (sens === 'haut' || sens === 'bas' ? 'vertical' : 'horizontal');
+const FACES_VOLUME = { lettre: 'Par lettre', mot: 'Par mot', phrase: 'Phrase entière' };
+const DOS_VOLUME = { miroir: 'Dos en miroir', lisible: 'Dos lisible' };
+/* Réglages d'une animation de texte (seul le volume en a, en plus de la vitesse). Les valeurs
+ * inconnues sont remplacées par le défaut ; « phrase entière » n'existe que pour « sur soi-même ». */
+function parametresTexte(effet, p = {}) {
+  if (effet !== 'volume') return {};
+  const q = {
+    forme: FORMES_VOLUME[p.forme] ? p.forme : 'cube',
+    sens: SENS_VOLUME[p.sens] ? p.sens : 'gauche',
+    faces: FACES_VOLUME[p.faces] ? p.faces : 'lettre',
+    dos: DOS_VOLUME[p.dos] ? p.dos : 'miroir',
+    repere: typeof p.repere === 'string' && p.repere.trim() ? Array.from(p.repere.trim()).slice(0, 2).join('') : '+',
+  };
+  if (q.faces === 'phrase' && q.forme !== 'soi') q.faces = 'lettre';
+  return q;
+}
+const blancs = n => Array.from({ length: n }, () => new Uint8Array(N));
+const colonnesDe = g => Array.from({ length: N }, (_, c) => { const col = new Uint8Array(N); for (let r = 0; r < N; r++) col[r] = g[r * N + c]; return col; });
+/* Une face : 16 colonnes (ou moins pour la face étroite du pavé, alors centrée). */
+const grilleFace = cols => (cols.length >= N ? grilleDepuisColonnes(cols, 0) : grilleCentree(cols));
+/* Les faces d'un texte, en grilles 16×16 : une par lettre (une espace donne une face noire) ou une
+ * par mot. Un mot de plus de 16 colonnes ne tient pas sur une face : refus expliqué. */
+function facesTexte(elements, police, parMot) {
+  const avecAccent = elements.some(e => e.car && LETTRES_ACCENTUEES[e.car]);
+  if (!parMot) return { faces: elements.map(e => (e.car === ' ' ? vide() : grilleCentree(glypheColonnes(e, police, avecAccent)))) };
+  const mots = []; let mot = [];
+  for (const e of elements) { if (e.car === ' ') { if (mot.length) mots.push(mot); mot = []; } else mot.push(e); }
+  if (mot.length) mots.push(mot);
+  const faces = [];
+  for (const m of mots) {
+    const { cols } = colonnesTexte(m, police, avecAccent);
+    if (cols.length > N) {
+      const texte = m.map(e => (e.emoji ? e.emoji.car : e.car)).join('');
+      return { erreur: `« ${texte} » fait ${cols.length} colonnes : une face n'en a que ${N} (2 lettres au plus dans cette police). Choisissez « par lettre ».` };
+    }
+    faces.push(grilleCentree(cols));
+  }
+  return { faces };
+}
+/* Projection d'un volume (prisme droit) qui tourne autour de son axe. sommets : la section [x, z]
+ * (x vers la droite, z vers le spectateur) ; la face i va du sommet i au sommet i + 1, la face 0 est
+ * de face. faces[i] : ses colonnes, de gauche à droite (null : face noire). angle en radians,
+ * positif = vers la gauche. Projection orthogonale ; si le volume déborde de l'écran, il est réduit
+ * pour tenir dans les 16 colonnes. Une face est visible si elle se projette de gauche à droite.
+ * Une face vue de biais est plus étroite que ses colonnes : chaque colonne de la face est posée sur
+ * la colonne de LED où tombe son milieu (plusieurs peuvent tomber sur la même, on les superpose).
+ * Ainsi aucun trait n'est perdu pendant la rotation (la jambe d'un P, par exemple). Une face plus
+ * étroite qu'une demi-colonne de LED n'est pas dessinée (on la voit par la tranche). */
+function projeterVolume(sommets, faces, angle) {
+  const c = Math.cos(angle), s = Math.sin(angle), xs = sommets.map(([x, z]) => x * c - z * s);
+  const k = Math.min(1, (N / 2) / Math.max(...xs.map(Math.abs))), g = vide();
+  for (let i = 0; i < xs.length; i++) {
+    const a = xs[i], b = xs[(i + 1) % xs.length], contenu = faces[i];
+    if ((b - a) * k < 0.5 || !contenu) continue;            // face cachée (vue de dos), noire, ou vue par la tranche
+    for (let j = 0; j < contenu.length; j++) {
+      const milieu = a + (b - a) * (j + 0.5) / contenu.length, col = Math.floor(milieu * k + N / 2);
+      if (col < 0 || col >= N) continue;
+      for (let r = 0; r < N; r++) if (contenu[j][r]) g[r * N + col] = 1;
+    }
+  }
+  return g;
+}
+const RAC3 = Math.sqrt(3);
+const SECTIONS = {
+  cube: { sommets: [[-8, 8], [8, 8], [8, -8], [-8, -8]], pas: Math.PI / 2 },
+  prisme: { sommets: [[-8, 8 / RAC3], [8, 8 / RAC3], [0, -16 / RAC3]], pas: 2 * Math.PI / 3 },   // triangle équilatéral de côté 16
+};
+const sectionPave = profondeur => ({ sommets: [[-8, profondeur / 2], [8, profondeur / 2], [8, -profondeur / 2], [-8, -profondeur / 2]], pas: Math.PI / 2 });
+const BLOC = sectionPave(2).sommets;                       // « sur soi-même » : un bloc de 2 colonnes d'épaisseur
+/* Le profil d'une face (vue de côté) : une ligne est allumée si une LED de cette ligne l'est. */
+const profil = cols => { const p = new Uint8Array(N); for (const col of cols) for (let r = 0; r < N; r++) p[r] |= col[r]; return p; };
+/* Une suite de faces, de rotation en rotation : chaque face est tenue, puis le volume tourne d'un pas
+ * (vers la gauche : la face suivante vient de la droite). La face k est posée sur la face (±k mod n)
+ * du volume : sur le pavé, les faces larges et étroites alternent d'elles-mêmes. */
+function etapesTour(items, section, gauche, v) {
+  const n = section.sommets.length, out = [], R = v.parRotation;
+  const place = k => (((gauche ? k : -k) % n) + n) % n;
+  items.forEach((it, k) => {
+    if (k > 0) {
+      const faces = Array(n).fill(null); faces[place(k - 1)] = items[k - 1]; faces[place(k)] = it;
+      for (let j = 1; j < R; j++) out.push(etape(projeterVolume(section.sommets, faces, (gauche ? 1 : -1) * section.pas * (k - 1 + j / R))));
+    }
+    out.push(etape(grilleFace(it), v.parLettre));
+  });
+  return out;
+}
+/* « Sur soi-même » : chaque face est tenue, fait un tour complet (4 × parRotation images), est tenue
+ * à nouveau ; une image noire sépare deux faces. Le dos est la face vue de derrière (en miroir), ou
+ * la face elle-même (« dos lisible »). Un tour complet revient exactement à l'image de départ. */
+const facesBloc = (it, dos) => { const p = [profil(it)]; return [it, p, dos === 'miroir' ? it.slice().reverse() : it, p]; };
+function etapesSurSoi(items, gauche, v, dos) {
+  const T = 4 * v.parRotation, demi = Math.max(1, Math.round(v.parLettre / 2)), out = [];
+  items.forEach((it, k) => {
+    if (k > 0) out.push(etape(vide(), 1));
+    if (!it.some(col => col.some(x => x))) { out.push(etape(vide(), v.parLettre)); return; }      // espace
+    const faces = facesBloc(it, dos);
+    out.push(etape(grilleFace(it), demi));
+    for (let t = 1; t < T; t++) out.push(etape(projeterVolume(BLOC, faces, (gauche ? 1 : -1) * 2 * Math.PI * t / T)));
+    out.push(etape(grilleFace(it), demi));
+  });
+  return out;
+}
+/* Cylindre : la bande (le texte entier et un blanc de 6 colonnes) fait le tour d'un tambour. La
+ * colonne de la bande vue à l'abscisse x est celle de l'angle asin(x / R) + rotation : larges au
+ * centre (une LED par colonne de texte), comprimées vers les bords. Le rayon R est celui pour lequel
+ * la bande fait exactement le tour (au moins 8 : le tambour remplit l'écran). Un tour complet montre
+ * toutes les colonnes du texte ; une colonne de plus toutes les parColonne images. */
+function projeterCylindre(bande, angle) {
+  const M = bande.length, R = Math.max(N / 2, M / (2 * Math.PI)), g = vide();
+  for (let col = 0; col < N; col++) {
+    const x = col + 0.5 - N / 2;
+    if (Math.abs(x) >= R) continue;
+    const u = (Math.asin(x / R) + angle) / (2 * Math.PI) * M + 1e-9, j = ((Math.floor(u) % M) + M) % M;
+    for (let r = 0; r < N; r++) g[r * N + col] = bande[j][r];
+  }
+  return g;
+}
+function etapesCylindre(bande, gauche, v) {
+  const M = bande.length, R = Math.max(N / 2, M / (2 * Math.PI)), depart = Math.asin((N / 2 - 0.5) / R), out = [];
+  for (let t = 0; t < M; t++) out.push(etape(projeterCylindre(bande, depart + (gauche ? t : -t) * 2 * Math.PI / M), v.parColonne));
+  return out;
+}
+/* Les lettres empilées de haut en bas (chacune centrée), en lignes de 16 LED : pour le défilement
+ * vertical et le cylindre vertical. Deux lignes vides séparent deux lettres ; une espace vaut une
+ * demi-lettre. */
+function pileLettres(faces) {
+  let lo = N, hi = -1;
+  for (const g of faces) for (let i = 0; i < N * N; i++) if (g[i]) { lo = Math.min(lo, i / N | 0); hi = Math.max(hi, i / N | 0); }
+  if (hi < 0) return [];
+  lo = Math.max(0, lo - 1); hi = Math.min(N - 1, hi + 1);
+  const out = [];
+  for (const g of faces) {
+    if (!compte(g)) { out.push(...blancs(Math.ceil((hi - lo + 1) / 2))); continue; }
+    for (let r = lo; r <= hi; r++) out.push(g.slice(r * N, r * N + N));
+  }
+  return out;
+}
+function etapesVolume(elements, police, v, q) {
+  const vertical = axeDuSens(q.sens) === 'vertical', gauche = q.sens === 'gauche' || q.sens === 'haut';
+  const versRendu = g => colonnesDe(vertical ? transposer(g) : g), depuisRendu = g => (vertical ? transposer(g) : g);
+  const rendre = etapes => ({ etapes: etapes.map(e => etape(depuisRendu(e.grille), e.images)) });
+  if (q.forme === 'cylindre') {
+    const bande = vertical ? pileLettres(facesTexte(elements, police, false).faces) : colonnesTexte(elements, police).cols;
+    return rendre(etapesCylindre([...bande, ...blancs(6)], gauche, v));
+  }
+  if (q.forme === 'soi' && q.faces === 'phrase') {           // la phrase défile PENDANT que le bloc tourne
+    const { cols } = colonnesTexte(elements, police), bande = [...blancs(N), ...cols, ...blancs(N)], T = 4 * v.parRotation, out = [];
+    for (let t = 0; t < (bande.length - N + 1) * v.parColonne; t++) {
+      const faces = facesBloc(versRendu(grilleDepuisColonnes(bande, Math.floor(t / v.parColonne))), q.dos);
+      out.push(etape(projeterVolume(BLOC, faces, (gauche ? 1 : -1) * 2 * Math.PI * (t % T) / T)));
+    }
+    return rendre(out);
+  }
+  const f = facesTexte(elements, police, q.faces === 'mot');
+  if (f.erreur) return f;
+  const items = f.faces.map(versRendu);
+  if (q.forme === 'soi') return rendre(etapesSurSoi(items, gauche, v, q.dos));
+  if (q.forme !== 'pave') return rendre(etapesTour(items, SECTIONS[q.forme], gauche, v));
+  // pavé : la face étroite porte le repère (petite police), entre deux faces larges
+  const reps = versRendu(grilleCentree(colonnesTexte(elementsTexte(q.repere).elements, 'petit').cols));
+  let a = reps.findIndex(col => col.some(x => x)), b = reps.length - 1 - [...reps].reverse().findIndex(col => col.some(x => x));
+  if (a < 0) { a = 7; b = 8; }
+  const etroite = reps.slice(Math.max(0, a - 1), Math.min(N, b + 2)), suite = [];
+  items.forEach((it, k) => { if (k) suite.push(etroite); suite.push(it); });
+  return rendre(etapesTour(suite, sectionPave(etroite.length), gauche, v));
+}
+/* Défilement vertical : les lettres, empilées, montent du bas de l'écran et sortent par le haut. */
+function etapesVertical(elements, police, v) {
+  const bande = [...blancs(N), ...pileLettres(facesTexte(elements, police, false).faces), ...blancs(N)], out = [];
+  for (let p = 0; p <= bande.length - N; p++) out.push(etape(transposer(grilleDepuisColonnes(bande, p)), v.parColonne));
+  return { etapes: out };
+}
+/* Vague : le défilement, chaque colonne décalée d'une ligne (deux en petite police) vers le haut ou
+ * le bas selon une onde qui avance avec le temps. */
+function etapesVague(elements, police, v) {
+  const { cols } = colonnesTexte(elements, police), bande = [...blancs(N), ...cols, ...blancs(N)];
+  const A = police === 'petit' ? 2 : 1, out = [];
+  for (let t = 0; t < (bande.length - N + 1) * v.parColonne; t++) {
+    const d = Math.floor(t / v.parColonne), g = vide();
+    for (let c = 0; c < N; c++) {
+      const col = bande[d + c], dy = Math.round(A * Math.sin(2 * Math.PI * ((d + c) / 16 - t / 24)));
+      for (let r = 0; r < N; r++) if (col[r] && r + dy >= 0 && r + dy < N) g[(r + dy) * N + c] = 1;
+    }
+    out.push(etape(g));
+  }
+  return { etapes: out };
+}
+/* Machine à écrire (et chute) : les lettres arrivent une à une, de gauche à droite ; quand la suivante
+ * ne tient plus, le texte glisse vers la gauche pour lui laisser la place. Chute : chaque lettre tombe
+ * du haut de l'écran jusqu'à sa place (parRotation images). */
+function etapesSaisie(elements, police, v, tombe) {
+  const avecAccent = elements.some(e => e.car && LETTRES_ACCENTUEES[e.car]), cols = [], blocs = [];
+  elements.forEach((e, i) => {
+    const debut = cols.length; cols.push(...glypheColonnes(e, police, avecAccent));
+    blocs.push({ debut, fin: cols.length, espace: e.car === ' ' });
+    if (i < elements.length - 1) cols.push(...blancs(police === 'gras' ? 2 : 1));
+  });
+  const vue = (k, o, dy = 0) => {
+    const g = vide(), fin = k >= 0 ? blocs[k].fin : 0, debutK = k >= 0 ? blocs[k].debut : 0;
+    for (let c = 0; c < N; c++) {
+      const i = o + c; if (i >= fin) continue;
+      const decal = i >= debutK ? dy : 0;
+      for (let r = 0; r < N; r++) if (cols[i][r] && r + decal >= 0) g[(r + decal) * N + c] = 1;
+    }
+    return g;
+  };
+  const frappe = Math.max(1, Math.round(v.parLettre / 2)), out = [];
+  let o = 0;
+  blocs.forEach((b, k) => {
+    while (b.fin - o > N) { o++; out.push(etape(vue(k - 1, o), v.parColonne)); }
+    if (tombe && !b.espace) for (let j = 1; j < v.parRotation; j++) out.push(etape(vue(k, o, Math.round(-N + N * j / v.parRotation))));
+    out.push(etape(vue(k, o), frappe));
+  });
+  out.push(etape(vue(blocs.length - 1, o), v.parLettre));
+  return { etapes: out };
+}
+/* Deux lignes (petite police) : le premier mot en haut (lignes 1 à 7), la suite en bas (lignes 9 à 15).
+ * Une ligne qui tient dans l'écran reste centrée ; une ligne plus large défile, l'autre reste fixe. */
+function etapesDeuxLignes(elements, v) {
+  const i = elements.findIndex(e => e.car === ' ');
+  const lignes = (i < 0 ? [elements] : [elements.slice(0, i), elements.slice(i + 1)]).map(l => {
+    let a = 0, b = l.length; while (a < b && l[a].car === ' ') a++; while (b > a && l[b - 1].car === ' ') b--;
+    return l.slice(a, b);
+  }).filter(l => l.length);
+  const avecAccent = elements.some(e => e.car && LETTRES_ACCENTUEES[e.car]);
+  const cols = lignes.map(l => colonnesTexte(l, 'petit', avecAccent).cols), decalages = lignes.length > 1 ? [-4, 4] : [0];
+  const positions = Math.max(0, ...cols.map(c => (c.length > N ? c.length + N + 1 : 0)));
+  const image = p => {
+    const g = vide();
+    cols.forEach((c, k) => {
+      const bande = [...blancs(N), ...c, ...blancs(N)];
+      const l = c.length > N ? grilleDepuisColonnes(bande, Math.min(p, bande.length - N)) : grilleCentree(c);
+      for (let r = 0; r < N; r++) { const rr = r + decalages[k]; if (rr >= 0 && rr < N) for (let x = 0; x < N; x++) if (l[r * N + x]) g[rr * N + x] = 1; }
+    });
+    return g;
+  };
+  if (!positions) return { etapes: [etape(image(0), 4 * v.parLettre)] };
+  return { etapes: Array.from({ length: positions }, (_, p) => etape(image(p), v.parColonne)) };
+}
+
 /* Étapes d'un texte. Sa durée découle de sa longueur et de la vitesse : elle ne se choisit pas.
  * Exemple : « PHARMACIE » en défilement normal = 70 positions × 2 images = 140 images = 4,48 s. */
 const IMAGES_ENTREE_LETTRE = 6;                 // durée de l'effet d'entrée de chaque lettre
-function etapesTexte(texte, police = 'normal', effet = 'defilement', vitesse = 'normale', entreeLettre = null) {
+function etapesTexte(texte, police = 'normal', effet = 'defilement', vitesse = 'normale', entreeLettre = null, reglages = {}) {
   const v = VITESSES_TEXTE[vitesse];
   if (!v) throw new Error(`Vitesse de texte inconnue : ${vitesse}`);
   if (!EFFETS_TEXTE[effet]) throw new Error(`Effet de texte inconnu : ${effet}`);
@@ -2643,6 +3130,14 @@ function etapesTexte(texte, police = 'normal', effet = 'defilement', vitesse = '
     const blancs = () => Array.from({ length: N }, () => new Uint8Array(N));
     const bande = [...blancs(), ...cols, ...blancs()];          // entre par la droite, sort par la gauche
     for (let d = 0; d <= bande.length - N; d++) etapes.push(etape(grilleDepuisColonnes(bande, d), v.parColonne));
+  } else if (elements.length && effet !== 'lettres' && effet !== 'lettresTracees') {   // animations C4a
+    const r = effet === 'volume' ? etapesVolume(elements, police, v, parametresTexte(effet, reglages))
+      : effet === 'vertical' ? etapesVertical(elements, police, v)
+        : effet === 'vague' ? etapesVague(elements, police, v)
+          : effet === 'deuxLignes' ? etapesDeuxLignes(elements, v)
+            : etapesSaisie(elements, police, v, effet === 'chute');
+    if (r.erreur) return { etapes: [], inconnus, elements: elements.length, erreur: r.erreur };
+    etapes.push(...r.etapes);
   } else if (elements.length) {
     const { avecAccent } = colonnesTexte(elements, police);
     for (const e of elements) {
@@ -2675,7 +3170,10 @@ const PharmaLED = {
   // visuels : image, texte, émojis
   OPTIONS_ANALYSE, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
   // effets et durées
-  EFFETS, EFFETS_REPETES, effetsPourRole, imagesEffet, imagesSortie, modeSortie, sansEffetVisible, minimumEffet, parametresEffet, QUARTS_HORAIRE, quartsDe,
+  EFFETS, EFFETS_REPETES, effetsPourRole, imagesEffet, imagesSortie, modeSortie, sansEffetVisible, minimumEffet, defautEffet, parametresEffet, QUARTS_HORAIRE, quartsDe,
+  placer, transposer, normaliserVerso, refusVerso, grilleVerso, visuelVerso, imagesDefilementVerso,
+  FORMES_VOLUME, AIDES_FORMES, AXES_VOLUME, SENS_VOLUME, SENS_PAR_AXE, axeDuSens, FACES_VOLUME, DOS_VOLUME, AIDES_TEXTE, parametresTexte,
+  projeterVolume, projeterCylindre, grilleCentree, pictogrammesDe,
   tournerQuart, tournerGrille, retournerGrille, aminci, partiesScene, minimumMotif,
   MODES_CALQUE, HAUTEURS_CALQUE, MOTIF_SOUS_CALQUE, imagesCalque, combinerCalque, economieCalque, FORMATS_LUS, EFFETS_TEXTE, VITESSES_TEXTE, etapesTexte, deplier,
   imagesDepuisSecondes, secondesDepuisImages, formaterSecondes,
@@ -2688,7 +3186,7 @@ const PharmaLED = {
 };
 if (typeof module !== 'undefined') module.exports = PharmaLED;
 </script>
-<script>const DEFAUTS = {"exemples":[{"description":"Apparition, 3 clignotements, puis la croix fixe.","nom":"Croix de pharmacie","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":40},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"clignotement","parametres":{"fois":3},"images":48},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":168}]},{"description":"La croix se monte quart par quart, puis \u00ab PHARMACIE DE GARDE \u00bb d\u00e9file en d\u00e9coupe.","nom":"Pharmacie de garde","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"cumulatif"},"images":16},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"PHARMACIE DE GARDE","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}}]},{"description":"Rideau sur la croix, \u00ab OUVERT 24H/24 \u00bb en d\u00e9coupe, puis le n\u00e9gatif clignote.","nom":"Ouvert 24h/24","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rideau","parametres":{},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"OUVERT 24H/24","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"negatif","parametres":{},"images":48}]},{"description":"La croix s'allume en spirale, \u00ab DE NUIT \u00bb d\u00e9file, puis un visage endormi s'efface.","nom":"Nuit","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"spirale","parametres":{"sens":"centre"},"images":40},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"DE NUIT","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Visage endormi","grille":"07e0181820744022407280019c398001800180018181418240022004181807e0"},"effet":"dissolution","parametres":{},"images":104,"sortie":{"effet":"dissolution","parametres":{}}}]},{"description":"Les nouveaux effets encha\u00een\u00e9s en 8,19 s : quarts, tourniquet, n\u00e9gatif, rotation, retournement, rideau, zoom, pluie, dissolution, spirale.","nom":"D\u00e9monstration","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"cumulatif"},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"tourniquet"},"images":32},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"negatif","parametres":{},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rotation","parametres":{"mode":"continu","tours":1},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"retournement","parametres":{},"images":48,"sortie":{"effet":"rideau","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"zoom","parametres":{},"images":48,"sortie":{"effet":"pluie","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"dissolution","parametres":{},"images":56,"sortie":{"effet":"spirale","parametres":{"sens":"centre"}}}]},{"description":"Le texte d\u00e9file, puis la croix s'allume.","nom":"Texte puis croix","fin":"boucler","scenes":[{"visuel":{"type":"texte","texte":"PHARMACIE DE GARDE","police":"normal"},"effet":"defilement","parametres":{"vitesse":"normale"},"images":240},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":16}]},{"description":"Le serpent s'enroule autour du b\u00e2ton, puis clignote.","nom":"Serpent et b\u00e2ton","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Serpent et b\u00e2ton","images":[["0000000000000000000000000000000000000000000000000000000000000180",1],["0000000000000000000000000000000000000000000000000000000001800180",1],["0000000000000000000000000000000000000000000000000000018001800180",1],["0000000000000000000000000000000000000000000000000180018001800180",1],["0000000000000000000000000000000000000000000001800180018001800180",1],["0000000000000000000000000000000000000000018001800180018001800180",1],["0000000000000000000000000000000000000180018001800180018001800180",1],["0000000000000000000000000000000001800180018001800180018001800180",1],["0000000000000000000000000000018001800180018001800180018001800180",1],["0000000000000000000000000180018001800180018001800180018001800180",1],["0000000000000000000001800180018001800180018001800180018001800180",1],["0000000000000000018001800180018001800180018001800180018001800180",1],["0000000000000180018001800180018001800180018001800180018001800180",1],["0000000001800180018001800180018001800180018001800180018001800180",1],["000003c001800180018001800180018001800180018001800180018001800180",1],["018003c001800180018001800180018001800180018001800180018001800180",5],["018003c001800180018001800180018001800180018001800180018001800184",3],["018003c00180018001800180018001800180018001800180018001800180018c",3],["018003c00180018001800180018001800180018001800180018001800180019c",3],["018003c0018001800180018001800180018001800180018001800180018001bc",3],["018003c001800180018001800180018001800180018001800180018001c001bc",9],["018003c001800180018001800180018001800180018001800180018003c001bc",3],["018003c001800180018001800180018001800180018001800180058003c001bc",3],["018003c0018001800180018001800180018001800180018001800d8003c001bc",3],["018003c0018001800180018001800180018001800180018011800d8003c001bc",3],["018003c0018001800180018001800180018001800180118011800d8003c001bc",3],["018003c0018001800180018001800180018001800980118011800d8003c001bc",3],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",15],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",9],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",11],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",1],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",5],["018003c0018001800180018001800180018001800980118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018001800d8003c001bc",1],["018003c001800180018001800180018001800180018001800180058003c001bc",1],["018003c001800180018001800180018001800180018001800180018003c001bc",1],["018003c001800180018001800180018001800180018001800180018001c001bc",3],["018003c0018001800180018001800180018001800180018001800180018001bc",1],["018003c00180018001800180018001800180018001800180018001800180019c",1],["018003c00180018001800180018001800180018001800180018001800180018c",1],["018003c001800180018001800180018001800180018001800180018001800184",1],["018003c001800180018001800180018001800180018001800180018001800180",6]]},"effet":"images","parametres":{},"images":256}]},{"description":"Le texte d\u00e9file en d\u00e9coupe sur la croix qui \u00e9clot.","nom":"Croix et texte","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"eclosion","parametres":{},"images":32,"calque":{"texte":"PHARMACIE DE GARDE","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":16}]},{"description":"La croix valid\u00e9e dans Proteus, image par image.","nom":"Croix de r\u00e9f\u00e9rence","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Croix anim\u00e9e","images":[["0000000000000000000000000000018001800000000000000000000000000000",2],["00000000000000000000000003c003c003c003c0000000000000000000000000",2],["0000000000000000000007e007e007e007e007e007e000000000000000000000",2],["000000000000000007e00ff00ff00ff00ff00ff00ff007e00000000000000000",2],["00000000000007e007e01ff81ff81ff81ff81ff81ff807e007e0000000000000",2],["0000000007e007e007e03ffc3ffc3ffc3ffc3ffc3ffc07e007e007e000000000",2],["000007e007e007e007e07ffe7ffe7ffe7ffe7ffe7ffe07e007e007e007e00000",2],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",14],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["07e00420042004200420f81f8001800180018001f81f042004200420042007e0",9],["07e00420042004200420f81f8001800180018001f81f04200420042007e007e0",1],["07e00420042004200420f81f8001800180018001f81f0420042007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f042007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f07e007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001ffff07e007e007e007e007e0",1],["07e00420042004200420f81f800180018001ffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f80018001ffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f8001ffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81fffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e004200420042007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e0042007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",60]]},"effet":"images","parametres":{},"images":128}]},{"description":"\u00c9cran plein, quarts et moiti\u00e9s, pour v\u00e9rifier les matrices.","nom":"Mire de calibration","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Mire","images":[["ffff80008000a0308000800080008000800080008000b83c8000800080008000",16],["ff00ff00ff00ff00ff00ff00ff00ff0000000000000000000000000000000000",8],["00ff00ff00ff00ff00ff00ff00ff00ff00000000000000000000000000000000",8],["00000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff00",8],["0000000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff",8],["ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",16]]},"effet":"images","parametres":{},"images":64}]}]};</script>
+<script>const DEFAUTS = {"exemples":[{"description":"Apparition, 3 clignotements, puis la croix fixe.","nom":"Croix de pharmacie","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":40},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"clignotement","parametres":{"fois":3},"images":48},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":168}]},{"description":"La croix se monte quart par quart, puis \u00ab PHARMACIE DE GARDE \u00bb d\u00e9file en d\u00e9coupe.","nom":"Pharmacie de garde","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"cumulatif"},"images":16},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"PHARMACIE DE GARDE","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}}]},{"description":"Rideau sur la croix, \u00ab OUVERT 24H/24 \u00bb en d\u00e9coupe, puis le n\u00e9gatif clignote.","nom":"Ouvert 24h/24","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rideau","parametres":{},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"OUVERT 24H/24","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"negatif","parametres":{},"images":48}]},{"description":"La croix s'allume en spirale, \u00ab DE NUIT \u00bb d\u00e9file, puis la lune appara\u00eet et s'efface.","nom":"Nuit","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"spirale","parametres":{"sens":"centre"},"images":40},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"DE NUIT","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Lune","grille":"000007801f003e003c007c007c007c007c007e007f003f803ffc1ff807e00000"},"effet":"dissolution","parametres":{},"images":104,"sortie":{"effet":"dissolution","parametres":{}}}]},{"description":"Les nouveaux effets encha\u00een\u00e9s en 8,19 s : quarts, tourniquet, n\u00e9gatif, rotation, retournement, rideau, zoom, pluie, dissolution, spirale.","nom":"D\u00e9monstration","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"cumulatif"},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"tourniquet"},"images":32},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"negatif","parametres":{},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rotation","parametres":{"mode":"continu","tours":1},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"retournement","parametres":{},"images":48,"sortie":{"effet":"rideau","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"zoom","parametres":{},"images":48,"sortie":{"effet":"pluie","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"dissolution","parametres":{},"images":56,"sortie":{"effet":"spirale","parametres":{"sens":"centre"}}}]},{"description":"Le texte d\u00e9file, puis la croix s'allume.","nom":"Texte puis croix","fin":"boucler","scenes":[{"visuel":{"type":"texte","texte":"PHARMACIE DE GARDE","police":"normal"},"effet":"defilement","parametres":{"vitesse":"normale"},"images":240},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":16}]},{"description":"Le serpent s'enroule autour du b\u00e2ton, puis clignote.","nom":"Serpent et b\u00e2ton","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Serpent et b\u00e2ton","images":[["0000000000000000000000000000000000000000000000000000000000000180",1],["0000000000000000000000000000000000000000000000000000000001800180",1],["0000000000000000000000000000000000000000000000000000018001800180",1],["0000000000000000000000000000000000000000000000000180018001800180",1],["0000000000000000000000000000000000000000000001800180018001800180",1],["0000000000000000000000000000000000000000018001800180018001800180",1],["0000000000000000000000000000000000000180018001800180018001800180",1],["0000000000000000000000000000000001800180018001800180018001800180",1],["0000000000000000000000000000018001800180018001800180018001800180",1],["0000000000000000000000000180018001800180018001800180018001800180",1],["0000000000000000000001800180018001800180018001800180018001800180",1],["0000000000000000018001800180018001800180018001800180018001800180",1],["0000000000000180018001800180018001800180018001800180018001800180",1],["0000000001800180018001800180018001800180018001800180018001800180",1],["000003c001800180018001800180018001800180018001800180018001800180",1],["018003c001800180018001800180018001800180018001800180018001800180",5],["018003c001800180018001800180018001800180018001800180018001800184",3],["018003c00180018001800180018001800180018001800180018001800180018c",3],["018003c00180018001800180018001800180018001800180018001800180019c",3],["018003c0018001800180018001800180018001800180018001800180018001bc",3],["018003c001800180018001800180018001800180018001800180018001c001bc",9],["018003c001800180018001800180018001800180018001800180018003c001bc",3],["018003c001800180018001800180018001800180018001800180058003c001bc",3],["018003c0018001800180018001800180018001800180018001800d8003c001bc",3],["018003c0018001800180018001800180018001800180018011800d8003c001bc",3],["018003c0018001800180018001800180018001800180118011800d8003c001bc",3],["018003c0018001800180018001800180018001800980118011800d8003c001bc",3],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",15],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",9],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",11],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",1],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",5],["018003c0018001800180018001800180018001800980118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018001800d8003c001bc",1],["018003c001800180018001800180018001800180018001800180058003c001bc",1],["018003c001800180018001800180018001800180018001800180018003c001bc",1],["018003c001800180018001800180018001800180018001800180018001c001bc",3],["018003c0018001800180018001800180018001800180018001800180018001bc",1],["018003c00180018001800180018001800180018001800180018001800180019c",1],["018003c00180018001800180018001800180018001800180018001800180018c",1],["018003c001800180018001800180018001800180018001800180018001800184",1],["018003c001800180018001800180018001800180018001800180018001800180",6]]},"effet":"images","parametres":{},"images":256}]},{"description":"Le texte d\u00e9file en d\u00e9coupe sur la croix qui \u00e9clot.","nom":"Croix et texte","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"eclosion","parametres":{},"images":32,"calque":{"texte":"PHARMACIE DE GARDE","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":16}]},{"description":"La croix valid\u00e9e dans Proteus, image par image.","nom":"Croix de r\u00e9f\u00e9rence","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Croix anim\u00e9e","images":[["0000000000000000000000000000018001800000000000000000000000000000",2],["00000000000000000000000003c003c003c003c0000000000000000000000000",2],["0000000000000000000007e007e007e007e007e007e000000000000000000000",2],["000000000000000007e00ff00ff00ff00ff00ff00ff007e00000000000000000",2],["00000000000007e007e01ff81ff81ff81ff81ff81ff807e007e0000000000000",2],["0000000007e007e007e03ffc3ffc3ffc3ffc3ffc3ffc07e007e007e000000000",2],["000007e007e007e007e07ffe7ffe7ffe7ffe7ffe7ffe07e007e007e007e00000",2],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",14],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["07e00420042004200420f81f8001800180018001f81f042004200420042007e0",9],["07e00420042004200420f81f8001800180018001f81f04200420042007e007e0",1],["07e00420042004200420f81f8001800180018001f81f0420042007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f042007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f07e007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001ffff07e007e007e007e007e0",1],["07e00420042004200420f81f800180018001ffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f80018001ffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f8001ffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81fffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e004200420042007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e0042007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",60]]},"effet":"images","parametres":{},"images":128}]},{"description":"\u00c9cran plein, quarts et moiti\u00e9s, pour v\u00e9rifier les matrices.","nom":"Mire de calibration","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Mire","images":[["ffff80008000a0308000800080008000800080008000b83c8000800080008000",16],["ff00ff00ff00ff00ff00ff00ff00ff0000000000000000000000000000000000",8],["00ff00ff00ff00ff00ff00ff00ff00ff00000000000000000000000000000000",8],["00000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff00",8],["0000000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff",8],["ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",16]]},"effet":"images","parametres":{},"images":64}]},{"nom":"La croix voyageuse","description":"La croix appara\u00eet puis s'efface, saute d'un coin \u00e0 l'autre, puis quatre petites croix se rejoignent.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":64,"sortie":{"effet":"disparition","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"saut","parametres":{},"images":64},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rassemblement","parametres":{},"images":48},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":80}]},{"nom":"Ambulance","description":"L'ambulance traverse, le gyrophare clignote par moiti\u00e9s, puis \u00ab URGENCES \u00bb d\u00e9file sur l'\u00e9toile.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Ambulance","grille":"000000000000003003ff03cf0f03270347cf7fff7fff7fff1c1c1c1c00000000"},"effet":"defilement","parametres":{"mode":"traverse"},"images":64},{"visuel":{"type":"motif","nom":"Gyrophare","grille":"0180018020041008000003c007e0cff30ff00ff00ff03ffc3ffc000000000000"},"effet":"quarts","parametres":{"mode":"moities"},"images":64},{"visuel":{"type":"motif","nom":"\u00c9toile \u00e0 six branches","grille":"03c003c003c063c67bde3ffc0ff00ff00ff00ff03ffc7bde63c603c003c003c0"},"effet":"fixe","parametres":{},"images":128,"calque":{"texte":"URGENCES","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}}]},{"nom":"Battement de c\u0153ur","description":"L'\u00e9lectrocardiogramme d\u00e9file en boucle, puis le c\u0153ur bat.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"\u00c9lectrocardiogramme","grille":"0000000001000100010001000100030c3292cee106c002c00080008000000000"},"effet":"defilement","parametres":{"mode":"boucle"},"images":128},{"visuel":{"type":"motif","nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"},"effet":"battement","parametres":{},"images":128}]},{"nom":"Recto verso","description":"La croix se retourne sur le caduc\u00e9e, qui se retourne sur \u00ab PHARMACIE \u00bb, qui d\u00e9file.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":86,"sortie":{"effet":"retourner","parametres":{"sens":"horizontal","verso":{"nom":"Caduc\u00e9e","grille":"018003c0318079803f8001f00198019801f00f80198019800f8001f001900180"},"defiler":false,"vitesse":"normale"}}},{"visuel":{"type":"motif","nom":"Caduc\u00e9e","grille":"018003c0318079803f8001f00198019801f00f80198019800f8001f001900180"},"effet":"fixe","parametres":{},"images":170,"sortie":{"effet":"retourner","parametres":{"sens":"horizontal","verso":{"nom":"Texte \u00ab PHARMACIE \u00bb","texte":"PHARMACIE","police":"normal"},"defiler":true,"vitesse":"normale"}}}]},{"nom":"Volume","description":"\u00ab PHARMACIE \u00bb sur un cube qui tourne vers le haut, \u00ab DE GARDE \u00bb sur un cylindre, puis la croix.","fin":"boucler","scenes":[{"visuel":{"type":"texte","texte":"PHARMACIE","police":"normal"},"effet":"volume","parametres":{"vitesse":"rapide","forme":"cube","sens":"haut","faces":"lettre","dos":"miroir","repere":"+"},"images":96},{"visuel":{"type":"texte","texte":"DE GARDE","police":"normal"},"effet":"volume","parametres":{"vitesse":"normale","forme":"cylindre","sens":"gauche","faces":"lettre","dos":"miroir","repere":"+"},"images":102},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":58}]}],"pictogrammes":[{"categorie":"Pharmacie","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},{"categorie":"Pharmacie","nom":"Croix en contour","grille":"07e00420042004200420fc3f8001800180018001fc3f042004200420042007e0"},{"categorie":"Pharmacie","nom":"Caduc\u00e9e","grille":"018003c0318079803f8001f00198019801f00f80198019800f8001f001900180"},{"categorie":"Pharmacie","nom":"G\u00e9lule","grille":"00000000000000000ff03f8c7f827f827f827f823f8c0ff00000000000000000"},{"categorie":"Pharmacie","nom":"Comprim\u00e9","grille":"000007e018182004400240028001ffffffff8001400240022004181807e00000"},{"categorie":"Pharmacie","nom":"Flacon","grille":"000007e007e003c003c00ff01ff81ff81e781e78181818181e781e781ff80ff0"},{"categorie":"Pharmacie","nom":"Seringue","grille":"0ff00180018001803ffc07e0042007200420072007e007e003c0018001800180"},{"categorie":"Pharmacie","nom":"Thermom\u00e8tre","grille":"03c00420042c0420042c042005ac05a005ac05a005a007e00ff00ff00ff007e0"},{"categorie":"Urgences","nom":"\u00c9toile \u00e0 six branches","grille":"03c003c003c063c67bde3ffc0ff00ff00ff00ff03ffc7bde63c603c003c003c0"},{"categorie":"Urgences","nom":"Ambulance","grille":"000000000000003003ff03cf0f03270347cf7fff7fff7fff1c1c1c1c00000000"},{"categorie":"Urgences","nom":"Gyrophare","grille":"0180018020041008000003c007e0cff30ff00ff00ff03ffc3ffc000000000000"},{"categorie":"Urgences","nom":"\u00c9lectrocardiogramme","grille":"0000000001000100010001000100030c3292cee106c002c00080008000000000"},{"categorie":"Informations","nom":"Lune","grille":"000007801f003e003c007c007c007c007c007e007f003f803ffc1ff807e00000"},{"categorie":"Informations","nom":"Soleil","grille":"01800180300c381c13c807e00ff0cff3cff30ff007e013c8381c300c01800180"},{"categorie":"Informations","nom":"Horloge","grille":"07e018182004418241828181818181f181f180018001400240022004181807e0"},{"categorie":"Informations","nom":"24","grille":"0000000000003c0c661c063c066c0c6c187e307e600c600c7e0c7e0c00000000"},{"categorie":"Divers","nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"},{"categorie":"Divers","nom":"Cloche","grille":"0000018003c007e00ff00ff00ff01ff81ff83ffc7ffeffff000003c001800000"}]};</script>
 <script>/* PharmaLED Studio - interface */
 'use strict';
 (() => {
@@ -2707,17 +3205,17 @@ const T = (() => {
     return out;
   };
   const deplierFrames = frames => { const out = []; frames.forEach(f => { for (let k = 0; k < f.rep; k++) out.push(f.px); }); return out; };
-  const ANIMATIONS = Object.fromEntries(Object.entries(P.EFFETS).map(([k, e]) => [k, e.nom]));
-  const genererAnimation = (g, effet) => versFrames(P.imagesEffet(g, effet, P.EFFETS[effet].defaut));
+  const ANIMATIONS = Object.fromEntries(Object.entries(P.EFFETS).filter(([k]) => k !== 'retourner').map(([k, e]) => [k, e.nom]));   // « Retourner vers… » : en sortie seulement
+  const genererAnimation = (g, effet) => versFrames(P.imagesEffet(g, effet, P.defautEffet(effet)));
   function animationTexte(texte, o) {
-    const r = P.etapesTexte(texte, o.police, o.effet, o.vitesse, o.entree || null);
+    const r = P.etapesTexte(texte, o.police, o.effet, o.vitesse, o.entree || null, o.reglages || {});
     const frames = r.etapes.map(e => ({ px: e.grille, rep: e.images }));
     const images = frames.reduce((s, f) => s + f.rep, 0);
-    return { frames, images, inconnus: r.inconnus, elements: r.elements, trop: images > P.IMAGES_MAX };
+    return { frames, images, inconnus: r.inconnus, elements: r.elements, trop: images > P.IMAGES_MAX, erreur: r.erreur || null };
   }
   function enchainerAnimations(grilles, effet, maintien) {
     const images = [];
-    grilles.forEach(g => images.push(...P.imagesEffet(g, effet, P.EFFETS[effet].defaut), ...P.imagesEffet(g, 'fixe', maintien)));
+    grilles.forEach(g => images.push(...P.imagesEffet(g, effet, P.defautEffet(effet)), ...P.imagesEffet(g, 'fixe', maintien)));
     return { frames: versFrames(images), images: images.length, trop: images.length > P.IMAGES_MAX };
   }
   const exemples = P.scenariosExemples(DEFAUTS);      // scénarios d'exemple (src/defauts.json)
@@ -2880,10 +3378,16 @@ function imageRepresentative(images) {
 const FINS_COURTES = { tenir: 'Garder', noir: 'Noir', boucler: 'Boucler', etirer: 'Étirer', ajuster: 'Ajuster' };
 const COULEURS_SCENES = ['#2e9e5b', '#3a7bd5', '#8a5cc7', '#1f9aa6', '#b07a1f', '#c2577a'];
 const couleurScene = i => COULEURS_SCENES[i % COULEURS_SCENES.length];
+/* Noms courts des animations de texte, pour la liste étroite d'une scène (la forme du volume a sa
+ * propre liste) ; l'étape Créer garde les noms complets. */
+const TEXTE_COURT = { defilement: 'Défilement', lettresTracees: 'Lettres tracées', volume: 'Volume', vertical: 'Défilement vertical', chute: 'Chute', deuxLignes: 'Deux lignes' };
 const nomScene = s => (s.visuel.type === 'texte' ? `« ${s.visuel.texte} »` : s.visuel.nom);
 const nomEffet = s => (s.visuel.type === 'motif'
   ? nomEffetDe(s.effet, s.parametres) + (s.sortie ? `, puis ${nomEffetDe(s.sortie.effet, s.sortie.parametres)}` : '') + (s.calque ? ', avec texte en calque' : '')
-  : s.visuel.type === 'texte' ? P.EFFETS_TEXTE[s.effet] : 'Images personnalisées');
+  : s.visuel.type === 'texte' ? nomTexte(s.effet, s.parametres) : 'Images personnalisées');
+/* « Volume (cube, vers la gauche) », ou le nom de l'animation de texte. */
+const nomTexte = (effet, p = {}) => (effet === 'volume'
+  ? `Volume (${P.FORMES_VOLUME[P.parametresTexte(effet, p).forme].toLowerCase()}, ${P.SENS_VOLUME[P.parametresTexte(effet, p).sens].toLowerCase()})` : P.EFFETS_TEXTE[effet]);
 /* Pour chaque image du compteur : la scène qui la produit (-1 : écran noir) et si c'est du
  * remplissage (images ajoutées par la fin du scénario). Calculé sur le scénario réellement joué
  * (après « Étirer » ou « Ajuster pour boucler »). */
@@ -3099,17 +3603,32 @@ function afficherMesVisuels() {
     z.appendChild(bloc);
   });
 }
+/* Prend un motif déjà prêt (Mes visuels, pictogramme) comme visuel de la prochaine scène : pas d'analyse. */
+function prendreVisuel(nom, grille, origine) {
+  clearTimeout(minuterieAnalyse);                  // une analyse en attente ne doit pas remplacer ce visuel
+  etat.image = { nom, repris: true };
+  etat.resultat = { grille: P.copie(grille), leds: P.compte(grille), fidelite: null };
+  $('genererAnim').disabled = false;
+  const phrase = `${origine} : ${etat.resultat.leds} LED allumées. Choisissez un effet, puis « Ajouter au scénario ».`;
+  $('constat').textContent = phrase; $('constatPicto').textContent = phrase;
+  demarrerApercu();
+}
 function reprendreVisuel(i) {
   const v = mesVisuels()[i]; if (!v) return;
   if (etat.onglet !== 'image') changerOnglet('image');
-  clearTimeout(minuterieAnalyse);                  // une analyse en attente ne doit pas remplacer le visuel repris
-  const grille = P.depuisHex(v.grille);
-  etat.image = { nom: v.nom, repris: true };
-  etat.resultat = { grille, leds: P.compte(grille), fidelite: null };
-  $('genererAnim').disabled = false;
-  $('constat').textContent = `Visuel « ${v.nom} » repris de Mes visuels : ${etat.resultat.leds} LED allumées. Choisissez un effet, puis « Ajouter au scénario ».`;
-  demarrerApercu();
+  prendreVisuel(v.nom, P.depuisHex(v.grille), `Visuel « ${v.nom} » repris de Mes visuels`);
   toast(`Visuel « ${v.nom} » repris : choisissez un effet, puis « Ajouter au scénario »`);
+}
+/* Onglet Pictogrammes : un clic prend le pictogramme comme visuel. */
+etat.pictoChoisi = null;
+function afficherPictos() { remplirPictos($('galeriePictos'), prendrePicto, p => p.nom === etat.pictoChoisi); }
+function prendrePicto(p) {
+  if (typeof p === 'string') p = PICTOS.find(x => x.nom === p);
+  if (!p) return;
+  etat.pictoChoisi = p.nom;
+  prendreVisuel(p.nom, p.grille, `Pictogramme « ${p.nom} »`);
+  afficherPictos();
+  toast(`Pictogramme « ${p.nom} » choisi : choisissez un effet, puis « Ajouter au scénario »`);
 }
 function retirerVisuel(i) {
   const liste = mesVisuels(), v = liste[i]; if (!v) return false;
@@ -3141,21 +3660,25 @@ function afficherScenes() {
       <div class="scene-duree"></div>
       <div class="scene-actions"><button type="button" data-a="monter" title="Monter" aria-label="Monter la scène">${icone('haut')}</button><button type="button" data-a="descendre" title="Descendre" aria-label="Descendre la scène">${icone('bas')}</button><button type="button" data-a="supprimer" title="Supprimer" aria-label="Supprimer la scène">${icone('fermer')}</button></div>`;
     li.querySelector('.scene-nom').textContent = `${i + 1}. ${nomScene(s)}`;
-    dessinerMiniature(li.querySelector('canvas'), imageRepresentative(imgs));
+    const versAutre = s.visuel.type === 'motif' && s.sortie && s.sortie.effet === 'retourner';   // la sortie montre un autre visuel
+    dessinerMiniature(li.querySelector('canvas'), versAutre ? s.visuel.grille : imageRepresentative(imgs));
     const reglages = li.querySelector('.scene-reglages'), zoneDuree = li.querySelector('.scene-duree');
     const ajouterChoix = (options, valeur, libelle, change) => {
       const sel = document.createElement('select'); sel.setAttribute('aria-label', libelle);
       for (const [v, t] of options) sel.add(new Option(t, v));
-      sel.value = valeur; sel.onchange = () => modifierScene(i, sc => change(sc, sel.value)); reglages.appendChild(sel);
+      sel.value = valeur; sel.onchange = () => (s.visuel.type === 'texte' ? changerTexte : modifierScene)(i, sc => change(sc, sel.value)); reglages.appendChild(sel);
     };
     if (s.visuel.type === 'motif') {
-      const bouton = (texte, titre, action) => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-effet';
+      const bouton = (texte, titre, action, classe = 'btn btn-effet') => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = classe;
         b.title = titre; b.textContent = texte; b.onclick = action; reglages.appendChild(b);
       };
       bouton(`Entrée : ${nomEffetDe(s.effet, s.parametres)}`, 'Changer l\'effet d\'entrée', () => ouvrirEffetsScene(i, 'entree'));
       bouton(`Sortie : ${s.sortie ? nomEffetDe(s.sortie.effet, s.sortie.parametres) : 'aucune'}`, 'Changer l\'effet de sortie', () => ouvrirEffetsScene(i, 'sortie'));
       bouton(s.calque ? `Texte en calque : « ${s.calque.texte} »` : '+ Texte en calque', 'Un texte qui défile par-dessus le motif, sans durée en plus', () => basculerCalque(i));
+      if (s.sortie && s.sortie.effet === 'retourner' && !P.imagesDefilementVerso(s.sortie.parametres).length)
+        bouton('Continuer sur le verso', 'Ajoute après cette scène une scène qui commence directement sur le verso, sans effet d\'entrée', () => continuerSurVerso(i), 'btn tertiaire');
+      bouton('Garder ce visuel', 'Ajoute ce motif à Mes visuels (étape Créer)', () => garderVisuelScene(i), 'btn tertiaire');
       if (s.sortie && !s.calque) {
         const pa = P.partiesScene(s), small = document.createElement('small'); small.className = 'parties';
         small.textContent = `entrée ${sec(pa.entree)} s, tenue ${sec(pa.tenue)} s, sortie ${sec(pa.sortie)} s`;
@@ -3174,7 +3697,15 @@ function afficherScenes() {
       }
       if (etat.calqueOuvert === i) li.appendChild(panneauCalque(s, i));
     } else if (s.visuel.type === 'texte') {
-      ajouterChoix(Object.entries(P.EFFETS_TEXTE), s.effet, 'Effet du texte', (sc, v) => { sc.effet = v; });
+      ajouterChoix(Object.keys(P.EFFETS_TEXTE).map(k => [k, TEXTE_COURT[k] || P.EFFETS_TEXTE[k]]), s.effet, 'Effet du texte',
+        (sc, v) => { sc.effet = v; sc.parametres = parametresTexteScene(v, sc.parametres); });
+      if (s.effet === 'volume') {                  // forme, sens, contenu des faces, dos
+        const q = P.parametresTexte('volume', s.parametres), volume = (cle, v) => sc => { sc.parametres = Object.assign({}, sc.parametres, { [cle]: v }); };
+        ajouterChoix(Object.entries(P.FORMES_VOLUME), q.forme, 'Forme du volume', (sc, v) => volume('forme', v)(sc));
+        ajouterChoix(Object.entries(P.SENS_VOLUME), q.sens, 'Sens de rotation (le sens donne l\'axe)', (sc, v) => volume('sens', v)(sc));
+        if (q.forme !== 'cylindre') ajouterChoix(Object.entries(P.FACES_VOLUME).filter(([k]) => k !== 'phrase' || q.forme === 'soi'), q.faces, 'Contenu des faces', (sc, v) => volume('faces', v)(sc));
+        if (q.forme === 'soi') ajouterChoix(Object.entries(P.DOS_VOLUME), q.dos, 'Dos du bloc', (sc, v) => volume('dos', v)(sc));
+      }
       ajouterChoix(Object.entries(P.VITESSES_TEXTE).map(([k, v]) => [k, v.nom]), s.parametres.vitesse, 'Vitesse', (sc, v) => { sc.parametres = Object.assign({}, sc.parametres, { vitesse: v }); });
       if (s.effet === 'lettres') ajouterChoix([['', 'Entrée des lettres : aucune'], ...P.effetsPourRole('entree').map(k => [k, `Entrée des lettres : ${P.EFFETS[k].nom}`])],
         s.parametres.entree || '', 'Effet d\'entrée de chaque lettre', (sc, v) => { sc.parametres = v ? { vitesse: sc.parametres.vitesse, entree: v } : { vitesse: sc.parametres.vitesse }; });
@@ -3219,7 +3750,8 @@ function afficherEffetsScene() {
   creerGalerieEffets($('galerieEffetsScene'), {
     role, grille: s.visuel.grille, restant: Infinity, trop: (effet, parametres) => tropScene(i, sceneAvec(s, role, effet, parametres)),
     duree: (effet, parametres) => P.partiesScene(sceneAvec(s, role, effet, parametres))[role === 'sortie' ? 'sortie' : 'entree'],
-    choisi: actuel ? actuel.effet : null, parametresDe: effet => (actuel && actuel.effet === effet ? p : {}), onChoix: choisirEffetScene,
+    choisi: actuel ? actuel.effet : null, onChoix: choisirEffetScene,
+    parametresDe: effet => (actuel && actuel.effet === effet ? p : effet === 'retourner' ? { verso: versoApercu(s.visuel.grille) } : {}),
   });
 }
 /* Images de trop qu'apporterait la scène i remplacée par « sc » : 0 si elle tient dans le budget,
@@ -3228,7 +3760,8 @@ function tropScene(i, sc) {
   const avant = P.dureeScene(etat.scenario.scenes[i]), apres = P.dureeScene(sc);
   return Math.max(0, Math.min(apres - avant, P.longueurScenario(etat.scenario) - avant + apres - P.IMAGES_MAX));
 }
-function choisirEffetScene(effet, parametres = {}, depuisReglage = false) {
+function choisirEffetScene(effet, parametres = {}, depuisReglage = false, versoChoisi = false) {
+  if (effet === 'retourner' && !versoChoisi) { ouvrirVerso(parametres); return; }     // d'abord choisir le verso
   const i = etat.sceneEffets, role = etat.roleEffets || 'entree', s = etat.scenario.scenes[i];
   const nouvelle = sceneAvec(s, role, effet, parametres), trop = tropScene(i, nouvelle);
   if (trop > 0) {                                  // même avertissement qu'à l'ajout : Ajuster ou Annuler
@@ -3305,6 +3838,68 @@ function fermerEffets() {
 }
 $('fermerEffets').onclick = fermerEffets;
 
+/* ------------------------------------------------------------------ */
+/* Carte à deux faces : la fenêtre « Retourner vers… »                 */
+/* ------------------------------------------------------------------ */
+/* Un clic sur un pictogramme, un visuel ou un émoji l'applique comme verso ; un texte court
+ * s'applique avec son bouton, ou est refusé avec l'explication s'il ne tient pas dans l'écran. */
+const PICTOS = P.pictogrammesDe(DEFAUTS);
+const gPicto = geometrie(4, 4);                 // panneau LED des cartes de pictogramme : 68 px
+/* Les navigateurs ne savent pas tous couper un mot français : les noms trop longs pour une carte
+ * reçoivent des césures possibles (trait d'union conditionnel, invisible si le mot tient). */
+const CESURES = { 'Électrocardiogramme': 'Électro\u00ADcardio\u00ADgramme' };
+const coupable = nom => nom.replace(/[^\s]+/g, mot => CESURES[mot] || mot);
+function carteVisuel(nom, grille, action, choisi) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'carte-picto' + (choisi ? ' choisi' : '');
+  b.setAttribute('aria-pressed', String(!!choisi)); b.title = nom;
+  b.innerHTML = `<canvas width="${gPicto.cote}" height="${gPicto.cote}"></canvas><span></span>`;
+  b.querySelector('span').textContent = coupable(nom);
+  dessinerLED(b.querySelector('canvas').getContext('2d'), grille, gPicto, { lueur: false });
+  b.onclick = action;
+  return b;
+}
+/* Les pictogrammes, par catégorie (un titre par catégorie). */
+function remplirPictos(zone, action, choisi) {
+  zone.innerHTML = ''; let categorie = null;
+  for (const p of PICTOS) {
+    if (p.categorie !== categorie) { categorie = p.categorie; const h = document.createElement('h4'); h.textContent = categorie; zone.appendChild(h); }
+    zone.appendChild(carteVisuel(p.nom, p.grille, () => action(p), choisi(p)));
+  }
+}
+/* Verso montré sur la carte « Retourner vers… » avant tout choix : la croix en contour (ou pleine). */
+const versoApercu = recto => {
+  const p = PICTOS.find(x => x.nom === 'Croix en contour' && !P.egal(x.grille, recto)) || PICTOS.find(x => x.nom === 'Croix pleine');
+  return { nom: p.nom, grille: P.versHex(p.grille) };
+};
+for (const [k, v] of Object.entries(P.POLICES)) $('versoPolice').add(new Option(v, k));
+function ouvrirVerso(p = {}) {
+  const v = P.normaliserVerso(p.verso), hex = v && v.grille, choisi = g => hex === P.versHex(g);
+  document.querySelectorAll('input[name="versoSens"]').forEach(r => { r.checked = r.value === (p.sens === 'vertical' ? 'vertical' : 'horizontal'); });
+  remplirPictos($('versoPictos'), x => appliquerVerso({ nom: x.nom, grille: P.versHex(x.grille) }), x => choisi(x.grille));
+  const visuels = mesVisuels(), zv = $('versoVisuels'), ze = $('versoEmojis');
+  zv.innerHTML = ''; $('versoVisuelsVide').hidden = visuels.length > 0;
+  for (const x of visuels) zv.appendChild(carteVisuel(x.nom, P.depuisHex(x.grille), () => appliquerVerso({ nom: x.nom, grille: x.grille }), hex === x.grille));
+  ze.innerHTML = '';
+  for (const e of P.EMOJIS) ze.appendChild(carteVisuel(e.titre, e.grille, () => appliquerVerso({ nom: e.titre, grille: P.versHex(e.grille) }), choisi(e.grille)));
+  $('versoTexte').value = v && v.texte ? v.texte : ''; $('versoPolice').value = v && v.texte ? v.police : 'petit';
+  $('versoDefiler').checked = !!p.defiler; $('versoErreur').hidden = true;
+  const d = $('dialogueVerso'); if (d.showModal && !d.open) d.showModal();
+}
+const sensVerso = () => { const r = [...document.querySelectorAll('input[name="versoSens"]')].find(x => x.checked); return r ? r.value : 'horizontal'; };
+function fermerVerso() { const d = $('dialogueVerso'); if (d.open && d.close) d.close(); }
+/* Applique le verso à la sortie de la scène en cours (etat.sceneEffets) ; rend false si refusé. */
+function appliquerVerso(verso, defiler = false, sens = sensVerso()) {
+  const erreur = $('versoErreur');
+  if (verso && verso.texte !== undefined && !String(verso.texte).trim()) { erreur.textContent = 'Tapez un texte court (2 lettres au plus), ou choisissez un visuel.'; erreur.hidden = false; return false; }
+  const p = P.parametresEffet('retourner', { verso, sens, defiler }), refus = P.refusVerso(p);
+  if (refus) { erreur.textContent = refus; erreur.hidden = false; return false; }
+  fermerVerso();
+  choisirEffetScene('retourner', p, false, true);
+  return true;
+}
+$('formVerso').onsubmit = e => { e.preventDefault(); appliquerVerso({ texte: $('versoTexte').value, police: $('versoPolice').value }, $('versoDefiler').checked); };
+$('versoAnnuler').onclick = () => { fermerVerso(); toast('Aucun verso choisi : la sortie n\'a pas changé'); };
+
 function modifierScene(i, change) {
   memoriser();
   const sc = Object.assign({}, etat.scenario.scenes[i]);
@@ -3312,6 +3907,35 @@ function modifierScene(i, change) {
   if (sc.visuel.type === 'texte') sc.images = P.dureeScene(sc);
   etat.scenario.scenes[i] = sc; etat.sceneChoisie = i;
   apresModification();
+}
+/* Réglages d'une scène de texte quand l'animation change : la vitesse (et l'entrée des lettres) restent,
+ * ceux du volume sont ajoutés ou retirés. */
+const parametresTexteScene = (effet, p) => Object.assign(p.entree && effet === 'lettres' ? { vitesse: p.vitesse, entree: p.entree } : { vitesse: p.vitesse }, P.parametresTexte(effet, p));
+/* Change une scène de texte, sauf si le texte ne peut pas être affiché ainsi (un mot trop large pour une face) :
+ * la scène reste alors inchangée et l'explication s'affiche. */
+function changerTexte(i, change) {
+  const sc = Object.assign({}, etat.scenario.scenes[i]); sc.parametres = Object.assign({}, sc.parametres);
+  change(sc);
+  const r = P.etapesTexte(sc.visuel.texte, sc.visuel.police, sc.effet, sc.parametres.vitesse, sc.parametres.entree, sc.parametres);
+  if (r.erreur) { toast(`Réglage refusé : ${r.erreur}`); afficherScenes(); return false; }
+  modifierScene(i, x => Object.assign(x, sc));
+  return true;
+}
+/* « Continuer sur le verso » : après une scène qui se retourne vers un visuel, la scène suivante
+ * commence directement sur ce verso (image fixe, sans effet d'entrée). */
+function continuerSurVerso(i) {
+  const s = etat.scenario.scenes[i];
+  if (!s || !s.sortie || s.sortie.effet !== 'retourner') return;
+  const v = P.visuelVerso(s.sortie.parametres), scene = P.nouvelleScene(v, 'fixe');
+  ajouterScenes([scene], `« ${v.nom} », sur le verso de la scène ${i + 1}, ${sec(scene.images)} s`, i + 1);
+}
+/* « Garder ce visuel » : le motif de la scène rejoint Mes visuels. */
+function garderVisuelScene(i) {
+  const s = etat.scenario.scenes[i];
+  if (!s || s.visuel.type !== 'motif') return;
+  const deja = mesVisuels().some(v => v.grille === P.versHex(s.visuel.grille));
+  garderVisuels([s]);
+  toast(deja ? `« ${s.visuel.nom} » est déjà dans Mes visuels : il passe en tête` : `« ${s.visuel.nom} » gardé dans Mes visuels (étape Créer)`);
 }
 function deplacerScene(de, vers) {
   const sc = etat.scenario.scenes;
@@ -3335,10 +3959,10 @@ function choisirScene(i) {
 /* Ajoute des scènes à la fin du scénario (depuis l'étape Créer). Si l'ajout ne tient pas dans le
  * budget, on prévient AVANT, avec le temps restant, et on propose : ajuster, remplacer, annuler. */
 const fmtImages = n => `${sec(n)} s (${n} images)`;
-function ajouterScenes(scenes, libelle) {
+function ajouterScenes(scenes, libelle, position = null) {
   const avant = P.longueurScenario(etat.scenario), ajout = scenes.reduce((t, s) => t + P.dureeScene(s), 0);
   if (avant + ajout > P.IMAGES_MAX) {
-    etat.ajoutEnAttente = { scenes, libelle };
+    etat.ajoutEnAttente = { scenes, libelle, position };
     $('dialogueAjoutTitre').textContent = 'Cet ajout ne tient pas dans le budget';
     $('ajoutAjuster').disabled = false; $('ajoutRemplacer').hidden = false;
     const reste = P.IMAGES_MAX - avant;
@@ -3348,18 +3972,20 @@ function ajouterScenes(scenes, libelle) {
     const d = $('dialogueAjout'); if (d.showModal) d.showModal();
     return;
   }
-  appliquerAjout(scenes, libelle, 'ajouter');
+  appliquerAjout(scenes, libelle, 'ajouter', position);
 }
-function appliquerAjout(scenes, libelle, mode) {
+function appliquerAjout(scenes, libelle, mode, position = null) {
   arreter(); memoriser(); garderVisuels(scenes);
-  if (mode === 'remplacer') etat.scenario.scenes = scenes.slice(); else etat.scenario.scenes.push(...scenes);
+  if (mode === 'remplacer') etat.scenario.scenes = scenes.slice();
+  else if (position != null) etat.scenario.scenes.splice(position, 0, ...scenes);
+  else etat.scenario.scenes.push(...scenes);
   let message = mode === 'remplacer' ? `Scénario remplacé par : ${libelle}` : `Ajouté au scénario : ${libelle}`;
   if (mode === 'ajuster') {
     const r = P.ajusterAuBudget(etat.scenario);
     if (r.change) etat.scenario = r.scenario;
     message += `. ${r.message}`;
   }
-  etat.sceneChoisie = etat.scenario.scenes.length - 1;
+  etat.sceneChoisie = mode !== 'remplacer' && position != null ? position : etat.scenario.scenes.length - 1;
   apresModification();
   toast(`${message}. Budget : ${P.decrireBudget(etat.scenario).texte}`);
 }
@@ -3373,7 +3999,7 @@ function fermerAjout(mode) {
     else { if (c.depuisReglage) afficherEffetsScene(); toast('Changement annulé : le scénario n\'a pas changé'); }
     return;
   }
-  if (mode) appliquerAjout(a.scenes, a.libelle, mode); else toast('Ajout annulé : le scénario n\'a pas changé');
+  if (mode) appliquerAjout(a.scenes, a.libelle, mode, a.position); else toast('Ajout annulé : le scénario n\'a pas changé');
 }
 $('ajoutAjuster').onclick = () => fermerAjout('ajuster');
 $('ajoutRemplacer').onclick = () => fermerAjout('remplacer');
@@ -3599,13 +4225,17 @@ const REGLAGES_CARTE = {
   quarts: { cle: 'mode', titre: 'Cumulatif : les quarts s\'ajoutent. Tourniquet : un quart à la fois. Moitiés : gauche, droite, haut, bas.',
     options: [['cumulatif', 'Cumulatif'], ['tourniquet', 'Tourniquet'], ['moities', 'Moitiés']] },
   spirale: { cle: 'sens', titre: 'Du bord vers le centre, ou du centre vers le bord', options: [['centre', 'Vers le centre'], ['dehors', 'Depuis le centre']] },
+  defilement: { cle: 'mode', titre: 'Traverse l\'écran, ou en boucle : ce qui sort à gauche rentre à droite', options: [['traverse', 'Traverse'], ['boucle', 'En boucle']] },
 };
 const NOMS_REGLAGES = { rotation: { quarts: 'par quarts', continu: 'en continu' }, quarts: { cumulatif: 'cumulatif', tourniquet: 'tourniquet', moities: 'moitiés' },
+  defilement: { traverse: 'traverse', boucle: 'en boucle' },
   spirale: { centre: 'vers le centre', dehors: 'depuis le centre' } };
 /* Nom d'un effet avec ses réglages : « Clignotement × 3 », « Rotation (en continu) », « Quarts (tourniquet) ». */
 function nomEffetDe(effet, p = {}) {
   if (!effet) return 'aucune';
   const q = P.parametresEffet(effet, p), r = REGLAGES_CARTE[effet];
+  if (effet === 'defilement') return q.mode === 'boucle' ? 'Défilement en boucle' : P.EFFETS[effet].nom;
+  if (effet === 'retourner') return q.verso ? `Retourner vers ${q.verso.texte ? `le texte « ${q.verso.texte} »` : `« ${q.verso.nom} »`}${q.defiler ? ', puis défiler' : ''}${q.sens === 'vertical' ? ' (vertical)' : ''}` : P.EFFETS[effet].nom;
   return P.EFFETS[effet].nom + (effet === 'clignotement' ? ` × ${q.fois}` : r ? ` (${NOMS_REGLAGES[effet][q[r.cle]]})` : '');
 }
 /* Construit la galerie dans « conteneur ». o : { role ('entree' | 'sortie'), grille,
@@ -3678,7 +4308,7 @@ function creerGalerieEffets(conteneur, o) {
 /* Étape Créer : l'effet de la scène qui sera ajoutée, choisi dans la galerie. */
 etat.effetCreer = 'construction'; etat.reglagesCreer = {};          // réglages choisis sur les cartes, par effet
 const parametresCreer = () => P.parametresEffet(etat.effetCreer, etat.reglagesCreer[etat.effetCreer]);
-const dureeCreer = (effet, parametres) => Math.max(P.minimumEffet(effet, parametres), P.EFFETS[effet].defaut);
+const dureeCreer = (effet, parametres) => Math.max(P.minimumEffet(effet, parametres), P.defautEffet(effet, parametres));
 const nomEffetCreer = () => nomEffetDe(etat.effetCreer, parametresCreer());
 function afficherEffetsCreer() {
   const r = etat.resultat; if (!r) return;
@@ -3787,6 +4417,7 @@ const TITRES_ONGLETS = {
   dessin: ['Dessiner un motif', 'pixelisé automatiquement'],
   texte: ['Écrire un texte', 'toutes les lettres, chiffres et accents'],
   emoji: ['Émojis d\'expression', '16 visages en 16×16'],
+  picto: ['Pictogrammes', `${P.pictogrammesDe(DEFAUTS).length} dessins 16×16, LED par LED`],
 };
 function changerOnglet(o) {
   etat.onglet = o;
@@ -3797,6 +4428,7 @@ function changerOnglet(o) {
   if (o === 'dessin' && !dessinVide()) pixeliserDessin();
   if (o === 'texte') majTexte();
   if (o === 'emoji') majEmojis();
+  if (o === 'picto') afficherPictos();
 }
 document.querySelectorAll('.onglet').forEach(b => b.onclick = () => changerOnglet(b.dataset.onglet));
 
@@ -3877,21 +4509,46 @@ P.EMOJIS.forEach(e => {
   $('paletteTexte').appendChild(b);
 });
 document.querySelectorAll('[data-texte]').forEach(b => b.onclick = () => { $('texteSaisie').value = b.dataset.texte; majTexte(); });
-['texteSaisie', 'texteStyle', 'texteEffet', 'texteVitesse', 'texteEntree'].forEach(id => $(id).addEventListener('input', () => majTexte()));
+['texteSaisie', 'texteStyle', 'texteEffet', 'texteVitesse', 'texteEntree', 'volForme', 'volAxe', 'volSens', 'volFaces', 'volDos', 'volRepere'].forEach(id => $(id).addEventListener('input', () => majTexte()));
+for (const [k, v] of Object.entries(P.FORMES_VOLUME)) $('volForme').add(new Option(v, k));
+for (const [k, v] of Object.entries(P.AXES_VOLUME)) $('volAxe').add(new Option(v, k));
+for (const [k, v] of Object.entries(P.DOS_VOLUME)) $('volDos').add(new Option(v, k));
+$('volForme').value = 'cube'; $('volAxe').value = 'horizontal';
+/* Les listes du volume suivent la forme et l'axe : 2 sens par axe ; « phrase entière » pour « sur soi-même »
+ * seulement ; pas de faces pour le cylindre (il porte tout le texte) ; dos pour « sur soi-même » ; repère pour le pavé. */
+function majReglagesVolume() {
+  const forme = $('volForme').value, axe = $('volAxe').value;
+  const remplir = (sel, options) => {
+    const avant = sel.value; sel.innerHTML = '';
+    for (const [k, v] of options) sel.add(new Option(v, k));
+    sel.value = options.some(([k]) => k === avant) ? avant : options[0][0];
+  };
+  remplir($('volSens'), P.SENS_PAR_AXE[axe].map(k => [k, P.SENS_VOLUME[k]]));
+  remplir($('volFaces'), Object.entries(P.FACES_VOLUME).filter(([k]) => k !== 'phrase' || forme === 'soi'));
+  $('lblFaces').hidden = forme === 'cylindre'; $('lblDos').hidden = forme !== 'soi'; $('lblRepere').hidden = forme !== 'pave';
+}
+const reglagesVolume = () => P.parametresTexte('volume', { forme: $('volForme').value, sens: $('volSens').value, faces: $('volFaces').value, dos: $('volDos').value, repere: $('volRepere').value });
 for (const k of P.effetsPourRole('entree')) $('texteEntree').add(new Option(P.EFFETS[k].nom, k));
 function majTexte() {
-  const effet = $('texteEffet').value;
+  const effet = $('texteEffet').value, volume = effet === 'volume';
   const vitesse = $('texteVitesse').value;
   $('lblEntree').hidden = effet !== 'lettres';
-  const r = T.animationTexte($('texteSaisie').value, { police: $('texteStyle').value, effet, vitesse, entree: effet === 'lettres' ? $('texteEntree').value || null : null });
+  $('reglagesVolume').hidden = !volume;
+  if (volume) majReglagesVolume();
+  const reglages = volume ? reglagesVolume() : {};
+  const aide = (P.AIDES_TEXTE[effet] || '') + (volume ? ` : ${P.AIDES_FORMES[reglages.forme].replace(/^./, c => c.toLowerCase())}.` : P.AIDES_TEXTE[effet] ? '.' : '');
+  $('aideTexteEffet').textContent = aide; $('aideTexteEffet').hidden = !aide;
+  const r = T.animationTexte($('texteSaisie').value, { police: $('texteStyle').value, effet, vitesse, entree: effet === 'lettres' ? $('texteEntree').value || null : null, reglages });
   etat.animTexte = r;
   jouerApercu('texte', $('apercuTexte'), r.frames, $('legendeTexte'), 'Aperçu sur les 4 matrices');
   const info = $('infoTexte');
-  info.classList.toggle('alerte', r.trop || r.inconnus.length > 0);
+  info.classList.toggle('alerte', r.trop || r.inconnus.length > 0 || !!r.erreur);
   if (!r.elements) { info.textContent = 'Tapez un mot ou une phrase.'; $('placerTexte').disabled = true; return; }
+  if (r.erreur) { info.innerHTML = icone('avertissement'); info.append(` ${r.erreur}`); $('placerTexte').disabled = true; return; }
   let h = `<b>${r.elements}</b> caractères · <b>${r.frames.length}</b> étapes · <b>${r.images}</b> images = <b>${sec(r.images)} s</b>`;
-  const v = P.VITESSES_TEXTE[vitesse];
-  h += ` · vitesse <b>${v.nom.toLowerCase()}</b> (` + (effet === 'defilement' ? `${v.parColonne} image${v.parColonne > 1 ? 's' : ''} par colonne)` : `${v.parLettre} images par lettre)`);
+  const v = P.VITESSES_TEXTE[vitesse], parColonne = ['defilement', 'vertical', 'vague', 'deuxLignes'].includes(effet) || (volume && (reglages.forme === 'cylindre' || reglages.faces === 'phrase'));
+  h += ` · vitesse <b>${v.nom.toLowerCase()}</b> (` + (parColonne ? `${v.parColonne} image${v.parColonne > 1 ? 's' : ''} par ${effet === 'vertical' ? 'ligne' : 'colonne'})`
+    : volume ? `${v.parLettre} images par face, ${v.parRotation} par rotation)` : `${v.parLettre} images par lettre)`);
   if (r.trop) h += `<br>${icone('avertissement')} Plus long que le budget (${sec(r.images)} s pour ${sec(P.IMAGES_MAX)} s) : choisissez une vitesse plus rapide ou un texte plus court.`;
   if (r.inconnus.length) h += `<br>${icone('avertissement')} Caractères non affichables ignorés : ${r.inconnus.map(c => `« ${c} »`).join(' ')}`;
   info.innerHTML = h; $('placerTexte').disabled = !r.elements;
@@ -3899,7 +4556,8 @@ function majTexte() {
 $('placerTexte').onclick = () => {
   const r = etat.animTexte; if (!r || !r.elements) return;
   const texte = $('texteSaisie').value;
-  const s = P.nouvelleScene(P.visuelTexte(texte, $('texteStyle').value), $('texteEffet').value, { vitesse: $('texteVitesse').value, entree: $('texteEntree').value || null });
+  const effet = $('texteEffet').value;
+  const s = P.nouvelleScene(P.visuelTexte(texte, $('texteStyle').value), effet, Object.assign({ vitesse: $('texteVitesse').value, entree: $('texteEntree').value || null }, effet === 'volume' ? reglagesVolume() : {}));
   ajouterScenes([s], `texte « ${texte.trim().slice(0, 18)} », ${sec(s.images)} s`);
 };
 
@@ -4075,7 +4733,7 @@ function afficherDossierProteus(phrase) {
   $('envoyerProteus').hidden = !apiDossier(); $('changerDossier').hidden = !apiDossier() || !h;
   if (phrase) { z.textContent = phrase; return; }
   z.textContent = !apiDossier()
-    ? 'Ce navigateur ne permet pas d\'écrire directement dans un dossier (il faut Edge ou Chrome) : utilisez « Télécharger », puis copiez le fichier dans le dossier 0 du projet Proteus.'
+    ? '« Envoyer vers Proteus » demande Edge ou Chrome : utilisez « Télécharger » ci-dessus.'
     : h ? `Dossier choisi : « ${h.name} »${h.name !== '0' ? ' (attention : le projet Proteus lit le dossier « 0 »)' : ''}. Chaque envoi y remplace ${NOM_BIN}.`
       + (etat.dossierRetenu === false ? ' Ce navigateur ne peut pas le retenir : il sera redemandé à la prochaine ouverture.' : '')
       : 'Au premier envoi, choisissez le dossier « 0 » du projet Proteus : il sera retenu pour les envois suivants.';
@@ -4252,7 +4910,8 @@ if (prm.get('demo')) {
 window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
   choisirEffetCreer, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte, tropScene,
   enregistrerMonScenario, chargerMonScenario, renommerMonScenario, supprimerMonScenario, reprendreVisuel, retirerVisuel, mesScenarios, mesVisuels,
-  envoyerVersProteus, dossierPret, oublierDossier: () => { etat.dossierProteus = null; afficherDossierProteus(); } };   // pour les essais et la console
+  envoyerVersProteus, dossierPret, oublierDossier: () => { etat.dossierProteus = null; afficherDossierProteus(); },
+  prendrePicto, ouvrirVerso, appliquerVerso, continuerSurVerso, garderVisuelScene, changerTexte, PICTOS };   // pour les essais et la console
 })();
 </script>
 </body>

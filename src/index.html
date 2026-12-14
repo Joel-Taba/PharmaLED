@@ -38,6 +38,12 @@
         <button class="onglet" data-onglet="dessin">Dessin</button>
         <button class="onglet" data-onglet="texte">Texte</button>
         <button class="onglet" data-onglet="emoji">Émojis</button>
+        <button class="onglet" data-onglet="picto">Pictogrammes</button>
+      </div>
+      <div data-p="picto" hidden>
+        <div class="aide-anim">Un clic prend le pictogramme comme visuel : choisissez ensuite un effet, puis « Ajouter au scénario ». Chaque pictogramme est dessiné LED par LED.</div>
+        <div id="galeriePictos" class="pictos"></div>
+        <div class="constat" id="constatPicto">Aucun pictogramme choisi.</div>
       </div>
       <div data-p="image">
       <div class="depot" id="depot">
@@ -141,10 +147,12 @@
         <label><input type="checkbox" id="o_proportions">Garder les proportions</label>
         <label><input type="checkbox" id="o_inverser">Inverser</label>
       </div>
+      </div>
+      <div data-p="image dessin picto">
       <div class="sous-titre-carte">Effet de la scène</div>
       <div class="galerie-effets" id="galerieEffets" aria-label="Effets : un clic choisit l'effet de la scène"></div>
       <div class="aide-anim" id="resumeAnim">L'animation est définie automatiquement dès qu'une image est analysée.</div>
-      <div class="rangee">
+      <div class="rangee" data-p="image dessin">
         <label class="cases" style="margin:0"><input type="checkbox" id="apercuAnime" checked>Aperçu animé sur la vue LED</label>
       </div>
       <div class="rangee"><button class="btn principal pleine" id="genererAnim" disabled>Ajouter au scénario</button></div>
@@ -172,6 +180,15 @@
             </select></label>
           <label id="lblEntree" hidden>Entrée de chaque lettre
             <select id="texteEntree"><option value="">Aucune</option></select></label>
+        </div>
+        <p class="aide-anim" id="aideTexteEffet" hidden></p>
+        <div class="reglages" id="reglagesVolume" hidden>
+          <label>Forme <select id="volForme"></select></label>
+          <label>Axe <select id="volAxe"></select></label>
+          <label>Sens <select id="volSens"></select></label>
+          <label id="lblFaces">Contenu des faces <select id="volFaces"></select></label>
+          <label id="lblDos" hidden>Dos <select id="volDos"></select></label>
+          <label id="lblRepere" hidden>Repère de la face étroite <input type="text" id="volRepere" maxlength="2" value="+" spellcheck="false"></label>
         </div>
         <div class="apercu-bloc">
           <canvas id="apercuTexte" width="300" height="300"></canvas>
@@ -258,17 +275,20 @@
           <span class="nom" id="exportNom"></span>
           <span class="duree" id="exportDuree"></span>
           <div class="rangee envoi">
-            <button class="btn principal grand" id="envoyerProteus" type="button" title="Écrit feu_pharmacie_8192.bin dans le dossier « 0 » du projet Proteus, en remplaçant l'ancien">Envoyer vers Proteus</button>
-            <button class="btn" id="telechargerUnique" type="button">Télécharger feu_pharmacie_8192.bin</button>
+            <button class="btn principal grand" id="telechargerUnique" type="button">Télécharger feu_pharmacie_8192.bin</button>
           </div>
-          <p class="envoi-dossier" id="envoiDossier" aria-live="polite"></p>
-          <div class="rangee"><button class="btn" id="changerDossier" type="button" hidden>Changer de dossier</button></div>
+          <p class="aide-nom" id="aideNomBin">Le nom doit rester exactement <code>feu_pharmacie_8192.bin</code> : c'est celui que lisent les 4 EPROM dans Proteus. Pour éviter les copies « (1) », activez dans le navigateur « Toujours demander où enregistrer », puis enregistrez directement dans le dossier <code>0</code> en remplaçant l'ancien fichier.</p>
+          <div class="envoi-secondaire">
+            <button class="btn tertiaire" id="envoyerProteus" type="button" title="Edge ou Chrome : écrit feu_pharmacie_8192.bin dans le dossier « 0 » du projet Proteus, en remplaçant l'ancien">Envoyer vers Proteus</button>
+            <button class="btn tertiaire" id="changerDossier" type="button" hidden>Changer de dossier</button>
+            <p class="envoi-dossier" id="envoiDossier" aria-live="polite"></p>
+          </div>
         </div>
       </div>
       <div class="verif" id="verif" role="status"></div>
       <h3 class="sous-titre-carte">Charger le fichier dans Proteus</h3>
       <ol class="marche">
-        <li>Cliquez « Envoyer vers Proteus » : le fichier est écrit dans le dossier <code>0</code> du projet (celui de la propriété <b>Image File</b> des EPROM, <code>..\0\</code>), en remplaçant l'ancien. Sans Edge ni Chrome : « Télécharger », puis copiez le fichier dans ce dossier.</li>
+        <li>Cliquez « Télécharger feu_pharmacie_8192.bin » et enregistrez-le dans le dossier <code>0</code> du projet (celui de la propriété <b>Image File</b> des EPROM, <code>..\0\</code>), en remplaçant l'ancien. Avec Edge ou Chrome, « Envoyer vers Proteus » l'écrit directement dans ce dossier.</li>
         <li>Ouvrez le projet Proteus et lancez la simulation : les 4 EPROM relisent le fichier à chaque démarrage.</li>
         <li>L'animation dure au plus 256 images de 32 ms (8,19 s), puis recommence.</li>
       </ol>
@@ -317,6 +337,33 @@
     <button class="btn" id="ajoutRemplacer" type="button">Remplacer le scénario</button>
     <button class="btn tertiaire" id="ajoutAnnuler" type="button">Annuler</button>
   </div>
+</dialog>
+
+<dialog id="dialogueVerso" aria-labelledby="dialogueVersoTitre">
+  <div class="titre-carte"><h3 id="dialogueVersoTitre">Retourner vers…</h3><span class="aide">un clic choisit le visuel du verso de la carte</span></div>
+  <fieldset class="segmente" id="versoSensChoix">
+    <legend>Sens du retournement</legend>
+    <div class="segments">
+      <label class="segment"><input type="radio" name="versoSens" value="horizontal" checked><span>Horizontal</span></label>
+      <label class="segment"><input type="radio" name="versoSens" value="vertical"><span>Vertical</span></label>
+    </div>
+  </fieldset>
+  <h4 class="sous-titre-carte">Pictogrammes</h4>
+  <div class="pictos" id="versoPictos"></div>
+  <h4 class="sous-titre-carte">Mes visuels</h4>
+  <div class="pictos" id="versoVisuels"></div>
+  <p class="vide" id="versoVisuelsVide">Aucun visuel dans Mes visuels pour l'instant.</p>
+  <h4 class="sous-titre-carte">Émojis</h4>
+  <div class="pictos" id="versoEmojis"></div>
+  <h4 class="sous-titre-carte">Texte court</h4>
+  <form id="formVerso" class="verso-texte">
+    <label class="champ">Texte du verso <input type="text" id="versoTexte" maxlength="40" autocomplete="off" placeholder="Ex. : 24, H, OK"></label>
+    <label>Police <select id="versoPolice"></select></label>
+    <label class="cases"><input type="checkbox" id="versoDefiler">puis défiler (texte plus large que l'écran)</label>
+    <button class="btn" type="submit" id="versoTexteValider">Retourner vers ce texte</button>
+  </form>
+  <p class="erreur-nom" id="versoErreur" role="alert" hidden></p>
+  <div class="rangee" style="margin-top:16px"><button class="btn tertiaire" type="button" id="versoAnnuler">Annuler</button></div>
 </dialog>
 
 <dialog id="dialogueNom" aria-labelledby="dialogueNomTitre">

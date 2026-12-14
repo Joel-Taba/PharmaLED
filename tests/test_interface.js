@@ -306,6 +306,75 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
     && /refusée \(NotAllowedError\) : le fichier a été téléchargé à la place/.test(String(elements.envoiDossier.textContent)), String(elements.envoiDossier.textContent));
   delete contexte.showDirectoryPicker; app.oublierDossier();
 
+  console.log('Exporter : « Télécharger » d\'abord (C4a)');
+  const source = fs.readFileSync(path.join(RACINE, 'src', 'index.html'), 'utf8');
+  verifie('« Télécharger feu_pharmacie_8192.bin » est le bouton principal ; « Envoyer vers Proteus » est discret, en dessous',
+    /class="btn principal grand" id="telechargerUnique"/.test(source) && /class="btn tertiaire" id="envoyerProteus"/.test(source)
+    && source.indexOf('id="telechargerUnique"') < source.indexOf('id="envoyerProteus"'));
+  verifie('ligne d\'aide sous le bouton : nom exact, « Toujours demander où enregistrer », dossier 0',
+    source.includes('Le nom doit rester exactement <code>feu_pharmacie_8192.bin</code> : c\'est celui que lisent les 4 EPROM dans Proteus. Pour éviter les copies « (1) », activez dans le navigateur « Toujours demander où enregistrer », puis enregistrez directement dans le dossier <code>0</code> en remplaçant l\'ancien fichier.'));
+
+  console.log('Pictogrammes (C4a)');
+  etat.scenario.scenes = []; app.rafraichir();
+  const PIC = P.pictogrammesDe(vm.runInContext('DEFAUTS', contexte)), grillePic = nom => PIC.find(p => p.nom === nom).grille;
+  verifie('18 pictogrammes dans l\'onglet', app.PICTOS.length === 18 && app.PICTOS[0].nom === 'Croix pleine');
+  app.prendrePicto('Caducée');
+  verifie('un clic prend le pictogramme comme visuel : grille, « Ajouter » actif, message', P.egal(etat.resultat.grille, grillePic('Caducée')) && elements.genererAnim.disabled === false
+    && etat.pictoChoisi === 'Caducée' && /Pictogramme « Caducée » : \d+ LED allumées/.test(String(elements.constatPicto.textContent)) && /Pictogramme « Caducée » choisi/.test(message()), message());
+  app.choisirEffetCreer('saut'); elements.genererAnim.onclick();
+  verifie('« Ajouter au scénario » : scène Caducée avec l\'effet Saut', etat.scenario.scenes[0].visuel.nom === 'Caducée' && etat.scenario.scenes[0].effet === 'saut' && etat.scenario.scenes[0].images === 64);
+  app.prendrePicto('Électrocardiogramme'); app.choisirEffetCreer('defilement', { mode: 'boucle' });
+  verifie('défilement « En boucle » réglé sur la carte, nommé dans le résumé', /^Défilement en boucle : 64 images/.test(String(elements.resumeAnim.textContent)), String(elements.resumeAnim.textContent));
+  app.choisirEffetCreer('defilement', { mode: 'traverse' });
+
+  console.log('Carte à deux faces (C4a)');
+  app.ouvrirEffetsScene(0, 'sortie'); app.choisirEffetScene('retourner', {});
+  verifie('« Retourner vers… » : la fenêtre du verso s\'ouvre d\'abord, la scène ne change pas encore', etat.scenario.scenes[0].sortie === null);
+  verifie('texte trop large sans « puis défiler » : refusé avec l\'explication', app.appliquerVerso({ texte: 'PHARMACIE', police: 'petit' }) === false && elements.versoErreur.hidden === false
+    && /53 colonnes.*puis défiler/.test(String(elements.versoErreur.textContent)) && etat.scenario.scenes[0].sortie === null, String(elements.versoErreur.textContent));
+  verifie('texte vide : refusé', app.appliquerVerso({ texte: '  ', police: 'petit' }) === false && /Tapez un texte court/.test(String(elements.versoErreur.textContent)));
+  verifie('un clic sur la lune : sortie « Retourner vers « Lune » »', app.appliquerVerso({ nom: 'Lune', grille: P.versHex(grillePic('Lune')) }) === true
+    && etat.scenario.scenes[0].sortie.effet === 'retourner' && etat.scenario.scenes[0].sortie.parametres.verso.nom === 'Lune' && /sortie Retourner vers « Lune »/.test(message()), message());
+  const finRecto = P.imagesDeScene(etat.scenario.scenes[0]).pop();
+  verifie('la scène finit sur la lune entière', P.egal(finRecto, grillePic('Lune')));
+  app.continuerSurVerso(0);
+  verifie('« Continuer sur le verso » : la scène 2 est la lune, image fixe, sans effet d\'entrée, juste après',
+    etat.scenario.scenes.length === 2 && etat.scenario.scenes[1].visuel.nom === 'Lune' && etat.scenario.scenes[1].effet === 'fixe' && P.egal(P.imagesDeScene(etat.scenario.scenes[1])[0], finRecto)
+    && /sur le verso de la scène 1/.test(message()), message());
+  app.ouvrirEffetsScene(1, 'sortie');
+  verifie('« puis défiler » : PHARMACIE accepté, le défilement suit le retournement', app.appliquerVerso({ texte: 'PHARMACIE', police: 'normal' }, true) === true
+    && P.imagesDefilementVerso(etat.scenario.scenes[1].sortie.parametres).length === 106 && P.partiesScene(etat.scenario.scenes[1]).sortie >= 114, message());
+  verifie('nom de la sortie : « puis défiler »', /Retourner vers le texte « PHARMACIE », puis défiler/.test(app.infoBudget(P.dureeScene(etat.scenario.scenes[0]))), app.infoBudget(P.dureeScene(etat.scenario.scenes[0])));
+
+  console.log('Garder ce visuel (C4a)');
+  contexte.localStorage.donnees['pharmaled.mesVisuels.v1'] = '[]';
+  app.chargerExemple(exemples.find(e => e.nom === 'Ambulance'));
+  app.garderVisuelScene(1);
+  verifie('« Garder ce visuel » : le gyrophare rejoint Mes visuels', app.mesVisuels().length === 1 && app.mesVisuels()[0].nom === 'Gyrophare' && /« Gyrophare » gardé dans Mes visuels/.test(message()), message());
+  app.garderVisuelScene(1);
+  verifie('une 2e fois : pas de doublon, message', app.mesVisuels().length === 1 && /déjà dans Mes visuels/.test(message()), message());
+
+  console.log('Texte en volume (C4a)');
+  etat.scenario.scenes = []; app.rafraichir();
+  elements.texteSaisie.value = 'PHARMACIE'; elements.texteEffet.value = 'volume'; elements.volForme.value = 'cube'; elements.volAxe.value = 'vertical';
+  elements.volSens.value = 'haut'; elements.volFaces.value = 'mot'; elements.texteVitesse.value = 'normale';
+  app.majTexte();
+  verifie('par mot, « PHARMACIE » ne tient pas sur une face : refusé, « Ajouter » désactivé', /53 colonnes/.test(String(etat.animTexte.erreur)) && elements.placerTexte.disabled === true && elements.reglagesVolume.hidden === false);
+  elements.volFaces.value = 'lettre'; app.majTexte();
+  verifie('par lettre : accepté, 200 images (9 faces de 16 images, 8 rotations de 7)', !etat.animTexte.erreur && etat.animTexte.images === 200 && elements.placerTexte.disabled === false, `${etat.animTexte.images}`);
+  elements.placerTexte.onclick();
+  const vol = etat.scenario.scenes[0];
+  verifie('scène ajoutée avec ses réglages (cube, vers le haut, par lettre)', vol.effet === 'volume' && vol.parametres.forme === 'cube' && vol.parametres.sens === 'haut' && vol.parametres.faces === 'lettre' && P.dureeScene(vol) === 200);
+  verifie('nom dans la barre de budget', /Volume \(cube, vers le haut\)/.test(app.infoBudget(0)), app.infoBudget(0));
+  verifie('liste des scènes : « par mot » refusé avec l\'explication, scène inchangée', app.changerTexte(0, sc => { sc.parametres.faces = 'mot'; }) === false && /Réglage refusé : « PHARMACIE » fait 53 colonnes/.test(message()) && etat.scenario.scenes[0].parametres.faces === 'lettre', message());
+  verifie('liste des scènes : passer au cylindre (vertical : 9 lettres de 16 lignes et 6 lignes de blanc, 2 images par ligne)', app.changerTexte(0, sc => { sc.parametres.forme = 'cylindre'; }) === true && P.dureeScene(etat.scenario.scenes[0]) === (9 * 16 + 6) * 2, `${P.dureeScene(etat.scenario.scenes[0])}`);
+  elements.volAxe.value = 'horizontal'; elements.volSens.value = 'haut'; app.majTexte();
+  verifie('changer d\'axe ramène un sens de cet axe', String(elements.volSens.value) === 'gauche', String(elements.volSens.value));
+  elements.texteEffet.value = 'defilement'; app.majTexte();
+  verifie('hors volume : réglages du volume cachés', elements.reglagesVolume.hidden === true);
+  app.chargerExemple(exemples.find(e => e.nom === 'Recto verso'));
+  verifie('exemple « Recto verso » : 256 images, export vérifié sans erreur', P.deroulerScenario(etat.scenario).longueur === 256 && P.verifierFichierUnique(exporter(), P.deroulerScenario(etat.scenario).images, etat.reglages) === 0);
+
   console.log('Statut de l\'export');
   const v = elements.verif;
   app.verifier();

@@ -267,8 +267,8 @@ html[data-theme="dark"] .budget-barre .remplissage { background: repeating-linea
 /* ------------------------------------------------------------------ */
 /* Créer                                                               */
 /* ------------------------------------------------------------------ */
-.onglets { display: flex; gap: 4px; padding: 4px; margin-bottom: 16px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--filet); }
-.onglet { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: .45em; min-height: 38px; border: 0; border-radius: var(--r-commande); background: transparent; color: var(--encre-2); cursor: pointer; font-weight: 600; }
+.onglets { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-bottom: 16px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--filet); }
+.onglet { flex: 1 1 auto; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: .45em; min-height: 38px; border: 0; border-radius: var(--r-commande); background: transparent; color: var(--encre-2); cursor: pointer; font-weight: 600; }
 .onglet:hover { color: var(--encre); }
 .onglet.actif { background: var(--surface); color: var(--encre); box-shadow: inset 0 0 0 2px var(--vert); }
 .depot { padding: 24px 16px; text-align: center; cursor: pointer; color: var(--encre-2); border: 2px dashed var(--filet-fort); border-radius: var(--r-panneau); background: var(--surface-2); }
@@ -506,3 +506,22 @@ dialog p { margin: 8px 0 16px; }
 .export-detail .envoi .btn.grand { margin-top: 0; }
 .envoi-dossier { margin-top: 8px; max-width: 60ch; font-size: 13px; color: var(--encre-2); }
 .erreur-nom { margin: 8px 0 0; font-size: 13px; color: var(--rouge); }
+/* Pictogrammes (étape Créer, verso de la carte) : une carte par dessin, groupées par catégorie */
+.pictos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.pictos h4 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 13px; font-weight: 650; color: var(--encre-2); }
+.carte-picto {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px; cursor: pointer;
+  border: 1px solid var(--filet); border-radius: var(--r-commande); background: var(--surface); color: inherit; font: inherit;
+  font-size: 13px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; hyphens: auto;   /* « Électro-cardiogramme » coupé avec un trait d'union */
+}
+.carte-picto:hover { border-color: var(--filet-fort); }
+.carte-picto.choisi { border: 2px solid var(--vert); background: var(--vert-fond); }
+.carte-picto canvas { width: 68px; height: 68px; border-radius: 4px; }
+#dialogueVerso { max-width: min(760px, 100% - 32px); }
+#dialogueVerso .sous-titre-carte { margin-top: 16px; }
+.verso-texte { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.verso-texte .cases { margin: 0; }
+/* Exporter : le téléchargement d'abord ; l'envoi direct, discret, en dessous */
+.aide-nom { margin: 8px 0 0; max-width: 60ch; font-size: 13px; color: var(--encre-2); }
+.envoi-secondaire { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--filet); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.envoi-secondaire .envoi-dossier { flex-basis: 100%; margin-top: 0; }
