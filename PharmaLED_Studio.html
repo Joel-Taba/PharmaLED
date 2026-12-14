@@ -143,7 +143,7 @@ footer { width: min(1120px, 100% - 32px); margin: 0 auto; padding: 0 0 32px; col
 .btn:hover { border-color: var(--encre-2); background: var(--surface-2); }
 .btn.principal { background: var(--vert); border-color: var(--vert); color: var(--vert-texte); font-weight: 650; }
 .btn.principal:hover { filter: brightness(1.08); }
-.btn.grand { min-height: 52px; font-size: 18px; padding: 12px 24px; }
+.btn.grand { min-height: 52px; font-size: 18px; padding: 12px 24px; white-space: normal; max-width: 100%; }
 .btn.tertiaire { border-color: transparent; background: transparent; color: var(--vert); padding-inline: 8px; }
 .btn.tertiaire:hover { background: var(--vert-fond); }
 .btn.ambre { border-color: var(--vert); color: var(--vert); font-weight: 650; }   /* action finale d'une page (reprise en C4) */
@@ -248,7 +248,11 @@ html[data-theme="dark"] .budget-barre .remplissage { background: repeating-linea
 .budget-graduations { position: relative; height: 18px; }
 .budget-graduations span { position: absolute; top: 0; padding: 2px 0 0 3px; border-left: 1px solid var(--filet-fort); font-size: 13px; line-height: 1; color: var(--encre-2); white-space: nowrap; }
 .budget-graduations span:last-child { transform: translateX(-100%); padding: 2px 3px 0 0; border-left: 0; border-right: 1px solid var(--filet-fort); }
-@media (max-width: 560px) { .budget-graduations span:nth-child(even) { color: transparent; } }
+@media (max-width: 560px) {
+  .budget-graduations span:nth-child(even) { color: transparent; }
+  .budget-piste { grid-template-columns: minmax(0, 1fr); }
+  .budget-coupe { max-width: none; }
+}
 
 /* ------------------------------------------------------------------ */
 /* Panneau LED et aperçus (le héros)                                   */
@@ -314,7 +318,7 @@ html[data-theme="dark"] .budget-barre .remplissage { background: repeating-linea
 .carte-scenario canvas { flex: none; border-radius: 4px; }
 .carte-scenario .texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .carte-scenario small { font-size: 13px; line-height: 1.4; color: var(--encre-2); }
-.carte-scenario .desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.carte-scenario .desc { overflow-wrap: anywhere; }
 .carte-scenario .duree { color: var(--encre); font-weight: 600; }
 .carte-scenario .etiquette-choix { display: none; align-items: center; gap: 4px; color: var(--vert); font-size: 13px; font-weight: 650; }
 .carte-scenario.choisi .etiquette-choix { display: inline-flex; }
@@ -325,6 +329,7 @@ html[data-theme="dark"] .budget-barre .remplissage { background: repeating-linea
 
 /* Liste des scènes : chaque scène porte sa couleur, la même que ses cases dans la barre de budget. */
 .composition { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 400px); gap: 24px; align-items: start; }
+.composition > *, .export-principal > * { min-width: 0; }
 .colonne-apercu .ecran { padding: 12px; }
 #apercuScenario { display: block; width: 100%; height: auto; border-radius: 6px; }
 .scenes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -341,10 +346,11 @@ html[data-theme="dark"] .budget-barre .remplissage { background: repeating-linea
 .scene canvas { border-radius: 4px; }
 .scene-corps { display: grid; gap: 4px; min-width: 0; }
 .scene-nom { overflow-wrap: anywhere; }
-.scene-reglages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--encre-2); }
-.scene-reglages select { width: auto; max-width: 100%; min-height: 32px; padding: 3px 8px; font-size: 13px; }
+.scene-reglages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; font-size: 13px; color: var(--encre-2); }
+.scene-reglages select { flex: 1 1 140px; width: 100%; min-width: 0; max-width: 100%; min-height: 32px; padding: 3px 8px; font-size: 13px; }
+.scene-reglages .fois { flex: none; }
 .scene-reglages .fois input { width: 60px; min-height: 32px; padding: 3px 6px; }
-.scene-duree { display: grid; justify-items: end; gap: 2px; font-size: 13px; }
+.scene-duree { display: grid; justify-items: end; gap: 2px; min-width: 0; font-size: 13px; }
 .scene-duree input { width: 78px; min-height: 32px; padding: 3px 6px; text-align: right; }
 .scene-duree small { color: var(--encre-2); text-align: right; }
 .scene-duree .jouee { max-width: 120px; color: var(--encre); font-weight: 600; }
