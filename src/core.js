@@ -976,7 +976,7 @@ function imagesRetournement(g, n) {
  * entree : utilisable en entrée de scène (false : non). sortie : 'inverse' (joué à l'envers en
  * sortie), 'tel' (joué tel quel) ou false (pas de sens en sortie). */
 const EFFETS = {
-  fixe: { nom: 'Image fixe', minimum: 1, defaut: 32, sortie: 'tel' },
+  fixe: { nom: 'Image fixe', minimum: 1, defaut: 32, sortie: false },   // en sortie, ce serait une tenue plus longue
   apparition: { nom: 'Apparition progressive', minimum: 2, defaut: 32, sortie: false },
   disparition: { nom: 'Disparition progressive', minimum: 2, defaut: 32, entree: false, sortie: 'tel' },
   clignotement: { nom: 'Clignotement', minimum: p => 2 * p.fois, defaut: 48, parametres: { fois: 3 }, sortie: 'tel' },

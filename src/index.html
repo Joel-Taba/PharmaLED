@@ -170,6 +170,8 @@
               <option value="normale" selected>Normale (2 images par colonne, 16 par lettre)</option>
               <option value="rapide">Rapide (1 image par colonne, 8 par lettre)</option>
             </select></label>
+          <label id="lblEntree" hidden>Entrée de chaque lettre
+            <select id="texteEntree"><option value="">Aucune</option></select></label>
         </div>
         <div class="apercu-bloc">
           <canvas id="apercuTexte" width="300" height="300"></canvas>
@@ -286,7 +288,7 @@
 <footer id="piedDePage">PharmaLED Studio fonctionne sans connexion.</footer>
 <div class="toast" id="toast"></div>
 <dialog id="dialogueEffets" aria-labelledby="dialogueEffetsTitre">
-  <div class="titre-carte"><h3 id="dialogueEffetsTitre">Effet de la scène</h3><span class="aide">un clic choisit l'effet ; la durée de la scène est conservée</span></div>
+  <div class="titre-carte"><h3 id="dialogueEffetsTitre">Effet de la scène</h3><span class="aide" id="dialogueEffetsAide"></span></div>
   <div class="galerie-effets" id="galerieEffetsScene"></div>
   <div class="rangee" style="margin-top:16px"><button class="btn" id="fermerEffets" type="button">Fermer</button></div>
 </dialog>

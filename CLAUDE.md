@@ -49,7 +49,7 @@ L'équipe montage ne modifie pas le circuit. **C'est l'application qui s'adapte 
 | `src/core.js` | calculs purs, sans DOM, testable sous Node (`module.exports`) |
 | `src/app.js` | interface |
 | `src/index.html`, `src/style.css` | page et thème |
-| `src/defauts.json` | scénarios d'exemple (`{ exemples: [...] }`) : croix, pharmacie de garde, serpent, croix de référence, mire |
+| `src/defauts.json` | scénarios d'exemple (`{ exemples: [...] }`) : croix, pharmacie de garde, serpent, croix et texte, croix de référence, mire |
 | `construire.py` | assemble `PharmaLED_Studio.html` (fichier unique, hors ligne) |
 | `tests/` | fichiers de test pour Proteus (`*_8192.bin`), séquence de la croix de référence (`croix_reference.json`), tests Node du cœur (`node tests/test_coeur.js`) et de l'interface assemblée (`node tests/test_interface.js`, après `construire.py`) |
 | `docs/` | sujet, vision de l'appli, description du montage, fiche de reconstruction Proteus |
@@ -58,9 +58,10 @@ L'équipe montage ne modifie pas le circuit. **C'est l'application qui s'adapte 
 
 Organisation de `core.js` :
 - **CŒUR** (en tête, commenté pour la soutenance) : `MATRICES`, `adresse(zone, image, ligne)`, `orienter`, `octetDeLigne`, `construireFichierUnique(images, reglages)`, `decoderFichierUnique(bin, image, reglages)`, `verifierFichierUnique(bin, images, reglages)`, fichiers de test (`fichierTestOrientation`, `fichierTestCompteur`).
-- **Effets** : `EFFETS` (catalogue, minimum et durée par défaut en images), `imagesEffet(motif, effet, n, parametres)`.
-- **Scénario** (vocabulaire de `docs/vision_appli.md`) : visuels `motif` / `texte` / `images`, `nouvelleScene`, `deroulerScenario` (256 images + fin `boucler` / `tenir` / `noir`), `budget`, `ajusterAuBudget`, `proposerBouclage` (durée la plus proche qui divise 256).
-- **Fichiers et projets** : `scenarioDepuisFichier` (ouvrir un .bin), `serialiserProjet` / `chargerProjet` (format `pharmaled-2` ; l'ancien format `pharmaled-1` est repris par sa première animation).
+- **Effets** : `EFFETS` (catalogue, minimum et durée par défaut en images, rôle en entrée / sortie), `imagesEffet(motif, effet, n, parametres)`, `imagesSortie` (effets d'apparition joués à l'envers), `effetsPourRole`, `sansEffetVisible`, rotation (`tournerGrille`, quarts exacts ou continu au plus proche) et retournement.
+- **Scénario** (vocabulaire de `docs/vision_appli.md`) : visuels `motif` / `texte` / `images`, `nouvelleScene` (scène de motif : entrée, `sortie` facultative, `calque` facultatif), `partiesScene` (entrée / tenue / sortie), calque (`imagesCalque`, `combinerCalque` en découpe ou OU, `economieCalque`), `deroulerScenario` (256 images + fin `boucler` / `tenir` / `noir`), `budget`, `ajusterAuBudget`, `proposerBouclage` (durée la plus proche qui divise 256).
+- **Fichiers et projets** : `scenarioDepuisFichier` (ouvrir un .bin), `serialiserProjet` / `chargerProjet` (format `pharmaled-3` ; `pharmaled-2` se lit tel quel, l'ancien `pharmaled-1` est repris par sa première animation).
+- **Non-régression** : une scène sans sortie ni calque donne exactement les mêmes images qu'avant C3b ; `tests/test_coeur.js` vérifie les empreintes SHA-256 des scénarios d'exemple.
 L'ancien montage « v2 » (5 EPROM, ROW.BIN, banques, ZIP) a été retiré du cœur en phase B. Depuis C2, l'interface manipule un seul scénario (plus de banques) ; seul le bloc « APERÇUS DE L'ÉTAPE CRÉER » d'`app.js` fabrique encore des suites `{px, rep}`, jusqu'à sa réécriture en C4.
 
 ## Conventions

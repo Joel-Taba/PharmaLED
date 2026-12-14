@@ -395,7 +395,7 @@ test('retournement : 2 retournements redonnent le motif ; l\'effet passe par une
 
 test('rôles : « Disparition » absente des entrées, « Apparition » absente des sorties ; sortie à l\'envers', () => {
   assert.ok(!P.effetsPourRole('entree').includes('disparition') && P.effetsPourRole('entree').includes('apparition'));
-  assert.ok(!P.effetsPourRole('sortie').includes('apparition') && P.effetsPourRole('sortie').includes('disparition'));
+  assert.ok(!P.effetsPourRole('sortie').includes('apparition') && !P.effetsPourRole('sortie').includes('fixe') && P.effetsPourRole('sortie').includes('disparition'));
   const e = P.imagesEffet(CROIX, 'eclosion', 20), s = P.imagesSortie(CROIX, 'eclosion', 20);
   assert.ok(s.every((g, k) => P.egal(g, e[19 - k])), 'éclosion en sortie = éclosion jouée à l\'envers');
   assert.ok(P.imagesSortie(CROIX, 'clignotement', 12).every((g, k) => P.egal(g, P.imagesEffet(CROIX, 'clignotement', 12)[k])), 'clignotement : tel quel');

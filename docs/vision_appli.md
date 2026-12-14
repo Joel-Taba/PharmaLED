@@ -13,10 +13,12 @@ Principes : **simplicité, efficacité, excellence**. Le circuit est figé (horl
 | **Image** | un état des 256 LED pendant 32 ms (une case du compteur, 32 octets dans le fichier) |
 | **Visuel** | un motif 16×16 créé par l'utilisateur (image, dessin, texte, émoji) |
 | **Scène** | un visuel + un effet + une durée en secondes |
+| **Entrée, tenue, sortie** | les trois temps d'une scène de motif : l'effet d'entrée, le motif tenu, puis l'effet de sortie (facultatif). Sans sortie, l'entrée occupe toute la scène |
+| **Calque** | un texte qui défile par-dessus le motif pendant que celui-ci joue son effet, en « Découpe » (les lettres éteignent le motif) ou en « OU » (les lettres s'ajoutent). La scène dure alors le temps du texte |
 | **Scénario** | la suite des scènes = l'animation complète |
 | **Budget** | les 256 images / 8,19 s disponibles |
 
-Les mots « frame », « rep », « banque », « BANK », « ROW » disparaissent.
+Les mots « frame », « rep », « banque », « BANK », « ROW » disparaissent. Le mot « miroir » reste réservé à l'orientation des matrices (voir plus bas) : l'effet qui retourne le motif s'appelle « Retournement ».
 
 ## Le parcours : 3 étapes
 ### ① Créer un visuel
@@ -26,7 +28,10 @@ Les mots « frame », « rep », « banque », « BANK », « ROW » disparaisse
 
 ### ② Composer le scénario
 - Une liste de scènes, réordonnables par glisser-déposer.
-- Pour chaque scène : le visuel, un **effet** (apparition progressive, fixe, clignotement × N, défilement, tracé point par point, disparition) et une **durée en secondes**, convertie en images (multiple de 32 ms).
+- Pour chaque scène : le visuel, un **effet** (apparition progressive, fixe, clignotement × N, défilement, tracé point par point, disparition, construction, contour, balayage, éclosion, battement, rotation, retournement) et une **durée en secondes**, convertie en images (multiple de 32 ms)
+- **Entrée et sortie** : une scène de motif a un effet d'entrée et, si on veut, un effet de sortie, avec une tenue entre les deux. Les deux effets gardent leur durée par défaut et la tenue prend le reste ; si la scène est trop courte, ils rétrécissent ensemble jusqu'à leur minimum (tenue à 0). En sortie, les effets d'apparition sont joués à l'envers (l'éclosion se referme) ; un effet sans sens dans un rôle n'est pas proposé (pas de « Disparition » en entrée ; ni « Apparition » ni « Image fixe » en sortie, qui reviendrait à prolonger la tenue).
+- **Rotation** : par quarts de tour (exacts) ou en continu (au plus proche, sans flou). Sur un motif symétrique comme la croix, les quarts de tour ne se voient pas : la galerie le signale. **Retournement** : le motif se retourne comme une carte (il s'amincit, se retourne, revient).
+- **Texte en calque** : sur une scène de motif, un texte défile par-dessus le motif (hauteur haut / milieu / bas, police petite de 7 lignes). L'effet du motif est ramené à la durée du texte (effets d'apparition) ou bouclé (effets répétés). Atout : le motif et le texte se jouent **en même temps**, ce qui économise le budget ; l'appli affiche la durée économisée..
 - **Barre de budget** toujours visible : « 5,2 s / 8,19 s (163 / 256 images) ». Orange au-delà de 90 %, rouge en cas de dépassement, avec un bouton « Ajuster au budget » qui réduit les durées proportionnellement.
 - Fin du scénario s'il reste de la place : boucler, garder la dernière image, ou écran noir.
 - **Scénarios d'exemple** prêts à l'emploi, par exemple « Croix de pharmacie » (apparition → 3 clignotements → fixe), « Pharmacie de garde » (texte défilant), « Serpent et bâton ».
@@ -36,12 +41,12 @@ Les mots « frame », « rep », « banque », « BANK », « ROW » disparaisse
 - **Scénarios d'exemple** (galerie avec miniature animée) : un clic les charge, puis on les modifie ou on les complète.
 - **Effets** (galerie) : chaque effet est joué en aperçu **sur le visuel de l'utilisateur** au survol ou au clic, avec sa durée et son coût en images affichés, avant de l'ajouter. Ex. : « Clignotement × 3 — 1,5 s — 48 images ».
 - **Créer sa propre animation** : à partir d'un effet, ou image par image dans l'éditeur LED.
-- **Texte** : défilement ou lettre par lettre, avec une vitesse au choix (lente / normale / rapide = 3 / 2 / 1 image par décalage de colonne) et le coût affiché. Ex. : « PHARMACIE » en défilement normal ≈ 4,5 s.
+- **Texte** : défilement ou lettre par lettre (chaque lettre peut avoir un effet d'entrée), avec une vitesse au choix (lente / normale / rapide = 3 / 2 / 1 image par décalage de colonne) et le coût affiché. Ex. : « PHARMACIE » en défilement normal ≈ 4,5 s.
 
 ### Deux sortes de « miroir » à ne pas confondre
 | | Outils de dessin (éditeur) | Orientation des matrices (câblage) |
 |---|---|---|
-| Rôle | transformer un visuel : miroir horizontal / vertical, rotation, décalages, inversion | compenser une matrice montée à l'envers |
+| Rôle | transformer un visuel : miroir horizontal / vertical, rotation, décalages, inversion (les effets animés s'appellent « Rotation » et « Retournement ») | compenser une matrice montée à l'envers |
 | Visible | oui, dans l'éditeur | non : dans « Réglages avancés » de l'export |
 | Valeur | au choix de l'utilisateur | **aucun miroir** (validé dans Proteus le 13/12/2026) |
 
@@ -66,4 +71,4 @@ Il montre aussi, en direct pendant la lecture, la valeur du compteur (AD0..AD10)
 - Le cœur (visuel → octets → fichier) est court, commenté, et couvert par des tests Node sans dépendance.
 - Le fichier de référence validé dans Proteus sert de test de non-régression.
 - Un seul fichier HTML, hors ligne, aucune dépendance.
-- Projet enregistrable et rouvrable (.json), sauvegarde automatique dans le navigateur.
+- Projet enregistrable et rouvrable (.json, format `pharmaled-3` ; les projets `pharmaled-2` s'ouvrent toujours), sauvegarde automatique dans le navigateur.

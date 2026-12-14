@@ -19,7 +19,7 @@ const T = (() => {
   const ANIMATIONS = Object.fromEntries(Object.entries(P.EFFETS).map(([k, e]) => [k, e.nom]));
   const genererAnimation = (g, effet) => versFrames(P.imagesEffet(g, effet, P.EFFETS[effet].defaut));
   function animationTexte(texte, o) {
-    const r = P.etapesTexte(texte, o.police, o.effet, o.vitesse);
+    const r = P.etapesTexte(texte, o.police, o.effet, o.vitesse, o.entree || null);
     const frames = r.etapes.map(e => ({ px: e.grille, rep: e.images }));
     const images = frames.reduce((s, f) => s + f.rep, 0);
     return { frames, images, inconnus: r.inconnus, elements: r.elements, trop: images > P.IMAGES_MAX };
@@ -190,7 +190,8 @@ const FINS_COURTES = { tenir: 'Garder', noir: 'Noir', boucler: 'Boucler', etirer
 const COULEURS_SCENES = ['#2e9e5b', '#3a7bd5', '#8a5cc7', '#1f9aa6', '#b07a1f', '#c2577a'];
 const couleurScene = i => COULEURS_SCENES[i % COULEURS_SCENES.length];
 const nomScene = s => (s.visuel.type === 'texte' ? `« ${s.visuel.texte} »` : s.visuel.nom);
-const nomEffet = s => (s.visuel.type === 'motif' ? P.EFFETS[s.effet].nom + (s.effet === 'clignotement' ? ` × ${s.parametres.fois}` : '')
+const nomEffet = s => (s.visuel.type === 'motif'
+  ? nomEffetDe(s.effet, s.parametres) + (s.sortie ? `, puis ${nomEffetDe(s.sortie.effet, s.sortie.parametres)}` : '') + (s.calque ? ', avec texte en calque' : '')
   : s.visuel.type === 'texte' ? P.EFFETS_TEXTE[s.effet] : 'Images personnalisées');
 /* Pour chaque image du compteur : la scène qui la produit (-1 : écran noir) et si c'est du
  * remplissage (images ajoutées par la fin du scénario). Calculé sur le scénario réellement joué
@@ -299,7 +300,7 @@ function afficherScenes() {
   scenes.forEach((s, i) => {
     const li = document.createElement('li');
     li.className = 'scene' + (i === etat.sceneChoisie ? ' choisie' : '');
-    li.draggable = true; li.dataset.i = i;
+    li.draggable = etat.calqueOuvert !== i; li.dataset.i = i;
     li.style.setProperty('--couleur', couleurScene(i));
     const imgs = P.imagesDeScene(s), duree = P.dureeScene(s), jouee = effectif ? P.dureeScene(effectif.scenes[i]) : duree;
     li.innerHTML = `<span class="poignee" title="Glisser pour déplacer" aria-hidden="true">⋮⋮</span>
@@ -316,10 +317,21 @@ function afficherScenes() {
       sel.value = valeur; sel.onchange = () => modifierScene(i, sc => change(sc, sel.value)); reglages.appendChild(sel);
     };
     if (s.visuel.type === 'motif') {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-effet';
-      b.title = 'Changer l\'effet de cette scène'; b.textContent = nomEffet(s);
-      b.onclick = () => ouvrirEffetsScene(i);
-      reglages.appendChild(b);
+      const bouton = (texte, titre, action) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-effet';
+        b.title = titre; b.textContent = texte; b.onclick = action; reglages.appendChild(b);
+      };
+      bouton(`Entrée : ${nomEffetDe(s.effet, s.parametres)}`, 'Changer l\'effet d\'entrée', () => ouvrirEffetsScene(i, 'entree'));
+      bouton(`Sortie : ${s.sortie ? nomEffetDe(s.sortie.effet, s.sortie.parametres) : 'aucune'}`, 'Changer l\'effet de sortie', () => ouvrirEffetsScene(i, 'sortie'));
+      bouton(s.calque ? `Texte en calque : « ${s.calque.texte} »` : '+ Texte en calque', 'Un texte qui défile par-dessus le motif, sans durée en plus', () => basculerCalque(i));
+      if (s.sortie && !s.calque) {
+        const pa = P.partiesScene(s), small = document.createElement('small'); small.className = 'parties';
+        small.textContent = `entrée ${sec(pa.entree)} s, tenue ${sec(pa.tenue)} s, sortie ${sec(pa.sortie)} s`;
+        reglages.appendChild(small);
+      }
+      if (s.calque) {
+        zoneDuree.innerHTML = `<span>${sec(duree)} s</span><small>durée du texte</small>`;
+      } else {
       zoneDuree.innerHTML = '<label><input type="number" min="0.03" step="0.1" aria-label="Durée en secondes"> s</label><small></small><small class="jouee"></small>';
       const inp = zoneDuree.querySelector('input'); inp.value = versSecondes(duree);
       inp.onchange = () => modifierScene(i, sc => { sc.images = Math.max(P.minimumScene(sc), P.imagesDepuisSecondes(+inp.value || 0)); });
@@ -327,15 +339,19 @@ function afficherScenes() {
       const note = zoneDuree.querySelector('.jouee');
       note.hidden = jouee === duree;
       note.textContent = `jouée ${sec(jouee)} s (${jouee} images)`;
+      }
+      if (etat.calqueOuvert === i) li.appendChild(panneauCalque(s, i));
     } else if (s.visuel.type === 'texte') {
       ajouterChoix(Object.entries(P.EFFETS_TEXTE), s.effet, 'Effet du texte', (sc, v) => { sc.effet = v; });
-      ajouterChoix(Object.entries(P.VITESSES_TEXTE).map(([k, v]) => [k, v.nom]), s.parametres.vitesse, 'Vitesse', (sc, v) => { sc.parametres = { vitesse: v }; });
+      ajouterChoix(Object.entries(P.VITESSES_TEXTE).map(([k, v]) => [k, v.nom]), s.parametres.vitesse, 'Vitesse', (sc, v) => { sc.parametres = Object.assign({}, sc.parametres, { vitesse: v }); });
+      if (s.effet === 'lettres') ajouterChoix([['', 'Entrée des lettres : aucune'], ...P.effetsPourRole('entree').map(k => [k, `Entrée des lettres : ${P.EFFETS[k].nom}`])],
+        s.parametres.entree || '', 'Effet d\'entrée de chaque lettre', (sc, v) => { sc.parametres = v ? { vitesse: sc.parametres.vitesse, entree: v } : { vitesse: sc.parametres.vitesse }; });
       zoneDuree.innerHTML = `<span>${sec(duree)} s</span><small>${duree} images</small>`;
     } else {
       reglages.textContent = `Images personnalisées (${duree})`;
       zoneDuree.innerHTML = `<span>${sec(duree)} s</span><small>${duree} images</small>`;
     }
-    li.onclick = e => { if (e.target.closest('select, input, button, label')) return; choisirScene(i); };
+    li.onclick = e => { if (e.target.closest('select, input, button, label, .scene-calque')) return; choisirScene(i); };
     li.querySelectorAll('[data-a]').forEach(b => b.onclick = () => ({ monter: () => deplacerScene(i, i - 1), descendre: () => deplacerScene(i, i + 1), supprimer: () => supprimerScene(i) })[b.dataset.a]());
     li.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', String(i)); li.classList.add('deplacee'); });
     li.addEventListener('dragend', () => li.classList.remove('deplacee'));
@@ -345,31 +361,84 @@ function afficherScenes() {
     liste.appendChild(li);
   });
 }
-/* Changer l'effet d'une scène : la galerie s'ouvre dans une fenêtre, sur le visuel de la scène. */
-function ouvrirEffetsScene(i) {
-  etat.sceneEffets = i;
-  $('dialogueEffetsTitre').textContent = `Effet de la scène ${i + 1} : ${nomScene(etat.scenario.scenes[i])}`;
+/* Entrée ou sortie d'une scène : la galerie s'ouvre dans une fenêtre, sur le visuel de la scène.
+ * En sortie, les aperçus jouent l'effet comme il sera joué. La durée de la scène est conservée. */
+function ouvrirEffetsScene(i, role = 'entree') {
+  etat.sceneEffets = i; etat.roleEffets = role;
+  $('dialogueEffetsTitre').textContent = `${role === 'sortie' ? 'Sortie' : 'Entrée'} de la scène ${i + 1} : ${nomScene(etat.scenario.scenes[i])}`;
+  $('dialogueEffetsAide').textContent = role === 'sortie'
+    ? 'un clic choisit l\'effet de sortie ; les effets d\'apparition sont joués à l\'envers ; la tenue s\'ajuste'
+    : 'un clic choisit l\'effet d\'entrée ; la durée de la scène est conservée';
   afficherEffetsScene();
   const d = $('dialogueEffets'); if (d.showModal && !d.open) d.showModal();
 }
+/* La scène telle qu'elle serait avec cet effet dans ce rôle (pour la durée de la partie). */
+function sceneAvec(s, role, effet, parametres) {
+  const sc = Object.assign({}, s);
+  if (role === 'sortie') sc.sortie = effet ? { effet, parametres: Object.assign({}, P.EFFETS[effet].parametres, parametres) } : null;
+  else { sc.effet = effet; sc.parametres = Object.assign({}, P.EFFETS[effet].parametres, parametres); }
+  sc.images = Math.max(P.minimumMotif(sc), sc.images);
+  return sc;
+}
 function afficherEffetsScene() {
-  const i = etat.sceneEffets, s = etat.scenario.scenes[i];
-  const autres = P.longueurScenario(etat.scenario) - P.dureeScene(s);
+  const i = etat.sceneEffets, role = etat.roleEffets, s = etat.scenario.scenes[i];
+  const actuel = role === 'sortie' ? s.sortie : { effet: s.effet, parametres: s.parametres };
+  const p = (actuel && actuel.parametres) || {};
   creerGalerieEffets($('galerieEffetsScene'), {
-    grille: s.visuel.grille, restant: P.IMAGES_MAX - autres,
-    duree: (effet, parametres) => Math.max(P.minimumEffet(effet, parametres), s.images),
-    choisi: s.effet, fois: s.effet === 'clignotement' ? s.parametres.fois : 3, onChoix: choisirEffetScene,
+    role, grille: s.visuel.grille, restant: Infinity,
+    duree: (effet, parametres) => P.partiesScene(sceneAvec(s, role, effet, parametres))[role === 'sortie' ? 'sortie' : 'entree'],
+    choisi: actuel ? actuel.effet : null, fois: p.fois || 3, modeRotation: p.mode || 'quarts', onChoix: choisirEffetScene,
   });
 }
-function choisirEffetScene(effet, parametres = {}, depuisNombre = false) {
-  const i = etat.sceneEffets;
-  modifierScene(i, sc => {
-    sc.effet = effet; sc.parametres = Object.assign({}, P.EFFETS[effet].parametres, parametres);
-    sc.images = Math.max(P.minimumScene(sc), sc.images);
-  });
+function choisirEffetScene(effet, parametres = {}, depuisReglage = false) {
+  const i = etat.sceneEffets, role = etat.roleEffets || 'entree';
+  modifierScene(i, sc => Object.assign(sc, sceneAvec(sc, role, effet, parametres)));
   const s = etat.scenario.scenes[i];
-  if (depuisNombre) afficherEffetsScene(); else fermerEffets();
-  toast(`Scène ${i + 1} : ${nomEffet(s)}, ${sec(P.dureeScene(s))} s`);
+  if (depuisReglage) afficherEffetsScene(); else fermerEffets();
+  toast(`Scène ${i + 1} : ${role === 'sortie' ? 'sortie' : 'entrée'} ${nomEffetDe(effet, parametres)}, ${sec(P.dureeScene(s))} s`);
+}
+
+/* Texte en calque : il défile par-dessus le motif pendant que celui-ci joue son effet. */
+function basculerCalque(i) { etat.calqueOuvert = etat.calqueOuvert === i ? null : i; afficherScenes(); }
+function definirCalque(i, calque) {
+  modifierScene(i, sc => Object.assign(sc, P.nouvelleScene(sc.visuel, sc.effet, { parametres: sc.parametres, images: sc.images, sortie: sc.sortie, calque })));
+  const s = etat.scenario.scenes[i];
+  toast(s.calque ? `Scène ${i + 1} : texte en calque « ${s.calque.texte} », ${sec(P.dureeScene(s))} s. Le calque économise ${sec(P.economieCalque(s))} s.`
+    : `Scène ${i + 1} : calque retiré`);
+}
+function panneauCalque(s, i) {
+  const c = s.calque || { texte: '', mode: 'decoupe', hauteur: 'milieu', vitesse: 'normale', motif: P.EFFETS_REPETES.includes(s.effet) ? 'boucler' : 'etirer' };
+  const pan = document.createElement('div'); pan.className = 'scene-calque';
+  pan.innerHTML = `<label class="champ">Texte qui défile par-dessus le motif <input type="text" placeholder="Ex. : PHARMACIE DE GARDE"></label>
+    <div class="calque-choix"></div><p class="economie"></p>
+    <div class="rangee"><button class="btn" type="button" data-c="fermer">Fermer</button><button class="btn danger" type="button" data-c="retirer">Retirer le calque</button></div>`;
+  const inp = pan.querySelector('input'); inp.value = c.texte;
+  inp.onchange = () => definirCalque(i, Object.assign({}, c, { texte: inp.value }));
+  const choix = pan.querySelector('.calque-choix');
+  const groupe = (titre, options, cle) => {
+    const f = document.createElement('fieldset'); f.className = 'segmente';
+    f.innerHTML = `<legend></legend><div class="segments"></div>`;
+    f.querySelector('legend').textContent = titre;
+    for (const [v, t] of options) {
+      const l = document.createElement('label'); l.className = 'segment';
+      l.innerHTML = `<input type="radio" name="calque-${i}-${cle}" value="${v}"><span></span>`;
+      l.querySelector('span').textContent = t;
+      const r = l.querySelector('input'); r.checked = c[cle] === v;
+      r.onchange = () => { if (c.texte.trim()) definirCalque(i, Object.assign({}, c, { [cle]: v })); else { c[cle] = v; } };
+      f.querySelector('.segments').appendChild(l);
+    }
+    choix.appendChild(f);
+  };
+  groupe('Mode', Object.entries(P.MODES_CALQUE), 'mode');
+  groupe('Hauteur du texte', Object.entries(P.HAUTEURS_CALQUE), 'hauteur');
+  groupe('Vitesse', Object.entries(P.VITESSES_TEXTE).map(([k, v]) => [k, v.nom]), 'vitesse');
+  groupe('Effet du motif sous le texte', [['etirer', 'Ramené'], ['boucler', 'Bouclé']], 'motif');
+  pan.querySelector('.economie').textContent = s.calque
+    ? `Le motif et le texte se jouent en même temps : le calque économise ${sec(P.economieCalque(s))} s (sans lui, le texte demanderait une scène de plus).`
+    : 'Tapez un texte : il défilera par-dessus le motif, sans durée en plus. « Découpe » éteint les LED du motif sous les lettres.';
+  pan.querySelector('[data-c="fermer"]').onclick = () => basculerCalque(i);
+  pan.querySelector('[data-c="retirer"]').onclick = () => { etat.calqueOuvert = null; definirCalque(i, null); };
+  return pan;
 }
 function fermerEffets() {
   const d = $('dialogueEffets'); if (d.open && d.close) d.close();
@@ -655,33 +724,62 @@ function texteCout(n, restant) {
   const trop = n - Math.max(0, restant);
   return { cout: `${sec(n)} s · ${n} images`, depasse: trop > 0 ? `dépasse de ${sec(trop)} s` : '' };
 }
-/* Construit la galerie dans « conteneur ». o : { grille, duree(effet, parametres) -> images,
- * restant (images libres dans le budget), choisi, fois, onChoix(effet, parametres, depuisNombre) } */
+/* Nom d'un effet avec ses réglages : « Clignotement × 3 », « Rotation (en continu) ». */
+function nomEffetDe(effet, p = {}) {
+  if (!effet) return 'aucune';
+  return P.EFFETS[effet].nom + (effet === 'clignotement' ? ` × ${p.fois || 3}` : effet === 'rotation' ? (p.mode === 'continu' ? ' (en continu)' : ' (par quarts)') : '');
+}
+/* Construit la galerie dans « conteneur ». o : { role ('entree' | 'sortie'), grille,
+ * duree(effet, parametres) -> images, restant (images libres), choisi (effet ou null), fois,
+ * modeRotation, onChoix(effet ou null, parametres, depuisReglage) }.
+ * En sortie, les aperçus jouent l'effet comme il sera joué (à l'envers pour une apparition), et la
+ * première carte est « Aucune sortie ». Les effets sans sens dans le rôle ne sont pas proposés. */
 function creerGalerieEffets(conteneur, o) {
   let g = [...galeries].find(x => x.conteneur === conteneur);
   if (!g) { g = { conteneur, cartes: [], visible: !observateur }; galeries.add(g); if (observateur) observateur.observe(conteneur); }
   conteneur.innerHTML = ''; g.cartes = [];
-  for (const [effet, def] of Object.entries(P.EFFETS)) {
-    const parametres = effet === 'clignotement' ? { fois: o.fois } : {};
-    const n = o.duree(effet, parametres), choisi = effet === o.choisi, cout = texteCout(n, o.restant);
+  const role = o.role || 'entree';
+  for (const effet of (role === 'sortie' ? [null] : []).concat(P.effetsPourRole(role))) {
+    const parametres = effet === 'clignotement' ? { fois: o.fois || 3 } : effet === 'rotation' ? { mode: o.modeRotation || 'quarts' } : {};
+    const choisi = effet === o.choisi;
     const carte = document.createElement('div');
     carte.className = 'carte-effet' + (choisi ? ' choisi' : '');
     carte.setAttribute('role', 'button'); carte.tabIndex = 0; carte.setAttribute('aria-pressed', String(choisi));
-    carte.innerHTML = `<canvas width="${gCarte.cote}" height="${gCarte.cote}"></canvas><b></b><small class="cout"></small><small class="depasse"></small>`;
-    carte.querySelector('b').textContent = def.nom + (effet === 'clignotement' ? ` × ${o.fois}` : '');
-    carte.querySelector('.cout').textContent = cout.cout;
-    const dep = carte.querySelector('.depasse'); dep.textContent = cout.depasse; dep.hidden = !cout.depasse;
-    if (effet === 'clignotement') {              // le nombre de fois se règle sur la carte
-      const l = document.createElement('label'); l.className = 'fois-carte';
-      l.innerHTML = 'Nombre de fois <input type="number" min="1" max="20" step="1">';
-      const inp = l.querySelector('input'); inp.value = o.fois;
-      inp.onchange = () => o.onChoix('clignotement', { fois: Math.max(1, Math.min(20, Math.round(+inp.value) || 1)) }, true);
-      carte.appendChild(l);
+    carte.innerHTML = `<canvas width="${gCarte.cote}" height="${gCarte.cote}"></canvas><b></b><small class="cout"></small><small class="depasse"></small><small class="note"></small>`;
+    let images;
+    if (!effet) {                                  // pas de sortie : l'entrée occupe toute la scène
+      images = [o.grille];
+      carte.querySelector('b').textContent = 'Aucune sortie';
+      carte.querySelector('.cout').textContent = 'l\'entrée occupe toute la scène';
+    } else {
+      const n = o.duree(effet, parametres), cout = texteCout(n, o.restant);
+      images = role === 'sortie' ? P.imagesSortie(o.grille, effet, n, parametres) : P.imagesEffet(o.grille, effet, n, parametres);
+      carte.querySelector('b').textContent = nomEffetDe(effet, parametres) + (role === 'sortie' && P.EFFETS[effet].sortie === 'inverse' ? ', à l\'envers' : '');
+      carte.querySelector('.cout').textContent = cout.cout;
+      const dep = carte.querySelector('.depasse'); dep.textContent = cout.depasse; dep.hidden = !cout.depasse;
+      const invisible = images.every(x => P.egal(x, images[0]));
+      const note = carte.querySelector('.note');
+      note.hidden = !invisible;
+      note.textContent = !invisible ? '' : 'sans effet visible sur ce motif' + (effet === 'rotation' && parametres.mode === 'quarts' ? ' : essayez « En continu »' : '');
+      if (effet === 'clignotement') {              // le nombre de fois se règle sur la carte
+        const l = document.createElement('label'); l.className = 'reglage-carte';
+        l.innerHTML = 'Nombre de fois <input type="number" min="1" max="20" step="1">';
+        const inp = l.querySelector('input'); inp.value = parametres.fois;
+        inp.onchange = () => o.onChoix('clignotement', { fois: Math.max(1, Math.min(20, Math.round(+inp.value) || 1)) }, true);
+        carte.appendChild(l);
+      }
+      if (effet === 'rotation') {                  // par quarts de tour ou en continu
+        const l = document.createElement('label'); l.className = 'reglage-carte';
+        l.innerHTML = '<select aria-label="Type de rotation"><option value="quarts">Par quarts de tour</option><option value="continu">En continu</option></select>';
+        const sel = l.querySelector('select'); sel.value = parametres.mode;
+        sel.onchange = () => o.onChoix('rotation', { mode: sel.value }, true);
+        carte.appendChild(l);
+      }
     }
     const choisir = () => o.onChoix(effet, parametres, false);
-    carte.onclick = e => { if (e.target.closest('label, input')) return; choisir(); };
+    carte.onclick = e => { if (e.target.closest('label, input, select')) return; choisir(); };
     carte.onkeydown = e => { if (e.target === carte && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choisir(); } };
-    const ctx = carte.querySelector('canvas').getContext('2d'), images = P.imagesEffet(o.grille, effet, n, parametres);
+    const ctx = carte.querySelector('canvas').getContext('2d');
     dessinerLED(ctx, images[images.length - 1], gCarte, { lueur: false });
     g.cartes.push({ ctx, images, dernier: -1 });
     conteneur.appendChild(carte);
@@ -690,19 +788,19 @@ function creerGalerieEffets(conteneur, o) {
 }
 
 /* Étape Créer : l'effet de la scène qui sera ajoutée, choisi dans la galerie. */
-etat.effetCreer = 'construction'; etat.foisCreer = 3;
-const parametresCreer = () => (etat.effetCreer === 'clignotement' ? { fois: etat.foisCreer } : {});
+etat.effetCreer = 'construction'; etat.foisCreer = 3; etat.modeRotationCreer = 'quarts';
+const parametresCreer = () => (etat.effetCreer === 'clignotement' ? { fois: etat.foisCreer } : etat.effetCreer === 'rotation' ? { mode: etat.modeRotationCreer } : {});
 const dureeCreer = (effet, parametres) => Math.max(P.minimumEffet(effet, parametres), P.EFFETS[effet].defaut);
-const nomEffetCreer = () => P.EFFETS[etat.effetCreer].nom + (etat.effetCreer === 'clignotement' ? ` × ${etat.foisCreer}` : '');
+const nomEffetCreer = () => nomEffetDe(etat.effetCreer, parametresCreer());
 function afficherEffetsCreer() {
   const r = etat.resultat; if (!r) return;
   creerGalerieEffets($('galerieEffets'), {
-    grille: r.grille, duree: dureeCreer, restant: P.IMAGES_MAX - P.longueurScenario(etat.scenario),
-    choisi: etat.effetCreer, fois: etat.foisCreer, onChoix: choisirEffetCreer,
+    role: 'entree', grille: r.grille, duree: dureeCreer, restant: P.IMAGES_MAX - P.longueurScenario(etat.scenario),
+    choisi: etat.effetCreer, fois: etat.foisCreer, modeRotation: etat.modeRotationCreer, onChoix: choisirEffetCreer,
   });
 }
 function choisirEffetCreer(effet, parametres = {}) {
-  etat.effetCreer = effet; if (parametres.fois) etat.foisCreer = parametres.fois;
+  etat.effetCreer = effet; if (parametres.fois) etat.foisCreer = parametres.fois; if (parametres.mode) etat.modeRotationCreer = parametres.mode;
   demarrerApercu();
 }
 
@@ -891,11 +989,13 @@ P.EMOJIS.forEach(e => {
   $('paletteTexte').appendChild(b);
 });
 document.querySelectorAll('[data-texte]').forEach(b => b.onclick = () => { $('texteSaisie').value = b.dataset.texte; majTexte(); });
-['texteSaisie', 'texteStyle', 'texteEffet', 'texteVitesse'].forEach(id => $(id).addEventListener('input', () => majTexte()));
+['texteSaisie', 'texteStyle', 'texteEffet', 'texteVitesse', 'texteEntree'].forEach(id => $(id).addEventListener('input', () => majTexte()));
+for (const k of P.effetsPourRole('entree')) $('texteEntree').add(new Option(P.EFFETS[k].nom, k));
 function majTexte() {
   const effet = $('texteEffet').value;
   const vitesse = $('texteVitesse').value;
-  const r = T.animationTexte($('texteSaisie').value, { police: $('texteStyle').value, effet, vitesse });
+  $('lblEntree').hidden = effet !== 'lettres';
+  const r = T.animationTexte($('texteSaisie').value, { police: $('texteStyle').value, effet, vitesse, entree: effet === 'lettres' ? $('texteEntree').value || null : null });
   etat.animTexte = r;
   jouerApercu('texte', $('apercuTexte'), r.frames, $('legendeTexte'), 'Aperçu sur les 4 matrices');
   const info = $('infoTexte');
@@ -911,7 +1011,7 @@ function majTexte() {
 $('placerTexte').onclick = () => {
   const r = etat.animTexte; if (!r || !r.elements) return;
   const texte = $('texteSaisie').value;
-  const s = P.nouvelleScene(P.visuelTexte(texte, $('texteStyle').value), $('texteEffet').value, { vitesse: $('texteVitesse').value });
+  const s = P.nouvelleScene(P.visuelTexte(texte, $('texteStyle').value), $('texteEffet').value, { vitesse: $('texteVitesse').value, entree: $('texteEntree').value || null });
   ajouterScenes([s], `texte « ${texte.trim().slice(0, 18)} », ${sec(s.images)} s`);
 };
 
@@ -1180,5 +1280,5 @@ if (prm.get('demo')) {
   if (prm.get('anim') && P.EFFETS[prm.get('anim')]) setTimeout(() => { choisirEffetCreer(prm.get('anim')); $('genererAnim').click(); }, 400);
 }
 window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
-  choisirEffetCreer, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null };   // pour les essais et la console
+  choisirEffetCreer, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte };   // pour les essais et la console
 })();

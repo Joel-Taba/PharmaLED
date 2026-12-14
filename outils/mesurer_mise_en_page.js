@@ -58,9 +58,21 @@ const MESURE = `(async () => {
   await aller('animation');
   etat.scenario.scenes = [P.nouvelleScene(P.visuelMotif(croix, 'Croix'), 'construction', { images: 161 })];
   etat.scenario.fin = 'ajuster'; app.rafraichir(); await pause(100);
-  const li = document.querySelector('.scene'), commande = li.querySelector('.scene-reglages select, .scene-reglages .btn-effet').getBoundingClientRect();
+  const li = document.querySelector('.scene'), commandes = [...li.querySelectorAll('.scene-reglages select, .scene-reglages .btn-effet')].map(e => e.getBoundingClientRect());
   const note = li.querySelector('.jouee').getBoundingClientRect(), duree = li.querySelector('.scene-duree').getBoundingClientRect();
-  res.recouvrement = Math.round(inter(commande, note) + inter(commande, duree));
+  res.recouvrement = Math.round(commandes.reduce((s, c) => s + inter(c, note) + inter(c, duree), 0));
+  // scène avec sortie, puis scène à texte en calque, panneau du calque ouvert
+  etat.scenario.scenes = [P.nouvelleScene(P.visuelMotif(croix, 'Croix'), 'eclosion', { images: 160, sortie: { effet: 'eclosion' } }),
+    P.nouvelleScene(P.visuelMotif(croix, 'Croix'), 'eclosion', { calque: { texte: 'PHARMACIE DE GARDE' } })];
+  etat.scenario.fin = 'noir'; app.rafraichir(); app.basculerCalque(1); await pause(100);
+  const lis = [...document.querySelectorAll('.scene')], largeur = document.documentElement.clientWidth;
+  const debords = lis.flatMap(li => { const b = li.getBoundingClientRect(); return [...li.querySelectorAll('*:not([type=radio])')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > b.right + 1 || r.left < b.left - 1); }); });
+  const blocs = [...document.querySelectorAll('.scene-calque fieldset, .scene-calque input[type=text], .scene-calque .economie, .scene-calque .btn')].map(e => e.getBoundingClientRect());
+  const petits = (page) => [...document.querySelectorAll('body *')].filter(e => e.getClientRects().length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
+    && parseFloat(getComputedStyle(e).fontSize) < 13).map(e => page + ' : ' + e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/ +/).join('.') : '') + ' (' + parseFloat(getComputedStyle(e).fontSize).toFixed(1) + ' px)');
+  res.petits = petits('scénario');
+  res.calque = { ouvert: !!document.querySelector('.scene-calque'), parties: !!lis[0].querySelector('.parties'), debords: debords.length,
+    recouvrements: blocs.filter((a, i) => blocs.some((b, j) => j !== i && inter(a, b) > 1)).length, defilement: document.documentElement.scrollWidth > largeur };
   // dépassement : bloc rouge et graduations
   etat.scenario.scenes = [P.nouvelleScene(P.visuelMotif(croix, 'Croix'), 'fixe', { images: 300 })];
   etat.scenario.fin = 'tenir'; app.rafraichir(); await pause(100);
@@ -76,7 +88,7 @@ const MESURE = `(async () => {
   app.exemple('croix'); await pause(900);
   const cartes = [...document.querySelectorAll('#galerieEffets .carte-effet')];
   const rc = cartes.map(c => c.getBoundingClientRect());
-  res.galerie = { cartes: cartes.length, recouvrements: rc.filter((a, i) => rc.some((b, j) => j !== i && inter(a, b) > 1)).length };
+  res.galerie = { cartes: cartes.length, attendues: P.effetsPourRole('entree').length, recouvrements: rc.filter((a, i) => rc.some((b, j) => j !== i && inter(a, b) > 1)).length };
   document.getElementById('galerieEffets').scrollIntoView(); await pause(300);
   res.galerie.animeeVisible = app.effetsAnimes();
   await aller('export'); await pause(300);
@@ -86,6 +98,7 @@ const MESURE = `(async () => {
   for (const page of ['creation', 'animation', 'export']) {
     await aller(page);
     const w = document.documentElement.clientWidth;
+    if (page !== 'animation') res.petits.push(...petits(page));
     res.defilement[page] = document.documentElement.scrollWidth > w
       ? [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > w + 1 && getComputedStyle(e).position !== 'fixed'; })
         .filter(e => ![...e.querySelectorAll('*')].some(f => f.getBoundingClientRect().right > w + 1)).slice(0, 4)
@@ -132,20 +145,22 @@ const MESURE = `(async () => {
     const creer = await cmd('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(path.join(captures, `creer-${l}.png`), Buffer.from(creer.result.data, 'base64'));
     const pages = Object.entries(m.defilement).filter(([, f]) => f.length);
-    const g = m.galerie;
-    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.textesCoupes} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée |`);
+    const g = m.galerie, c = m.calque;
+    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.textesCoupes} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${m.petits.length} | ${c.ouvert ? 'ouvert' : 'fermé'}, ${c.debords} débord, ${c.recouvrements} recouvrement${c.defilement ? ', défilement' : ''} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée |`);
     if (m.recouvrement) defauts.push(`${l} px : la commande d'effet recouvre la durée (${m.recouvrement} px²)`);
     for (const [p, f] of pages) defauts.push(`${l} px : défilement horizontal sur la page ${p} (${f.join(', ')})`);
     if (m.graduations) defauts.push(`${l} px : ${m.graduations} graduation(s) chevauchée(s)`);
     if (m.textesCoupes) defauts.push(`${l} px : ${m.textesCoupes} texte(s) coupé(s)`);
     if (l < 560 && m.blocRouge !== 'sous la barre') defauts.push(`${l} px : le bloc rouge devrait être sous la barre`);
     if (l < 560 && m.entete.fixe) defauts.push(`${l} px : l'en-tête ne devrait pas rester fixe`);
-    if (g.cartes !== 11 || g.recouvrements) defauts.push(`${l} px : galerie d'effets (${g.cartes} cartes, ${g.recouvrements} recouvrement)`);
+    if (g.cartes !== g.attendues || g.recouvrements) defauts.push(`${l} px : galerie d'effets (${g.cartes} cartes sur ${g.attendues}, ${g.recouvrements} recouvrement)`);
+    if (m.petits.length) defauts.push(`${l} px : texte(s) sous 13 px (${[...new Set(m.petits)].slice(0, 4).join(', ')})`);
+    if (!c.ouvert || !c.parties || c.debords || c.recouvrements || c.defilement) defauts.push(`${l} px : scène à calque (${JSON.stringify(c)})`);
     if (!g.animeeVisible || !g.arreteeCachee) defauts.push(`${l} px : galerie d'effets animée hors de vue ou immobile à l'écran`);
   }
   console.log(`Navigateur : ${path.basename(navigateur)} — captures : ${captures}\n`);
-  console.log('| Largeur | Recouvrement (px²) | Défilement horizontal | Bloc rouge | Graduations chevauchées | Textes coupés | En-tête | Galerie d\'effets |');
-  console.log('|---|---|---|---|---|---|---|---|');
+  console.log('| Largeur | Recouvrement (px²) | Défilement horizontal | Bloc rouge | Graduations chevauchées | Textes coupés | En-tête | Textes < 13 px | Panneau du calque | Galerie d\'effets |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|');
   lignes.forEach(l => console.log(l));
   console.log(defauts.length ? `\n${defauts.length} défaut(s) :\n- ${defauts.join('\n- ')}` : '\nAucun défaut.');
   process.exitCode = defauts.length ? 1 : 0;

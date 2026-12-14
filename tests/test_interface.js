@@ -142,7 +142,7 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   verifie('« Ouvrir un .bin » puis exporter : fichier identique', Buffer.compare(exporter(), ref('feu_pharmacie_8192.bin')) === 0);
   elements.sauverProjet.onclick();
   const projet = produits.pop();
-  verifie('« Enregistrer le projet » : format pharmaled-2', JSON.parse(projet.toString('utf8')).format === 'pharmaled-2');
+  verifie('« Enregistrer le projet » : format pharmaled-3', JSON.parse(projet.toString('utf8')).format === 'pharmaled-3');
   app.chargerExemple(exemples[1]);
   await elements.fichierProjet.onchange(fichier('projet_pharmaled.json', projet));
   verifie('« Ouvrir un projet » puis exporter : fichier identique', Buffer.compare(exporter(), ref('feu_pharmacie_8192.bin')) === 0, message());
@@ -164,12 +164,49 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   verifie('clignotement : le nombre de fois choisi sur la carte est repris (× 5)', cligne.effet === 'clignotement' && cligne.parametres.fois === 5 && cligne.images === 48, JSON.stringify(cligne.parametres));
   const derniere = etat.scenario.scenes.length - 1;
   app.ouvrirEffetsScene(derniere);
-  verifie('liste des scènes : la galerie s\'ouvre pour la scène choisie', String(elements.dialogueEffetsTitre.textContent) === `Effet de la scène ${derniere + 1} : Croix`, String(elements.dialogueEffetsTitre.textContent));
+  verifie('liste des scènes : la galerie s\'ouvre pour la scène choisie', String(elements.dialogueEffetsTitre.textContent) === `Entrée de la scène ${derniere + 1} : Croix`, String(elements.dialogueEffetsTitre.textContent));
   app.choisirEffetScene('trace');
-  verifie('changer l\'effet d\'une scène garde sa durée', etat.scenario.scenes[derniere].effet === 'trace' && etat.scenario.scenes[derniere].images === 48 && /Scène \d+ : Tracé point par point, 1,54 s/.test(message()), message());
+  verifie('changer l\'effet d\'une scène garde sa durée', etat.scenario.scenes[derniere].effet === 'trace' && etat.scenario.scenes[derniere].images === 48 && /Scène \d+ : entrée Tracé point par point, 1,54 s/.test(message()), message());
   const sourceApp = fs.readFileSync(path.join(RACINE, 'src', 'app.js'), 'utf8'), sourceHtml = fs.readFileSync(path.join(RACINE, 'src', 'index.html'), 'utf8');
   const affiches = [...sourceApp.matchAll(/[`'"][^`'"\n]*(?<![A-Za-z.])frames?(?![A-Za-z])[^`'"\n]*[`'"]/g)].map(m => m[0]).concat((sourceHtml.match(/>[^<]*\bframes?\b[^<]*</g) || []));
   verifie('vocabulaire : plus de « frames » dans les textes affichés', affiches.length === 0, affiches.join(' | '));
+
+  console.log('Entrée, sortie, calque, rotation (C3b)');
+  const croix = exemples[0].scenes[0].visuel.grille;
+  etat.scenario.scenes = []; app.rafraichir();
+  app.choisirEffetCreer('rotation', { mode: 'continu' });
+  verifie('Créer : rotation « En continu » reprise dans le nom de l\'effet', etat.effetCreer === 'rotation' && /^Rotation/.test(String(elements.resumeAnim.textContent)) && /continu/.test(String(elements.resumeAnim.textContent)), String(elements.resumeAnim.textContent));
+  elements.genererAnim.onclick();
+  const tourne = etat.scenario.scenes[etat.scenario.scenes.length - 1];
+  verifie('« Ajouter au scénario » : rotation continue, 64 images', tourne.effet === 'rotation' && tourne.parametres.mode === 'continu' && tourne.images === 64, JSON.stringify(tourne.parametres));
+  verifie('rotation par quarts de tour sur la croix : « sans effet visible sur ce motif »', P.sansEffetVisible(croix, 'rotation', { mode: 'quarts', tours: 1 }, 64) === true && P.sansEffetVisible(croix, 'rotation', { mode: 'continu', tours: 1 }, 64) === false);
+  verifie('galerie « Sortie » : sans Apparition ni Image fixe, avec « Aucune sortie » ; galerie « Entrée » : sans Disparition',
+    !P.effetsPourRole('sortie').includes('apparition') && !P.effetsPourRole('sortie').includes('fixe') && !P.effetsPourRole('entree').includes('disparition') && P.effetsPourRole('entree').includes('rotation') && P.effetsPourRole('entree').includes('retournement'));
+  etat.scenario.scenes = [motif(100, 'apparition')]; etat.scenario.fin = 'noir'; app.rafraichir();
+  app.ouvrirEffetsScene(0, 'sortie');
+  verifie('la galerie de sortie s\'ouvre pour la scène choisie', String(elements.dialogueEffetsTitre.textContent) === 'Sortie de la scène 1 : Croix', String(elements.dialogueEffetsTitre.textContent));
+  app.choisirEffetScene('eclosion');
+  const sortie = etat.scenario.scenes[0];
+  verifie('sortie « Éclosion » : durée conservée, entrée 1,02 s, tenue 1,15 s, sortie 1,02 s', sortie.images === 100 && sortie.sortie && sortie.sortie.effet === 'eclosion'
+    && JSON.stringify(P.partiesScene(sortie)) === JSON.stringify({ entree: 32, tenue: 36, sortie: 32 }) && /Scène 1 : sortie Éclosion/.test(message()), message());
+  const imgsSortie = P.imagesDeScene(sortie);
+  verifie('la sortie joue l\'éclosion à l\'envers : la scène finit éteinte', imgsSortie[99].every(v => !v) && imgsSortie[50].some(v => v));
+  app.ouvrirEffetsScene(0, 'sortie'); app.choisirEffetScene(null);
+  verifie('« Aucune sortie » : la scène redevient celle d\'avant (même fichier)', etat.scenario.scenes[0].sortie === null
+    && JSON.stringify(P.imagesDeScene(etat.scenario.scenes[0])) === JSON.stringify(P.imagesDeScene(motif(100, 'apparition'))));
+  app.basculerCalque(0);
+  verifie('« + Texte en calque » ouvre le panneau du calque', etat.calqueOuvert === 0);
+  app.definirCalque(0, { texte: 'PHARMACIE', mode: 'decoupe', hauteur: 'milieu', vitesse: 'normale', motif: 'etirer' });
+  const avecCalque = etat.scenario.scenes[0];
+  verifie('calque : la durée de la scène est celle du texte (140 images)', P.dureeScene(avecCalque) === 140 && P.imagesDeScene(avecCalque).length === 140, `${P.dureeScene(avecCalque)}`);
+  verifie('calque : le message annonce la durée et l\'économie', /^Scène 1 : texte en calque « PHARMACIE », 4,48 s\. Le calque économise /.test(message()), message());
+  verifie('« Ajuster au budget » ne raccourcit pas une scène à calque', P.ajustable(avecCalque) === false);
+  app.definirCalque(0, null);
+  verifie('« Retirer le calque » : la scène reprend sa durée', etat.scenario.scenes[0].calque === null && P.dureeScene(etat.scenario.scenes[0]) === 100 && message() === 'Scène 1 : calque retiré', message());
+  const croixTexte = exemples.find(e => e.nom === 'Croix et texte');
+  app.chargerExemple(croixTexte);
+  verifie('exemple « Croix et texte » : 256 images, texte en découpe au milieu', P.deroulerScenario(etat.scenario).longueur === 256 && etat.scenario.scenes[0].calque.mode === 'decoupe' && etat.scenario.scenes[0].calque.hauteur === 'milieu');
+  verifie('exemple « Croix et texte » : export vérifié sans erreur', P.verifierFichierUnique(exporter(), P.deroulerScenario(etat.scenario).images, etat.reglages) === 0);
 
   console.log('Statut de l\'export');
   const v = elements.verif;
