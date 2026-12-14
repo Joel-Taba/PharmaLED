@@ -150,6 +150,14 @@
       </div>
       <div data-p="image dessin picto">
       <div class="sous-titre-carte">Effet de la scène</div>
+      <fieldset class="segmente role-creer">
+        <legend>La galerie choisit</legend>
+        <div class="segments">
+          <label class="segment"><input type="radio" name="roleCreer" value="entree" checked><span id="roleCreerEntree">Entrée : Construction</span></label>
+          <label class="segment"><input type="radio" name="roleCreer" value="sortie"><span id="roleCreerSortie">Sortie : aucune</span></label>
+        </div>
+      </fieldset>
+      <p class="fin-explication attention bandeau-plein" id="pleinCreer" hidden></p>
       <div class="galerie-effets" id="galerieEffets" aria-label="Effets : un clic choisit l'effet de la scène"></div>
       <div class="aide-anim" id="resumeAnim">L'animation est définie automatiquement dès qu'une image est analysée.</div>
       <div class="rangee" data-p="image dessin">
@@ -326,6 +334,7 @@
 <div class="toast" id="toast"></div>
 <dialog id="dialogueEffets" aria-labelledby="dialogueEffetsTitre">
   <div class="titre-carte"><h3 id="dialogueEffetsTitre">Effet de la scène</h3><span class="aide" id="dialogueEffetsAide"></span></div>
+  <p class="fin-explication attention bandeau-plein" id="pleinScene" hidden></p>
   <div class="galerie-effets" id="galerieEffetsScene"></div>
   <div class="rangee" style="margin-top:16px"><button class="btn" id="fermerEffets" type="button">Fermer</button></div>
 </dialog>
@@ -340,7 +349,7 @@
 </dialog>
 
 <dialog id="dialogueVerso" aria-labelledby="dialogueVersoTitre">
-  <div class="titre-carte"><h3 id="dialogueVersoTitre">Retourner vers…</h3><span class="aide">un clic choisit le visuel du verso de la carte</span></div>
+  <div class="titre-carte"><h3 id="dialogueVersoTitre">Retournement vers…</h3><span class="aide">un clic choisit le visuel du verso de la carte</span></div>
   <fieldset class="segmente" id="versoSensChoix">
     <legend>Sens du retournement</legend>
     <div class="segments">

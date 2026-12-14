@@ -424,12 +424,30 @@ test('défilement en sortie : seule la partie « sort à gauche », de la place 
   }
 });
 
-test('noms courts des cartes : un pour chaque effet, sans parenthèse', () => {
+test('noms courts des cartes : un pour chaque effet, sans parenthèse (« Retournement » pour ses deux modes)', () => {
   const attendus = { fixe: 'Image fixe', apparition: 'Apparition', disparition: 'Disparition', clignotement: 'Clignotement', trace: 'Tracé', defilement: 'Défilement',
     construction: 'Construction', contour: 'Contour', balayage: 'Balayage', eclosion: 'Éclosion', battement: 'Battement', rotation: 'Rotation', retournement: 'Retournement',
     quarts: 'Quarts', dissolution: 'Dissolution', pluie: 'Pluie', spirale: 'Spirale', zoom: 'Zoom', rideau: 'Rideau', negatif: 'Négatif',
-    saut: 'Saut', rassemblement: 'Rassemblement', retourner: 'Retourner vers…' };
+    saut: 'Saut', rassemblement: 'Rassemblement', retourner: 'Retournement' };   // les deux modes de la carte « Retournement »
   assert.deepStrictEqual(Object.fromEntries(Object.entries(P.EFFETS).map(([k, e]) => [k, e.court])), attendus);
+});
+
+test('carte « Retournement vers un autre visuel » : image fixe puis la sortie existante ; une autre carte la remplace en entier', () => {
+  const defauts = JSON.parse(fs.readFileSync(path.join(ICI, '..', 'src', 'defauts.json'), 'utf8'));
+  const lune = P.versHex(P.pictogrammesDe(defauts).find(x => x.nom === 'Lune').grille);
+  const base = { effet: 'apparition', parametres: {}, sortie: { effet: 'eclosion', parametres: {} } };
+  const vers = P.avecEffetChoisi(base, 'entree', 'retourner', { verso: { nom: 'Lune', grille: lune } });
+  assert.strictEqual(vers.effet, 'fixe');
+  assert.strictEqual(vers.sortie.effet, 'retourner');
+  assert.strictEqual(vers.sortie.parametres.verso.nom, 'Lune');
+  assert.ok(P.versAutreVisuel(vers));
+  assert.strictEqual(P.avecEffetChoisi(vers, 'entree', 'dissolution').sortie, null, 'la carte remplacée emporte sa sortie');
+  assert.deepStrictEqual(P.avecEffetChoisi(base, 'entree', 'dissolution').sortie, base.sortie, 'une sortie choisie à part reste');
+  const sortie = P.avecEffetChoisi(base, 'sortie', 'retourner', { verso: { nom: 'Lune', grille: lune } });
+  assert.strictEqual(sortie.effet, 'apparition');
+  assert.strictEqual(sortie.sortie.effet, 'retourner');
+  assert.strictEqual(P.avecEffetChoisi(base, 'sortie', null).sortie, null);
+  assert.ok(/Sur lui-même/.test(P.AIDE_RETOURNEMENT) && /vers un autre visuel/.test(P.AIDE_RETOURNEMENT) && !/\.\s+\S/.test(P.AIDE_RETOURNEMENT), 'une seule phrase pour les deux modes');
 });
 
 test('entrée, tenue, sortie : entrée et sortie à leur défaut, la tenue prend le reste ; minimums respectés', () => {

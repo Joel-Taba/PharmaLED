@@ -104,6 +104,14 @@ const MESURE = `(async () => {
   res.galerie = { cartes: cartes.length, attendues: P.effetsPourRole('entree').length, recouvrements: rc.filter((a, i) => rc.some((b, j) => j !== i && inter(a, b) > 1)).length };
   document.getElementById('galerieEffets').scrollIntoView(); await pause(300);
   res.galerie.animeeVisible = app.effetsAnimes();
+  // C4b : budget plein → un seul bandeau, aucune carte en rouge ; carte « Retournement » vers la lune
+  res.bandeau = { visible: !document.getElementById('pleinCreer').hidden, rouges: document.querySelectorAll('#galerieEffets .depasse').length };
+  app.choisirEffetCreer('retourner', {}); app.appliquerVerso({ nom: 'Lune', grille: P.versHex(app.PICTOS.find(x => x.nom === 'Lune').grille) }); await pause(200);
+  const choisies = [...document.querySelectorAll('#galerieEffets .carte-effet.choisi')], cr = choisies[0];
+  res.retournement = { choisies: choisies.length, titre: cr ? cr.querySelector('b').textContent : '', sousTitre: cr ? cr.querySelector('.sens').textContent : '', mode: cr && cr.querySelector('.modes-carte input:checked') ? cr.querySelector('.modes-carte input:checked').value : '',
+    modesCoupes: [...document.querySelectorAll('#galerieEffets .modes-carte label')].filter(x => x.scrollWidth > x.clientWidth + 1).length };
+  res.coupes.push(...coupesVisibles('créer, Retournement vers'));
+  app.choisirEffetCreer('construction');
   await aller('export'); await pause(300);
   res.galerie.arreteeCachee = !app.effetsAnimes();
   // C4a : onglet Pictogrammes (étape Créer), puis fenêtre du verso et bloc d'export
@@ -195,7 +203,7 @@ const MESURE = `(async () => {
     fs.writeFileSync(path.join(captures, `creer-${l}.png`), Buffer.from(creer.result.data, 'base64'));
     const pages = Object.entries(m.defilement).filter(([, f]) => f.length);
     const g = m.galerie, c = m.calque;
-    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.coupes.length} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${m.petits.length} | ${c.ouvert ? 'ouvert' : 'fermé'}, ${c.debords} débord, ${c.recouvrements} recouvrement${c.defilement ? ', défilement' : ''} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée | ${m.pictos.cartes} sur ${m.pictos.attendues}, ${m.pictos.recouvrements} recouvrement, ${m.pictos.coupes} coupé | ${m.verso.deborde ? 'DÉBORDE' : 'tient'}, ${m.verso.recouvrements} recouvrement, ${m.verso.coupes} coupé, ${m.verso.petits} < 13 px | ${m.envoi} |`);
+    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.coupes.length} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${m.petits.length} | ${c.ouvert ? 'ouvert' : 'fermé'}, ${c.debords} débord, ${c.recouvrements} recouvrement${c.defilement ? ', défilement' : ''} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée | ${m.pictos.cartes} sur ${m.pictos.attendues}, ${m.pictos.recouvrements} recouvrement, ${m.pictos.coupes} coupé | ${m.verso.deborde ? 'DÉBORDE' : 'tient'}, ${m.verso.recouvrements} recouvrement, ${m.verso.coupes} coupé, ${m.verso.petits} < 13 px | ${m.envoi} | ${m.bandeau.visible ? 'bandeau' : 'PAS DE BANDEAU'}, ${m.bandeau.rouges} carte rouge ; ${m.retournement.titre} ${m.retournement.sousTitre} |`);
     if (m.recouvrement) defauts.push(`${l} px : la commande d'effet recouvre la durée (${m.recouvrement} px²)`);
     for (const [p, f] of pages) defauts.push(`${l} px : défilement horizontal sur la page ${p} (${f.join(', ')})`);
     if (m.graduations) defauts.push(`${l} px : ${m.graduations} graduation(s) chevauchée(s)`);
@@ -209,12 +217,15 @@ const MESURE = `(async () => {
     if (!m.volumeVisible) defauts.push(`${l} px : réglages du volume non affichés`);
     if (pv.cartes !== pv.attendues || pv.visibles !== pv.cartes || pv.recouvrements || pv.coupes) defauts.push(`${l} px : onglet Pictogrammes (${JSON.stringify(pv)})`);
     if (!v.ouvert || !v.ferme || v.deborde || v.recouvrements || v.coupes || v.petits) defauts.push(`${l} px : fenêtre du verso (${JSON.stringify(v)})`);
+    const rt = m.retournement;
+    if (!m.bandeau.visible || m.bandeau.rouges) defauts.push(`${l} px : budget plein, bandeau ${m.bandeau.visible ? 'visible' : 'absent'}, ${m.bandeau.rouges} carte(s) en rouge`);
+    if (rt.choisies !== 1 || rt.titre !== 'Retournement' || rt.sousTitre !== 'vers « Lune »' || rt.mode !== 'vers' || rt.modesCoupes) defauts.push(`${l} px : carte Retournement vers la lune (${JSON.stringify(rt)})`);
     if (m.envoi === 'ORDRE INATTENDU') defauts.push(`${l} px : « Envoyer vers Proteus » devrait être sous « Télécharger »`);
     if (!g.animeeVisible || !g.arreteeCachee) defauts.push(`${l} px : galerie d'effets animée hors de vue ou immobile à l'écran`);
   }
   console.log(`Navigateur : ${path.basename(navigateur)} — captures : ${captures}\n`);
-  console.log('| Largeur | Recouvrement (px²) | Défilement horizontal | Bloc rouge | Graduations chevauchées | Textes coupés | En-tête | Textes < 13 px | Panneau du calque | Galerie d\'effets | Pictogrammes | Fenêtre du verso | Export |');
-  console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+  console.log('| Largeur | Recouvrement (px²) | Défilement horizontal | Bloc rouge | Graduations chevauchées | Textes coupés | En-tête | Textes < 13 px | Panneau du calque | Galerie d\'effets | Pictogrammes | Fenêtre du verso | Export | Budget plein, Retournement |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   lignes.forEach(l => console.log(l));
   for (const msg of dialogues) defauts.push(`boîte de dialogue inattendue : « ${msg} »`);
   console.log(defauts.length ? `\n${defauts.length} défaut(s) :\n- ${defauts.join('\n- ')}` : '\nAucun défaut.');

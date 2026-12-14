@@ -1228,6 +1228,9 @@ const visuelVerso = p => visuelMotif(grilleVerso(p), (p.verso && p.verso.nom) ||
  * à lui, décrite par « sens » : le défilement sort à gauche, la pluie tombe vers le bas), false
  * (pas de sens en sortie), ou une fonction des paramètres. aide : explication en bulle d'aide.
  * choix : valeurs permises des réglages (la première valeur invalide est remplacée par le défaut). */
+/* Les deux modes de la carte « Retournement », en une phrase (bulle d'aide des galeries). */
+const AIDE_RETOURNEMENT = 'Sur lui-même, le motif se retourne comme une carte et revient (rien ne se voit sur un motif symétrique comme la croix) ; '
+  + 'vers un autre visuel, la carte se retourne et montre au dos le visuel choisi';
 const EFFETS = {
   fixe: { nom: 'Image fixe', court: 'Image fixe', minimum: 1, defaut: 32, sortie: false },   // en sortie, ce serait une tenue plus longue
   apparition: { nom: 'Apparition progressive', court: 'Apparition', minimum: 2, defaut: 32, sortie: false },
@@ -1242,7 +1245,7 @@ const EFFETS = {
   eclosion: { nom: 'Éclosion depuis le centre', court: 'Éclosion', minimum: 4, defaut: 32, sortie: 'inverse' },
   battement: { nom: 'Battement (contour / plein)', court: 'Battement', minimum: 8, defaut: 48, sortie: 'tel' },
   rotation: { nom: 'Rotation', court: 'Rotation', minimum: 4, defaut: 64, parametres: { mode: 'quarts', tours: 1 }, choix: { mode: ['quarts', 'continu'] }, sortie: 'tel' },
-  retournement: { nom: 'Retournement (comme une carte)', court: 'Retournement', minimum: 8, defaut: 48, sortie: 'tel' },
+  retournement: { nom: 'Retournement sur lui-même', court: 'Retournement', aide: AIDE_RETOURNEMENT, minimum: 8, defaut: 48, sortie: 'tel' },
   quarts: { nom: 'Quarts', court: 'Quarts', aide: 'Chaque matrice a sa propre EPROM', minimum: 4, defaut: 64,
     parametres: { mode: 'tourniquet' }, choix: { mode: ['cumulatif', 'tourniquet', 'moities'] }, sortie: p => (p.mode === 'cumulatif' ? 'inverse' : 'tel') },
   dissolution: { nom: 'Dissolution', court: 'Dissolution', aide: 'Les LED s\'allument une à une, dans un désordre toujours le même', minimum: 2, defaut: 48, sortie: 'inverse' },
@@ -1254,7 +1257,7 @@ const EFFETS = {
   negatif: { nom: 'Négatif', court: 'Négatif', aide: 'Le motif et son négatif (LED éteintes allumées) en alternance', minimum: 8, defaut: 48, sortie: 'tel' },
   saut: { nom: 'Saut', court: 'Saut', aide: 'Le motif réduit de moitié saute du centre aux quatre coins (une matrice chacun), puis reprend sa taille', minimum: 8, defaut: 64, sortie: 'inverse' },
   rassemblement: { nom: 'Rassemblement', court: 'Rassemblement', aide: 'Quatre copies réduites, une par matrice, se rejoignent au centre et forment le motif', minimum: 8, defaut: 48, sortie: 'inverse' },
-  retourner: { nom: 'Retourner vers…', court: 'Retourner vers…', aide: 'Le motif se retourne comme une carte : un autre visuel apparaît au verso',
+  retourner: { nom: 'Retournement vers un autre visuel', court: 'Retournement', aide: AIDE_RETOURNEMENT,
     minimum: p => MINIMUM_RETOURNEMENT + imagesDefilementVerso(p).length, defaut: p => 32 + imagesDefilementVerso(p).length,
     parametres: { sens: 'horizontal', verso: null, defiler: false, vitesse: 'normale' }, choix: { sens: ['horizontal', 'vertical'], vitesse: ['lente', 'normale', 'rapide'] },
     normaliser: p => { p.verso = normaliserVerso(p.verso); p.defiler = !!p.defiler && !!(p.verso && p.verso.texte); },
@@ -1394,6 +1397,18 @@ function combinerCalque(motif, texte, mode) {
   return t;
 }
 
+/* Choix d'une carte de galerie dans un rôle (entrée ou sortie) : la scène { effet, parametres,
+ * sortie } qui en résulte. La carte « Retournement » a deux modes. « Sur lui-même », c'est l'effet
+ * 'retournement'. « Vers un autre visuel » n'est pas un effet de plus : c'est la sortie 'retourner'
+ * (carte à deux faces). Choisi comme effet de la scène, il donne l'image fixe (le recto est tenu)
+ * puis cette sortie ; le format des scènes ne change donc pas. Une autre carte choisie ensuite
+ * comme effet de la scène remplace tout le « Retournement vers… », sortie comprise. */
+const versAutreVisuel = s => s.effet === 'fixe' && !!s.sortie && s.sortie.effet === 'retourner';
+function avecEffetChoisi(s, role, effet, parametres = {}) {
+  if (role === 'sortie') return { effet: s.effet, parametres: s.parametres, sortie: effet ? { effet, parametres: parametresEffet(effet, parametres) } : null };
+  if (effet === 'retourner') return { effet: 'fixe', parametres: parametresEffet('fixe', {}), sortie: { effet: 'retourner', parametres: parametresEffet('retourner', parametres) } };
+  return { effet, parametres: parametresEffet(effet, parametres), sortie: versAutreVisuel(s) ? null : s.sortie || null };
+}
 function normaliserSortie(s) {
   return s && EFFETS[s.effet] && EFFETS[s.effet].sortie ? { effet: s.effet, parametres: parametresEffet(s.effet, s.parametres) } : null;
 }
@@ -2274,7 +2289,7 @@ const PharmaLED = {
   MODES_CALQUE, HAUTEURS_CALQUE, MOTIF_SOUS_CALQUE, imagesCalque, combinerCalque, economieCalque, FORMATS_LUS, EFFETS_TEXTE, VITESSES_TEXTE, etapesTexte, deplier,
   imagesDepuisSecondes, secondesDepuisImages, formaterSecondes,
   // scénario et budget
-  FINS, visuelMotif, visuelTexte, visuelImages, nouvelleScene, dureeScene, minimumScene, ajustable, imagesDeScene,
+  FINS, visuelMotif, visuelTexte, visuelImages, versAutreVisuel, avecEffetChoisi, AIDE_RETOURNEMENT, nouvelleScene, dureeScene, minimumScene, ajustable, imagesDeScene,
   longueurScenario, scenarioEffectif, deroulerScenario, decrireDeroule, decrireFin, budget, decrireBudget, listeScenes, repartir, ajusterDurees, ajusterAuBudget, DUREES_BOUCLE, proposerBouclage,
   // fichiers et projets
   periode, scenarioDepuisFichier, compresserImages, deplierImages, serialiserScenario, scenarioDepuisDonnees,

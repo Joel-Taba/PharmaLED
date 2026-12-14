@@ -333,8 +333,8 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   verifie('texte trop large sans « puis défiler » : refusé avec l\'explication', app.appliquerVerso({ texte: 'PHARMACIE', police: 'petit' }) === false && elements.versoErreur.hidden === false
     && /53 colonnes.*puis défiler/.test(String(elements.versoErreur.textContent)) && etat.scenario.scenes[0].sortie === null, String(elements.versoErreur.textContent));
   verifie('texte vide : refusé', app.appliquerVerso({ texte: '  ', police: 'petit' }) === false && /Tapez un texte court/.test(String(elements.versoErreur.textContent)));
-  verifie('un clic sur la lune : sortie « Retourner vers « Lune » »', app.appliquerVerso({ nom: 'Lune', grille: P.versHex(grillePic('Lune')) }) === true
-    && etat.scenario.scenes[0].sortie.effet === 'retourner' && etat.scenario.scenes[0].sortie.parametres.verso.nom === 'Lune' && /sortie Retourner vers « Lune »/.test(message()), message());
+  verifie('un clic sur la lune : sortie « Retournement vers « Lune » »', app.appliquerVerso({ nom: 'Lune', grille: P.versHex(grillePic('Lune')) }) === true
+    && etat.scenario.scenes[0].sortie.effet === 'retourner' && etat.scenario.scenes[0].sortie.parametres.verso.nom === 'Lune' && /sortie Retournement vers « Lune »/.test(message()), message());
   const finRecto = P.imagesDeScene(etat.scenario.scenes[0]).pop();
   verifie('la scène finit sur la lune entière', P.egal(finRecto, grillePic('Lune')));
   app.continuerSurVerso(0);
@@ -344,7 +344,7 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   app.ouvrirEffetsScene(1, 'sortie');
   verifie('« puis défiler » : PHARMACIE accepté, le défilement suit le retournement', app.appliquerVerso({ texte: 'PHARMACIE', police: 'normal' }, true) === true
     && P.imagesDefilementVerso(etat.scenario.scenes[1].sortie.parametres).length === 106 && P.partiesScene(etat.scenario.scenes[1]).sortie >= 114, message());
-  verifie('nom de la sortie : « puis défiler »', /Retourner vers le texte « PHARMACIE », puis défiler/.test(app.infoBudget(P.dureeScene(etat.scenario.scenes[0]))), app.infoBudget(P.dureeScene(etat.scenario.scenes[0])));
+  verifie('nom de la sortie : « puis défiler »', /Retournement vers le texte « PHARMACIE », puis défiler/.test(app.infoBudget(P.dureeScene(etat.scenario.scenes[0]))), app.infoBudget(P.dureeScene(etat.scenario.scenes[0])));
 
   console.log('Garder ce visuel (C4a)');
   contexte.localStorage.donnees['pharmaled.mesVisuels.v1'] = '[]';
@@ -374,6 +374,77 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   verifie('hors volume : réglages du volume cachés', elements.reglagesVolume.hidden === true);
   app.chargerExemple(exemples.find(e => e.nom === 'Recto verso'));
   verifie('exemple « Recto verso » : 256 images, export vérifié sans erreur', P.deroulerScenario(etat.scenario).longueur === 256 && P.verifierFichierUnique(exporter(), P.deroulerScenario(etat.scenario).images, etat.reglages) === 0);
+
+  console.log('Retournement en deux modes, sortie dans Créer, bandeau du budget (C4b)');
+  {
+    const croixB = exemples[0].scenes[0].visuel.grille, luneB = grillePic('Lune'), coeurB = grillePic('Cœur');
+    const resume = () => String(elements.resumeAnim.textContent), etatCreer = () => JSON.stringify([etat.effetCreer, etat.sortieCreer]);
+    etat.resultat = { grille: croixB, leds: 52, fidelite: null }; etat.image = { nom: 'Croix.png' };
+    etat.scenario.scenes = []; app.rafraichir();
+    app.choisirRoleCreer('entree'); app.choisirEffetCreer('apparition');
+    verifie('scénario vide : pas de bandeau au-dessus de la galerie', elements.pleinCreer.hidden === true);
+    const avant = etatCreer();
+    app.choisirEffetCreer('retourner', {});
+    verifie('Créer, carte Retournement « Vers un autre visuel » : le choix du verso s\'ouvre d\'abord, rien ne change', etat.versoCible === 'creer' && etatCreer() === avant);
+    elements.versoAnnuler.onclick();
+    verifie('Annuler le verso : rien ne change, et on le dit', etatCreer() === avant && /Aucun verso choisi : rien n'a changé/.test(message()), message());
+    app.choisirEffetCreer('retourner', {});
+    verifie('verso « Lune » : image fixe puis la sortie existante « retourner » ; résumé et sélecteur nommés « Retournement »',
+      app.appliquerVerso({ nom: 'Lune', grille: P.versHex(luneB) }) === true && etat.effetCreer === 'fixe' && etat.sortieCreer.effet === 'retourner'
+      && etat.sortieCreer.parametres.verso.nom === 'Lune' && /^Retournement vers « Lune » : \d+ images/.test(resume()) && String(elements.roleCreerEntree.textContent) === 'Entrée : Retournement'
+      && String(elements.roleCreerSortie.textContent) === 'Sortie : Retournement', resume());
+    const eg = app.etatGalerie({ effet: etat.effetCreer, parametres: {}, sortie: etat.sortieCreer }, 'entree');
+    verifie('galerie : la carte « Retournement » est choisie, en mode « vers »', eg.choisi === 'retournement' && eg.retournement.mode === 'vers' && eg.retournement.parametres.verso.nom === 'Lune');
+    elements.genererAnim.onclick();
+    const rv = etat.scenario.scenes[etat.scenario.scenes.length - 1];
+    verifie('« Ajouter au scénario » : scène au format habituel (fixe + sortie), qui finit sur la lune',
+      rv.effet === 'fixe' && rv.sortie.effet === 'retourner' && P.egal(P.imagesDeScene(rv).pop(), luneB) && P.egal(P.imagesDeScene(rv)[0], croixB)
+      && Object.keys(rv).sort().join() === 'calque,effet,images,parametres,sortie,visuel', Object.keys(rv).join());
+    app.choisirEffetCreer('dissolution');
+    verifie('une autre carte d\'entrée remplace tout le « Retournement vers… »', etat.effetCreer === 'dissolution' && etat.sortieCreer === null);
+    app.choisirEffetCreer('retournement', {}, true);
+    verifie('« Sur lui-même » : l\'effet retournement, nommé « Retournement sur lui-même »', etat.effetCreer === 'retournement' && etat.sortieCreer === null && /^Retournement sur lui-même : /.test(resume()), resume());
+    app.choisirEffetCreer('dissolution');
+    app.choisirRoleCreer('sortie'); app.choisirEffetCreer('pluie');
+    verifie('Créer, rôle « Sortie » : la galerie choisit la sortie, l\'entrée reste', etat.effetCreer === 'dissolution' && etat.sortieCreer.effet === 'pluie'
+      && /^Dissolution, puis Pluie : 112 images/.test(resume()) && String(elements.roleCreerSortie.textContent) === 'Sortie : Pluie', resume());
+    elements.genererAnim.onclick();
+    const ds = etat.scenario.scenes[etat.scenario.scenes.length - 1];
+    verifie('scène ajoutée avec son entrée et sa sortie (48 + 64 images, sans tenue)', ds.effet === 'dissolution' && ds.sortie.effet === 'pluie' && ds.images === 112
+      && P.partiesScene(ds).tenue === 0, JSON.stringify(P.partiesScene(ds)));
+    app.choisirEffetCreer('retourner', {});
+    app.appliquerVerso({ nom: 'Cœur', grille: P.versHex(coeurB) });
+    verifie('en sortie, « Vers un autre visuel » : « Dissolution, puis Retournement vers « Cœur » »', etat.effetCreer === 'dissolution' && etat.sortieCreer.effet === 'retourner'
+      && /^Dissolution, puis Retournement vers « Cœur »/.test(resume()), resume());
+    app.choisirEffetCreer(null);
+    verifie('« Aucune sortie »', etat.sortieCreer === null && String(elements.roleCreerSortie.textContent) === 'Sortie : aucune');
+    app.choisirRoleCreer('entree');
+
+    const i = etat.scenario.scenes.indexOf(rv);
+    app.ouvrirEffetsScene(i, 'entree'); app.choisirEffetScene('retournement');
+    verifie('scène existante : « Sur lui-même » remplace le « Retournement vers… » (sortie comprise)', etat.scenario.scenes[i].effet === 'retournement' && etat.scenario.scenes[i].sortie === null
+      && /entrée Retournement sur lui-même/.test(message()), message());
+    app.choisirEffetScene('retourner', {});
+    verifie('scène existante, entrée « Vers un autre visuel » : le verso d\'abord', etat.versoCible === 'scene' && etat.scenario.scenes[i].effet === 'retournement');
+    app.appliquerVerso({ nom: 'Cœur', grille: P.versHex(coeurB) });
+    const sv = etat.scenario.scenes[i], egs = app.etatGalerie(sv, 'entree'), ego = app.etatGalerie(sv, 'sortie');
+    verifie('… puis image fixe + sortie « retourner » ; les deux galeries montrent « Retournement » en mode « vers »', sv.effet === 'fixe' && sv.sortie.effet === 'retourner'
+      && egs.choisi === 'retournement' && egs.retournement.mode === 'vers' && ego.choisi === 'retournement' && ego.retournement.mode === 'vers');
+    app.fermerEffets && app.fermerEffets();
+
+    etat.scenario.scenes = [motif(256)]; app.rafraichir();
+    verifie('scénario plein : un seul bandeau au-dessus de la galerie de Créer', elements.pleinCreer.hidden === false
+      && /^Le scénario est plein \(8,19 s\)\. Cette scène ne tiendra pas : à l'ajout, « Ajuster au budget »/.test(String(elements.pleinCreer.textContent)), String(elements.pleinCreer.textContent));
+    etat.scenario.scenes = [motif(250), motif(6)]; app.rafraichir();
+    app.ouvrirEffetsScene(1, 'entree');
+    verifie('fenêtre d\'une scène, budget plein : bandeau au-dessus de la galerie', elements.pleinScene.hidden === false
+      && /^Le scénario est plein \(8,19 s\)\. Un effet plus long que l'actuel ne tiendra pas/.test(String(elements.pleinScene.textContent)), String(elements.pleinScene.textContent));
+    etat.scenario.scenes = [motif(200)]; app.rafraichir();
+    verifie('il reste 1,79 s : le bandeau le dit (des effets sont plus longs)', elements.pleinCreer.hidden === false && /^Il reste 1,79 s dans le budget\./.test(String(elements.pleinCreer.textContent)), String(elements.pleinCreer.textContent));
+    const srcApp = fs.readFileSync(path.join(RACINE, 'src', 'app.js'), 'utf8');
+    verifie('les cartes ne portent plus « dépasse de … » en rouge', !/class="depasse"/.test(srcApp) && !/\.carte-effet \.depasse/.test(fs.readFileSync(path.join(RACINE, 'src', 'style.css'), 'utf8')));
+    verifie('bulle d\'aide de la carte : les deux modes en une phrase', /Retournement : \$\{P\.AIDE_RETOURNEMENT\}/.test(srcApp) && /Sur lui-même/.test(P.AIDE_RETOURNEMENT));
+  }
 
   console.log('Statut de l\'export');
   const v = elements.verif;
