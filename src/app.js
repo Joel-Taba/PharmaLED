@@ -89,6 +89,22 @@ function boutonIcone(el, nom, libelle) {
   ['[data-action="annuler"]', 'annuler', 'Annuler'], ['#lire', 'lecture', 'Lire'], ['#telechargerUnique', 'telecharger', 'Télécharger feu_pharmacie_8192.bin']
 ].forEach(([selecteur, nom, libelle]) => boutonIcone(document.querySelector(selecteur), nom, libelle));
 
+/* Logotype : « PHARMALED » écrit avec la police 5×7 de l'appli, en LED allumées sur un boîtier. */
+(function logotype() {
+  const mot = 'PHARMALED', pas = 4, r = 1.55, marge = 4;
+  let x = marge, points = '';
+  for (const lettre of mot) {
+    const g = P.POLICE[lettre];
+    for (let ligne = 0; ligne < 7; ligne++) for (let col = 0; col < g[0].length; col++) {
+      const allume = g[ligne][col] === '1';
+      points += `<circle cx="${x + col * pas + pas / 2}" cy="${marge + ligne * pas + pas / 2}" r="${r}" fill="${allume ? '#4dff8a' : '#1f3a29'}"/>`;
+    }
+    x += (g[0].length + 1) * pas;
+  }
+  const largeur = x - pas + marge, hauteur = 7 * pas + 2 * marge;
+  $('logo').innerHTML = `<svg viewBox="0 0 ${largeur} ${hauteur}" width="${largeur}" height="${hauteur}"><rect width="${largeur}" height="${hauteur}" rx="5" fill="#0b1410"/>${points}</svg>`;
+})();
+
 /* ------------------------------------------------------------------ */
 /* Etat                                                                */
 /* ------------------------------------------------------------------ */
@@ -167,7 +183,7 @@ const sec = n => (n * P.DUREE_IMAGE_MS / 1000).toFixed(2).replace('.', ',');
 // Durées affichées : toujours calculées à partir de P.DUREE_IMAGE_MS, jamais écrites en dur.
 document.querySelectorAll('option[data-duree]').forEach(o => { o.textContent = `${o.value} images (${sec(+o.value)} s)`; });
 document.querySelectorAll('[data-budget]').forEach(el => { el.textContent = `${P.IMAGES_MAX} images (${sec(P.IMAGES_MAX)} s)`; });
-$('piedDePage').textContent += ` · 1 image = ${P.DUREE_IMAGE_MS} ms à ${P.HORLOGE_HZ} Hz · ${P.IMAGES_MAX} images = ${sec(P.IMAGES_MAX)} s`;
+$('piedDePage').textContent += ` Une image dure ${P.DUREE_IMAGE_MS} ms (horloge à ${P.HORLOGE_HZ} Hz) ; ${P.IMAGES_MAX} images font ${sec(P.IMAGES_MAX)} s, puis l'animation recommence.`;
 
 /* ------------------------------------------------------------------ */
 /* Dessin LED                                                          */
@@ -226,7 +242,6 @@ function animerMiniature(canvas, d) {
 const BADGE_SELECTION = () => `<span class="badge-selection">${icone('valide')}Sélectionné</span>`;
 function afficherBanques() {
   const zone = $('banques'); zone.innerHTML = '';
-  const liste = $('listeBanques'); liste.innerHTML = '';
   etat.banques.forEach((b, i) => {
     const deroule = T.deroulerBanque(b.frames, etat.reglages.remplissage), choisie = i === etat.b;
     const el = document.createElement('div');
@@ -242,17 +257,10 @@ function afficherBanques() {
     el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectionnerBanque(i); } };
     zone.appendChild(el);
 
-    const li = document.createElement('div'); li.className = 'ligne-banque' + (choisie ? ' active' : '');
-    li.innerHTML = `<canvas width="48" height="48"></canvas><div><input><small></small></div>${BADGE_SELECTION()}`;
-    const inp = li.querySelector('input'); inp.value = b.nom;
-    inp.onchange = () => { memoriser(); b.nom = inp.value.trim() || `Animation ${i}`; afficherBanques(); sauverLocal(); };
-    li.querySelector('small').textContent = `Banque ${i} · ${deroule.description}` + (deroule.tronque ? ' · coupée à 256 !' : '');
-    dessinerMiniature(li.querySelector('canvas'), imageRepresentative(b));
-    li.querySelector('canvas').onclick = () => selectionnerBanque(i);
-    liste.appendChild(li);
   });
   $('aideBanque').textContent = `Banque ${etat.b} · ${banque().nom}`;
   afficherExemples();
+  afficherExport();
 }
 /* Clic sur une banque : sélection marquée, miniature animée, aperçu lancé (page Animation) et message. */
 function selectionnerBanque(i) {
@@ -441,7 +449,7 @@ function montrerApercu() {
   if (location.hash !== '#animation') location.hash = 'animation';
   afficherPage();
   lancerLecture();
-  const ed = $('editeur'); if (ed.scrollIntoView) ed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  const ed = $('editeur'); if (ed.scrollIntoView) ed.scrollIntoView({ block: 'nearest' });
 }
 function lire() {
   if (etat.lecture) return arreter();
@@ -894,19 +902,34 @@ function orientationValidee(s) {
 }
 /* Vérification honnête : elle prouve la COHÉRENCE INTERNE du fichier (relu, il redonne les
  * images voulues), pas qu'il s'affichera correctement : seul un essai dans Proteus le prouve. */
+/* Trois états bien distincts : vert (cohérent, orientation validée), ambre (cohérent, orientation
+ * modifiée non validée), rouge (incohérent : export bloqué). Un échec ne ressemble jamais à un succès. */
 function verifier() {
   const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
   const err = P.verifierFichierUnique(P.construireFichierUnique(d.images, etat.reglages), d.images, etat.reglages);
-  const v = $('verif');
-  v.className = 'verif ' + (err ? 'ko' : 'ok');
-  v.innerHTML = err
-    ? `${icone('erreur')} Incohérence : ${err} image(s) ne se relisent pas à l'identique. Export bloqué.`
-    : `${icone('valide')} Fichier cohérent : relu, il redonne les ${P.IMAGES_MAX} images de la banque ${etat.b} (cohérence interne du fichier).<br>`
-      + (orientationValidee(etat.reglages)
-        ? 'Orientation des matrices validée dans Proteus le 13/12/2026 (aucun miroir).'
-        : `${icone('avertissement')} Orientation modifiée : elle n'a pas été validée dans Proteus. Testez-la avec test_orientation_8192.bin.`)
-      + ' Seul un essai dans Proteus prouve l\'affichage réel.';
-  return err;
+  const valide = orientationValidee(etat.reglages), v = $('verif');
+  $('telechargerUnique').disabled = !!err;
+  if (err) {
+    v.className = 'verif ko';
+    v.innerHTML = `${icone('erreur')}<div><b>Export bloqué.</b> ${err} image(s) ne se relisent pas à l'identique : le fichier serait faux.</div>`;
+    return err;
+  }
+  v.className = valide ? 'verif ok' : 'verif etat attention';
+  v.innerHTML = `${icone(valide ? 'valide' : 'avertissement')}<div><ul>`
+    + `<li class="valide">${icone('valide')}<span><b>Fichier cohérent</b> : relu, il redonne les ${P.IMAGES_MAX} images de la banque ${etat.b}.</span></li>`
+    + (valide
+      ? `<li class="valide">${icone('valide')}<span><b>Orientation validée</b> dans Proteus le 13/12/2026 (aucun miroir).</span></li>`
+      : `<li class="attention">${icone('avertissement')}<span><b>Orientation modifiée</b> : elle n'a pas été validée dans Proteus. Testez-la avec le fichier de test d'orientation.</span></li>`)
+    + `</ul><p class="note">Cette vérification contrôle le fichier lui-même. Seul un essai dans Proteus prouve l'affichage réel.</p></div>`;
+  if (!valide) $('reglagesAvances').open = true;
+  return 0;
+}
+/* Ce qui sera exporté : la banque sélectionnée, jouée en boucle à la vitesse réelle (32 ms par image). */
+function afficherExport() {
+  const d = T.deroulerBanque(banque().frames, etat.reglages.remplissage);
+  $('exportQuoi').textContent = `Banque ${etat.b} sélectionnée`;
+  $('exportNom').textContent = banque().nom;
+  jouerApercu('export', $('apercuExport'), T.versFrames(d.images), $('exportDuree'), d.description);
 }
 function telecharger(nom, donnees, type = 'application/octet-stream') {
   const url = URL.createObjectURL(new Blob([donnees], { type }));
@@ -1031,7 +1054,7 @@ function afficherPage() {
     else lien.removeAttribute('aria-current');
   });
   if (page !== 'animation') arreter();
-  document.title = ({ creation: 'Création', animation: 'Animation', export: 'Export EPROM' })[page] + ' · PharmaLED Studio';
+  document.title = ({ creation: 'Créer', animation: 'Scénario', export: 'Exporter' })[page] + ' · PharmaLED Studio';
 }
 window.addEventListener('hashchange', afficherPage);
 afficherPage();

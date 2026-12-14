@@ -8,15 +8,11 @@
 </head>
 <body>
 <header>
-  <div class="logo"></div>
-  <div>
-    <h1>Pharma<span>LED</span> Studio</h1>
-    <div class="sous-titre">Concevez, animez et exportez votre écran LED 16×16</div>
-  </div>
-  <nav class="etapes" aria-label="Navigation principale">
-    <a class="etape" href="#creation" data-page="creation"><b>1</b>Création</a>
-    <a class="etape" href="#animation" data-page="animation"><b>2</b>Animation</a>
-    <a class="etape" href="#export" data-page="export"><b>3</b>Export EPROM</a>
+  <div class="marque"><span class="logo" id="logo" aria-hidden="true"></span><h1><span class="sr">PharmaLED </span>Studio</h1></div>
+  <nav class="etapes" aria-label="Étapes">
+    <a class="etape" href="#creation" data-page="creation"><b>1</b>Créer</a>
+    <a class="etape" href="#animation" data-page="animation"><b>2</b>Scénario</a>
+    <a class="etape" href="#export" data-page="export"><b>3</b>Exporter</a>
   </nav>
   <button class="theme-toggle" id="themeToggle" type="button" aria-label="Changer de thème" title="Changer de thème"></button>
 </header>
@@ -25,10 +21,10 @@
 
 <main>
   <!-- ================= 1. IMAGE ================= -->
-  <section class="col-image page-espace" id="page-creation" aria-label="Création">
-    <div class="page-intro"><span>ESPACE DE CRÉATION</span><h2>Donnez forme à vos idées.</h2><p>Importez une image, dessinez un motif ou créez un message pour votre écran.</p></div>
+  <section class="col-image page-espace" id="page-creation" aria-label="Créer">
+    <div class="tete-page"><h2>Créer un visuel</h2><p>Importez une image, dessinez un motif, écrivez un texte ou choisissez un émoji.</p></div>
     <div class="carte">
-      <div class="titre-carte"><div class="num">1</div><h2 id="titreSource">Analyser une image</h2><span class="aide" id="aideSource">glisser, cliquer ou <kbd>Ctrl</kbd>+<kbd>V</kbd></span></div>
+      <div class="titre-carte"><h2 id="titreSource">Analyser une image</h2><span class="aide" id="aideSource">glisser, cliquer ou <kbd>Ctrl</kbd>+<kbd>V</kbd></span></div>
       <div class="onglets" id="onglets">
         <button class="onglet actif" data-onglet="image">Image</button>
         <button class="onglet" data-onglet="dessin">Dessin</button>
@@ -210,14 +206,14 @@
   </section>
 
   <!-- ================= 2. ANIMATION ================= -->
-  <section class="col-anim page-espace" id="page-animation" aria-label="Animation">
-    <div class="page-intro"><span>ESPACE D’ANIMATION</span><h2>Animez votre création.</h2><p>Modifiez les images de la banque sélectionnée et prévisualisez votre animation.</p></div>
+  <section class="col-anim page-espace" id="page-animation" aria-label="Scénario">
+    <div class="tete-page"><h2>Composer le scénario</h2><p>Chargez un scénario d'exemple ou retouchez l'animation de la banque sélectionnée, puis vérifiez-la à la vitesse réelle.</p></div>
     <div class="carte" id="carteExemples">
       <div class="titre-carte"><h2>Scénarios d'exemple</h2><span class="aide">un clic charge le scénario dans la banque sélectionnée et lance l'aperçu</span></div>
       <div class="galerie-scenarios" id="galerieScenarios"></div>
     </div>
     <div class="carte">
-      <div class="titre-carte"><div class="num">2</div><h2>Éditer l'animation</h2><span class="aide" id="aideBanque"></span></div>
+      <div class="titre-carte"><h2>Éditer l'animation</h2><span class="aide" id="aideBanque"></span></div>
       <div class="outils">
         <div class="groupe">
           <button class="btn actif" data-outil="crayon" title="Allumer (clic gauche)">Crayon</button>
@@ -248,59 +244,67 @@
       </div>
       <div class="frise" id="frise"></div>
       <div class="resume" id="resume"></div>
+      <label class="champ" style="margin-top:16px">Si l'animation fait moins de <span data-budget>256 images</span>
+        <select id="remplissage">
+          <option value="auto">Automatique (boucler si possible, sinon garder la dernière image)</option>
+          <option value="boucle">Boucler</option>
+          <option value="tenir">Garder la dernière image</option>
+          <option value="eteint">Écran noir</option>
+        </select></label>
     </div>
   </section>
 
-  <!-- ================= 3. EPROM ================= -->
-  <section class="col-eprom page-espace" id="page-export" aria-label="Export EPROM">
-    <div class="page-intro"><span>ESPACE D’EXPORT</span><h2>Votre projet, prêt à prendre vie.</h2><p>Vérifiez vos banques et préparez les fichiers pour votre montage.</p></div>
-    <div class="carte">
-      <div class="titre-carte"><div class="num">3</div><h2>Générer les EPROM</h2></div>
-      <div class="sous-titre-carte">Les 4 animations (interrupteurs BANK1 / BANK0)</div>
-      <div class="liste-banques" id="listeBanques"></div>
-      <label class="champ">Si l'animation fait moins de <span data-budget>256 images</span>
-        <select id="remplissage">
-          <option value="auto">Automatique (boucle si possible, sinon tenir la dernière image)</option>
-          <option value="boucle">Répéter l'animation</option>
-          <option value="tenir">Tenir la dernière image</option>
-          <option value="eteint">Écran éteint jusqu'au bouclage</option>
-        </select></label>
-      <details class="montage">
-        <summary>Câblage du montage (orientation, polarité)</summary>
-        <div class="miroirs" id="miroirs"></div>
-        <div class="cases">
-          <label><input type="checkbox" id="r_flipX">Miroir X dans chaque matrice</label>
-          <label><input type="checkbox" id="r_flipY">Miroir Y dans chaque matrice</label>
-          <label><input type="checkbox" id="r_transpose">Lignes ↔ colonnes</label>
-          <label><input type="checkbox" id="r_colsActiveBas">Colonnes actives à 0</label>
+  <!-- ================= 3. EXPORTER ================= -->
+  <section class="col-eprom page-espace" id="page-export" aria-label="Exporter">
+    <div class="tete-page"><h2>Exporter</h2><p>Les 4 EPROM du montage lisent le même fichier, <code>feu_pharmacie_8192.bin</code>. Il contient l'animation de la banque sélectionnée.</p></div>
+    <div class="panneau">
+      <div class="export-principal">
+        <div class="export-apercu"><canvas id="apercuExport" width="300" height="300" role="img" aria-label="Aperçu de l'animation exportée, à la vitesse réelle"></canvas></div>
+        <div class="export-detail">
+          <span class="quoi" id="exportQuoi"></span>
+          <span class="nom" id="exportNom"></span>
+          <span class="duree" id="exportDuree"></span>
+          <button class="btn principal grand" id="telechargerUnique">Télécharger feu_pharmacie_8192.bin</button>
         </div>
-        <button class="btn" id="reglagesDefaut">Orientation validée (aucun miroir)</button>
-      </details>
-      <div class="verif" id="verif">…</div>
-      <button class="btn principal pleine" id="telechargerUnique" title="Les 4 EPROM 27C64 chargent ce même fichier ; A12 A11 choisissent la zone de chaque matrice">Télécharger feu_pharmacie_8192.bin</button>
-      <div class="fichiers">
-        <button class="btn" id="testOrientation" title="Barre en colonne de gauche et 1 à 4 LED de repère dans chaque matrice">Fichier de test : orientation</button>
-        <button class="btn" id="testCompteur" title="Le numéro d'image en binaire, en haut à gauche">Fichier de test : compteur</button>
       </div>
-      <div class="separateur"></div>
-      <div class="rangee">
-        <button class="btn" id="ouvrirBin">Ouvrir un .bin</button>
-        <button class="btn" id="sauverProjet">Enregistrer le projet</button>
-        <button class="btn" id="ouvrirProjet">Ouvrir un projet</button>
-        <input type="file" id="fichierBin" accept=".bin,.BIN" hidden>
-        <input type="file" id="fichierProjet" accept=".json,application/json" hidden>
-      </div>
-      <div class="separateur"></div>
-      <div class="sous-titre-carte">Charger dans Proteus</div>
+      <div class="verif" id="verif" role="status"></div>
+      <h3 class="sous-titre-carte">Charger le fichier dans Proteus</h3>
       <ol class="marche">
         <li>Copiez <code>feu_pharmacie_8192.bin</code> dans le dossier lu par les EPROM (<code>circuit\0\</code> pour le projet de <code>circuit\compat\</code>), en remplaçant l'ancien.</li>
         <li>Ouvrez le projet Proteus et lancez la simulation : les 4 EPROM relisent le fichier à chaque démarrage.</li>
         <li>L'animation dure au plus 256 images de 32 ms (8,19 s), puis recommence.</li>
       </ol>
     </div>
+    <div class="panneau">
+      <h3>Autres fichiers</h3>
+      <p class="explication">Relire un fichier existant, vérifier le montage dans Proteus, ou garder votre travail.</p>
+      <div class="fichiers">
+        <button class="btn" id="ouvrirBin">Ouvrir un .bin</button>
+        <button class="btn" id="testOrientation" title="Dans chaque matrice : une barre en colonne de gauche et 1 à 4 LED de repère">Fichier de test : orientation</button>
+        <button class="btn" id="testCompteur" title="Le numéro d'image en binaire, en haut à gauche">Fichier de test : compteur</button>
+      </div>
+      <div class="fichiers" style="margin-top:8px">
+        <button class="btn" id="sauverProjet">Enregistrer le projet</button>
+        <button class="btn" id="ouvrirProjet">Ouvrir un projet</button>
+      </div>
+      <input type="file" id="fichierBin" accept=".bin,.BIN" hidden>
+      <input type="file" id="fichierProjet" accept=".json,application/json" hidden>
+    </div>
+    <details class="panneau" id="reglagesAvances">
+      <summary>Réglages avancés : orientation des matrices</summary>
+      <p class="explication">Orientation validée dans Proteus le 13/12/2026 : aucun miroir. Ne modifiez ces réglages que si le fichier de test d'orientation montre une matrice à l'envers.</p>
+      <div class="miroirs" id="miroirs"></div>
+      <div class="cases">
+        <label><input type="checkbox" id="r_flipX">Miroir gauche-droite dans chaque matrice</label>
+        <label><input type="checkbox" id="r_flipY">Miroir haut-bas dans chaque matrice</label>
+        <label><input type="checkbox" id="r_transpose">Échanger lignes et colonnes</label>
+        <label><input type="checkbox" id="r_colsActiveBas">Colonnes actives à 0</label>
+      </div>
+      <div class="rangee" style="margin-top:12px"><button class="btn" id="reglagesDefaut">Rétablir l'orientation validée (aucun miroir)</button></div>
+    </details>
   </section>
 </main>
-<footer id="piedDePage">PharmaLED Studio · écran 16×16 = 4 × MATRIX-8X8-GREEN · tout fonctionne hors ligne</footer>
+<footer id="piedDePage">PharmaLED Studio fonctionne sans connexion.</footer>
 <div class="toast" id="toast"></div>
 
 <script>/*CORE*/</script>
