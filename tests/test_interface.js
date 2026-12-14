@@ -147,6 +147,30 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   await elements.fichierProjet.onchange(fichier('projet_pharmaled.json', projet));
   verifie('« Ouvrir un projet » puis exporter : fichier identique', Buffer.compare(exporter(), ref('feu_pharmacie_8192.bin')) === 0, message());
 
+  console.log('Galerie d\'effets (C3)');
+  const cout = app.texteCout(64, 26);
+  verifie('coût d\'un effet : « 2,05 s · 64 images », « dépasse de 1,22 s » si le budget restant ne suffit pas', cout.cout === '2,05 s · 64 images' && cout.depasse === 'dépasse de 1,22 s', JSON.stringify(cout));
+  verifie('coût qui tient : pas de mention de dépassement', app.texteCout(32, 100).depasse === '');
+  etat.resultat = { grille: exemples[0].scenes[0].visuel.grille, leds: 52, fidelite: null }; etat.image = { nom: 'Croix.png' };
+  app.choisirEffetCreer('apparition');
+  verifie('Créer : un clic choisit l\'effet, l\'aperçu et son résumé le suivent', etat.effetCreer === 'apparition' && /^Apparition progressive : 32 images de 32 ms = 1,02 s/.test(String(elements.resumeAnim.textContent)), String(elements.resumeAnim.textContent));
+  const avantAjout = etat.scenario.scenes.length;
+  elements.genererAnim.onclick();
+  const ajoutee = etat.scenario.scenes[etat.scenario.scenes.length - 1];
+  verifie('« Ajouter au scénario » ajoute la scène avec l\'effet choisi', etat.scenario.scenes.length === avantAjout + 1 && ajoutee.effet === 'apparition' && /Ajouté au scénario : Croix, Apparition progressive, 1,02 s/.test(message()), message());
+  app.choisirEffetCreer('clignotement', { fois: 5 });
+  elements.genererAnim.onclick();
+  const cligne = etat.scenario.scenes[etat.scenario.scenes.length - 1];
+  verifie('clignotement : le nombre de fois choisi sur la carte est repris (× 5)', cligne.effet === 'clignotement' && cligne.parametres.fois === 5 && cligne.images === 48, JSON.stringify(cligne.parametres));
+  const derniere = etat.scenario.scenes.length - 1;
+  app.ouvrirEffetsScene(derniere);
+  verifie('liste des scènes : la galerie s\'ouvre pour la scène choisie', String(elements.dialogueEffetsTitre.textContent) === `Effet de la scène ${derniere + 1} : Croix`, String(elements.dialogueEffetsTitre.textContent));
+  app.choisirEffetScene('trace');
+  verifie('changer l\'effet d\'une scène garde sa durée', etat.scenario.scenes[derniere].effet === 'trace' && etat.scenario.scenes[derniere].images === 48 && /Scène \d+ : Tracé point par point, 1,54 s/.test(message()), message());
+  const sourceApp = fs.readFileSync(path.join(RACINE, 'src', 'app.js'), 'utf8'), sourceHtml = fs.readFileSync(path.join(RACINE, 'src', 'index.html'), 'utf8');
+  const affiches = [...sourceApp.matchAll(/[`'"][^`'"\n]*(?<![A-Za-z.])frames?(?![A-Za-z])[^`'"\n]*[`'"]/g)].map(m => m[0]).concat((sourceHtml.match(/>[^<]*\bframes?\b[^<]*</g) || []));
+  verifie('vocabulaire : plus de « frames » dans les textes affichés', affiches.length === 0, affiches.join(' | '));
+
   console.log('Statut de l\'export');
   const v = elements.verif;
   app.verifier();

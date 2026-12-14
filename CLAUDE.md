@@ -54,6 +54,7 @@ L'équipe montage ne modifie pas le circuit. **C'est l'application qui s'adapte 
 | `tests/` | fichiers de test pour Proteus (`*_8192.bin`), séquence de la croix de référence (`croix_reference.json`), tests Node du cœur (`node tests/test_coeur.js`) et de l'interface assemblée (`node tests/test_interface.js`, après `construire.py`) |
 | `docs/` | sujet, vision de l'appli, description du montage, fiche de reconstruction Proteus |
 | `outils/decoder_dsn.py` | décodeur en lecture seule du schéma Proteus (`ROOT.DSN`) : rapport, JSON, comparaison de deux projets |
+| `outils/mesurer_mise_en_page.js` | mesure de la mise en page dans Edge ou Chrome déjà installé (`node outils/mesurer_mise_en_page.js`, après `construire.py`) : tableau à 390 / 768 / 1024 / 1280 px, à joindre à chaque rapport de lot ; ne modifie ni l'appli ni `circuit/` |
 
 Organisation de `core.js` :
 - **CŒUR** (en tête, commenté pour la soutenance) : `MATRICES`, `adresse(zone, image, ligne)`, `orienter`, `octetDeLigne`, `construireFichierUnique(images, reglages)`, `decoderFichierUnique(bin, image, reglages)`, `verifierFichierUnique(bin, images, reglages)`, fichiers de test (`fichierTestOrientation`, `fichierTestCompteur`).

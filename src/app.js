@@ -316,17 +316,10 @@ function afficherScenes() {
       sel.value = valeur; sel.onchange = () => modifierScene(i, sc => change(sc, sel.value)); reglages.appendChild(sel);
     };
     if (s.visuel.type === 'motif') {
-      ajouterChoix(Object.entries(P.EFFETS).map(([k, e]) => [k, e.nom]), s.effet, 'Effet', (sc, v) => {
-        sc.effet = v; sc.parametres = Object.assign({}, P.EFFETS[v].parametres);
-        sc.images = Math.max(P.minimumScene(sc), sc.images);
-      });
-      if (s.effet === 'clignotement') {
-        const f = document.createElement('label'); f.className = 'fois';
-        f.innerHTML = '× <input type="number" min="1" max="20" step="1" aria-label="Nombre de clignotements">';
-        const inp = f.querySelector('input'); inp.value = s.parametres.fois;
-        inp.onchange = () => modifierScene(i, sc => { sc.parametres = { fois: Math.max(1, Math.min(20, Math.round(+inp.value) || 1)) }; sc.images = Math.max(P.minimumScene(sc), sc.images); });
-        reglages.appendChild(f);
-      }
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-effet';
+      b.title = 'Changer l\'effet de cette scène'; b.textContent = nomEffet(s);
+      b.onclick = () => ouvrirEffetsScene(i);
+      reglages.appendChild(b);
       zoneDuree.innerHTML = '<label><input type="number" min="0.03" step="0.1" aria-label="Durée en secondes"> s</label><small></small><small class="jouee"></small>';
       const inp = zoneDuree.querySelector('input'); inp.value = versSecondes(duree);
       inp.onchange = () => modifierScene(i, sc => { sc.images = Math.max(P.minimumScene(sc), P.imagesDepuisSecondes(+inp.value || 0)); });
@@ -352,6 +345,37 @@ function afficherScenes() {
     liste.appendChild(li);
   });
 }
+/* Changer l'effet d'une scène : la galerie s'ouvre dans une fenêtre, sur le visuel de la scène. */
+function ouvrirEffetsScene(i) {
+  etat.sceneEffets = i;
+  $('dialogueEffetsTitre').textContent = `Effet de la scène ${i + 1} : ${nomScene(etat.scenario.scenes[i])}`;
+  afficherEffetsScene();
+  const d = $('dialogueEffets'); if (d.showModal && !d.open) d.showModal();
+}
+function afficherEffetsScene() {
+  const i = etat.sceneEffets, s = etat.scenario.scenes[i];
+  const autres = P.longueurScenario(etat.scenario) - P.dureeScene(s);
+  creerGalerieEffets($('galerieEffetsScene'), {
+    grille: s.visuel.grille, restant: P.IMAGES_MAX - autres,
+    duree: (effet, parametres) => Math.max(P.minimumEffet(effet, parametres), s.images),
+    choisi: s.effet, fois: s.effet === 'clignotement' ? s.parametres.fois : 3, onChoix: choisirEffetScene,
+  });
+}
+function choisirEffetScene(effet, parametres = {}, depuisNombre = false) {
+  const i = etat.sceneEffets;
+  modifierScene(i, sc => {
+    sc.effet = effet; sc.parametres = Object.assign({}, P.EFFETS[effet].parametres, parametres);
+    sc.images = Math.max(P.minimumScene(sc), sc.images);
+  });
+  const s = etat.scenario.scenes[i];
+  if (depuisNombre) afficherEffetsScene(); else fermerEffets();
+  toast(`Scène ${i + 1} : ${nomEffet(s)}, ${sec(P.dureeScene(s))} s`);
+}
+function fermerEffets() {
+  const d = $('dialogueEffets'); if (d.open && d.close) d.close();
+}
+$('fermerEffets').onclick = fermerEffets;
+
 function modifierScene(i, change) {
   memoriser();
   const sc = Object.assign({}, etat.scenario.scenes[i]);
@@ -444,6 +468,7 @@ function choisirFin(k) {
 }
 $('passerAjuster').onclick = () => choisirFin('ajuster');
 function apresModification() {
+  if (etat.resultat) afficherEffetsCreer();             // le coût des effets dépend du budget restant
   afficherScenes(); afficherBudget(); afficherFin(); afficherExemples(); afficherExport(); verifier(); sauverLocal();
   if (etat.lecture) lancerLecture(); else allerImage(etat.imageAffichee || 0);
 }
@@ -598,22 +623,103 @@ function dessinerAnalyse() {
   }
   demarrerApercu();
 }
-/* Apercu anime : l'animation de construction est definie des que l'image est
-   analysee et jouee en boucle sur la vue LED, a la vitesse du montage. */
+/* ------------------------------------------------------------------ */
+/* Galerie d'effets : un aperçu animé par effet, sur LE visuel         */
+/* ------------------------------------------------------------------ */
+/* Une seule minuterie anime toutes les cartes de toutes les galeries, et seulement celles qui
+ * sont visibles à l'écran (IntersectionObserver) : rien ne tourne tant qu'aucune galerie ne se voit. */
+const galeries = new Set();
+let minuterieEffets = null;
+const gCarte = geometrie(5, 4);                 // panneau LED des cartes : 84 px
+const observateur = typeof IntersectionObserver === 'function'
+  ? new IntersectionObserver(entrees => {
+    for (const e of entrees) for (const g of galeries) if (g.conteneur === e.target) g.visible = e.isIntersecting;
+    animerGaleries();
+  })
+  : null;
+function animerGaleries() {
+  const actives = [...galeries].some(g => g.visible);
+  if (!actives) { clearInterval(minuterieEffets); minuterieEffets = null; return; }
+  if (minuterieEffets) return;
+  const t0 = performance.now();
+  minuterieEffets = setInterval(() => {
+    const k = Math.floor((performance.now() - t0) / P.DUREE_IMAGE_MS);
+    for (const g of galeries) if (g.visible) for (const c of g.cartes) {
+      const i = k % c.images.length;
+      if (i !== c.dernier) { c.dernier = i; dessinerLED(c.ctx, c.images[i], gCarte, { lueur: false }); }
+    }
+  }, 30);
+}
+/* Coût d'un effet, par rapport au budget restant : « 2,05 s · 64 images », « dépasse de 1,22 s ». */
+function texteCout(n, restant) {
+  const trop = n - Math.max(0, restant);
+  return { cout: `${sec(n)} s · ${n} images`, depasse: trop > 0 ? `dépasse de ${sec(trop)} s` : '' };
+}
+/* Construit la galerie dans « conteneur ». o : { grille, duree(effet, parametres) -> images,
+ * restant (images libres dans le budget), choisi, fois, onChoix(effet, parametres, depuisNombre) } */
+function creerGalerieEffets(conteneur, o) {
+  let g = [...galeries].find(x => x.conteneur === conteneur);
+  if (!g) { g = { conteneur, cartes: [], visible: !observateur }; galeries.add(g); if (observateur) observateur.observe(conteneur); }
+  conteneur.innerHTML = ''; g.cartes = [];
+  for (const [effet, def] of Object.entries(P.EFFETS)) {
+    const parametres = effet === 'clignotement' ? { fois: o.fois } : {};
+    const n = o.duree(effet, parametres), choisi = effet === o.choisi, cout = texteCout(n, o.restant);
+    const carte = document.createElement('div');
+    carte.className = 'carte-effet' + (choisi ? ' choisi' : '');
+    carte.setAttribute('role', 'button'); carte.tabIndex = 0; carte.setAttribute('aria-pressed', String(choisi));
+    carte.innerHTML = `<canvas width="${gCarte.cote}" height="${gCarte.cote}"></canvas><b></b><small class="cout"></small><small class="depasse"></small>`;
+    carte.querySelector('b').textContent = def.nom + (effet === 'clignotement' ? ` × ${o.fois}` : '');
+    carte.querySelector('.cout').textContent = cout.cout;
+    const dep = carte.querySelector('.depasse'); dep.textContent = cout.depasse; dep.hidden = !cout.depasse;
+    if (effet === 'clignotement') {              // le nombre de fois se règle sur la carte
+      const l = document.createElement('label'); l.className = 'fois-carte';
+      l.innerHTML = 'Nombre de fois <input type="number" min="1" max="20" step="1">';
+      const inp = l.querySelector('input'); inp.value = o.fois;
+      inp.onchange = () => o.onChoix('clignotement', { fois: Math.max(1, Math.min(20, Math.round(+inp.value) || 1)) }, true);
+      carte.appendChild(l);
+    }
+    const choisir = () => o.onChoix(effet, parametres, false);
+    carte.onclick = e => { if (e.target.closest('label, input')) return; choisir(); };
+    carte.onkeydown = e => { if (e.target === carte && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choisir(); } };
+    const ctx = carte.querySelector('canvas').getContext('2d'), images = P.imagesEffet(o.grille, effet, n, parametres);
+    dessinerLED(ctx, images[images.length - 1], gCarte, { lueur: false });
+    g.cartes.push({ ctx, images, dernier: -1 });
+    conteneur.appendChild(carte);
+  }
+  animerGaleries();
+}
+
+/* Étape Créer : l'effet de la scène qui sera ajoutée, choisi dans la galerie. */
+etat.effetCreer = 'construction'; etat.foisCreer = 3;
+const parametresCreer = () => (etat.effetCreer === 'clignotement' ? { fois: etat.foisCreer } : {});
+const dureeCreer = (effet, parametres) => Math.max(P.minimumEffet(effet, parametres), P.EFFETS[effet].defaut);
+const nomEffetCreer = () => P.EFFETS[etat.effetCreer].nom + (etat.effetCreer === 'clignotement' ? ` × ${etat.foisCreer}` : '');
+function afficherEffetsCreer() {
+  const r = etat.resultat; if (!r) return;
+  creerGalerieEffets($('galerieEffets'), {
+    grille: r.grille, duree: dureeCreer, restant: P.IMAGES_MAX - P.longueurScenario(etat.scenario),
+    choisi: etat.effetCreer, fois: etat.foisCreer, onChoix: choisirEffetCreer,
+  });
+}
+function choisirEffetCreer(effet, parametres = {}) {
+  etat.effetCreer = effet; if (parametres.fois) etat.foisCreer = parametres.fois;
+  demarrerApercu();
+}
+
+/* Aperçu animé : l'effet choisi est joué en boucle sur la grande vue LED, à la vitesse du montage. */
 function demarrerApercu() {
   const r = etat.resultat; if (!r) return;
+  afficherEffetsCreer();
   clearInterval(etat.apercu); etat.apercu = null;
   const ctx = $('vueLED').getContext('2d'), gLED = geometrie(17.75, 16);
   const fidel = r.fidelite != null ? ` · fidélité ${(r.fidelite * 100).toFixed(0)} %` : '';
-  etat.animImage = T.genererAnimation(r.grille, $('typeAnim').value);
-  const fr = etat.animImage, total = fr.reduce((s, f) => s + f.rep, 0);
-  const nom = $('typeAnim').selectedOptions[0].textContent.replace(/ \(.*\)$/, '');
-  $('resumeAnim').textContent = `${fr.length} frames · ${total} images de ${P.DUREE_IMAGE_MS} ms = ${sec(total)} s`;
+  const n = dureeCreer(etat.effetCreer, parametresCreer()), nom = nomEffetCreer();
+  const images = P.imagesEffet(r.grille, etat.effetCreer, n, parametresCreer());
+  $('resumeAnim').textContent = `${nom} : ${n} images de ${P.DUREE_IMAGE_MS} ms = ${sec(n)} s. « Ajouter au scénario » ajoute cette scène.`;
   if (!$('apercuAnime').checked) {
     dessinerLED(ctx, r.grille, gLED);
     $('legendeLED').textContent = `Rendu sur les 4 matrices · ${r.leds} LED` + fidel; return;
   }
-  const images = []; fr.forEach(f => { for (let k = 0; k < f.rep; k++) images.push(f.px); });
   const t0 = performance.now(); let dernier = -1;
   const pas = () => {
     const k = Math.floor((performance.now() - t0) / P.DUREE_IMAGE_MS) % images.length;
@@ -662,21 +768,15 @@ CLES_OPTIONS.forEach(k => {
 });
 afficherValeurs();
 
-for (const [k, v] of Object.entries(T.ANIMATIONS)) {
-  const o = document.createElement('option'); o.value = k;
-  o.textContent = v.replace('Trace', 'Tracé').replace('Eclosion', 'Éclosion'); $('typeAnim').appendChild(o);
-}
-$('typeAnim').value = 'construction';
-$('typeAnim').addEventListener('change', demarrerApercu);
 $('apercuAnime').addEventListener('change', demarrerApercu);
 $('genererAnim').onclick = () => {
   if (!etat.resultat) return;
-  const nom = (etat.image.nom || 'Image').replace(/\.[a-z0-9]+$/i, '').slice(0, 24), effet = $('typeAnim').value;
-  const s = P.nouvelleScene(P.visuelMotif(etat.resultat.grille, nom), effet);
-  ajouterScenes([s], `${nom}, ${P.EFFETS[effet].nom}, ${sec(s.images)} s`);
+  const nom = (etat.image.nom || 'Image').replace(/\.[a-z0-9]+$/i, '').slice(0, 24), effet = etat.effetCreer;
+  const s = P.nouvelleScene(P.visuelMotif(etat.resultat.grille, nom), effet, { parametres: parametresCreer(), images: dureeCreer(effet, parametresCreer()) });
+  ajouterScenes([s], `${nom}, ${nomEffetCreer()}, ${sec(s.images)} s`);
 };
 
-/* Lecture en boucle d'une suite de frames sur un canevas, a la vitesse du montage */
+/* Lecture en boucle d'une suite d'étapes sur un canevas, à la vitesse du montage */
 const minuteriesApercu = {};
 function jouerApercu(cle, canvas, frames, legende, prefixe) {
   clearInterval(minuteriesApercu[cle]);
@@ -801,7 +901,7 @@ function majTexte() {
   const info = $('infoTexte');
   info.classList.toggle('alerte', r.trop || r.inconnus.length > 0);
   if (!r.elements) { info.textContent = 'Tapez un mot ou une phrase.'; $('placerTexte').disabled = true; return; }
-  let h = `<b>${r.elements}</b> caractères · <b>${r.frames.length}</b> frames · <b>${r.images}</b> images = <b>${sec(r.images)} s</b>`;
+  let h = `<b>${r.elements}</b> caractères · <b>${r.frames.length}</b> étapes · <b>${r.images}</b> images = <b>${sec(r.images)} s</b>`;
   const v = P.VITESSES_TEXTE[vitesse];
   h += ` · vitesse <b>${v.nom.toLowerCase()}</b> (` + (effet === 'defilement' ? `${v.parColonne} image${v.parColonne > 1 ? 's' : ''} par colonne)` : `${v.parLettre} images par lettre)`);
   if (r.trop) h += `<br>${icone('avertissement')} Plus long que le budget (${sec(r.images)} s pour ${sec(P.IMAGES_MAX)} s) : choisissez une vitesse plus rapide ou un texte plus court.`;
@@ -844,7 +944,7 @@ function majEmojis() {
   jouerApercu('emoji', $('apercuEmoji'), r.frames, $('legendeEmoji'), 'Aperçu sur les 4 matrices');
   const info = $('infoEmoji'); info.classList.toggle('alerte', r.trop);
   info.innerHTML = !seq.length ? 'Choisissez au moins une expression.'
-    : `<b>${seq.length}</b> émoji${seq.length > 1 ? 's' : ''} · <b>${r.frames.length}</b> frames · <b>${r.images}</b> images = <b>${sec(r.images)} s</b>`
+    : `<b>${seq.length}</b> émoji${seq.length > 1 ? 's' : ''} · <b>${r.frames.length}</b> étapes · <b>${r.images}</b> images = <b>${sec(r.images)} s</b>`
       + (r.trop ? `<br>${icone('avertissement')} Plus long que le budget (${sec(P.IMAGES_MAX)} s) : retirez un émoji ou réduisez le maintien.` : '');
   $('placerEmoji').disabled = !seq.length;
 }
@@ -1077,7 +1177,8 @@ if (prm.get('onglet')) {
 }
 if (prm.get('demo')) {
   exemple(prm.get('demo'));
-  if (prm.get('anim')) setTimeout(() => { $('typeAnim').value = prm.get('anim'); $('genererAnim').click(); }, 400);
+  if (prm.get('anim') && P.EFFETS[prm.get('anim')]) setTimeout(() => { choisirEffetCreer(prm.get('anim')); $('genererAnim').click(); }, 400);
 }
-window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification() };   // pour les essais et la console
+window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
+  choisirEffetCreer, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null };   // pour les essais et la console
 })();

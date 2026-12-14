@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+/* Mesure de la mise en page de PharmaLED_Studio.html, dans le navigateur déjà installé.
+ *
+ * Usage (après python construire.py) :
+ *     node outils/mesurer_mise_en_page.js [--captures DOSSIER] [LARGEUR ...]
+ * Par défaut : largeurs 390 768 1024 1280. Exemple : node outils/mesurer_mise_en_page.js 390 1280
+ *
+ * Aucune dépendance : Node (18 ou plus) et Microsoft Edge ou Google Chrome, déjà présents sur la
+ * machine (chemin forcé possible avec la variable d'environnement NAVIGATEUR). Le navigateur est
+ * piloté sans fenêtre par son protocole DevTools ; chaque largeur d'écran est émulée.
+ *
+ * L'outil ne modifie rien dans l'appli ni dans circuit/ : il ouvre PharmaLED_Studio.html en
+ * lecture ; le profil du navigateur (et sa sauvegarde locale) et les captures PNG vont dans le
+ * dossier temporaire du système, sauf --captures DOSSIER.
+ *
+ * Résultat : un tableau (à joindre aux rapports de lot), puis le détail en cas de problème.
+ * Code de retour 1 si un défaut est trouvé (recouvrement, défilement horizontal, texte coupé…).
+ */
+'use strict';
+const { spawn } = require('child_process');
+const fs = require('fs'), os = require('os'), path = require('path');
+
+const RACINE = path.join(__dirname, '..');
+const HTML = path.join(RACINE, 'PharmaLED_Studio.html');
+const args = process.argv.slice(2);
+let captures = path.join(os.tmpdir(), 'pharmaled-mesures');
+const i = args.indexOf('--captures');
+if (i >= 0) { captures = path.resolve(args[i + 1]); args.splice(i, 2); }
+const largeurs = args.length ? args.map(Number) : [390, 768, 1024, 1280];
+for (const interdit of [path.join(RACINE, 'src'), path.join(RACINE, 'circuit')])
+  if (captures.startsWith(interdit)) { console.error(`Refus : les captures ne vont pas dans ${interdit}.`); process.exit(2); }
+
+const NAVIGATEURS = [process.env.NAVIGATEUR,
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  '/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
+const navigateur = NAVIGATEURS.find(p => p && fs.existsSync(p));
+if (!navigateur) { console.error('Aucun navigateur Edge ou Chrome trouvé (variable NAVIGATEUR pour en indiquer un).'); process.exit(2); }
+if (!fs.existsSync(HTML)) { console.error('PharmaLED_Studio.html absent : lancez d\'abord python construire.py'); process.exit(2); }
+if (typeof WebSocket !== 'function') { console.error('Node 22 ou plus est nécessaire (WebSocket intégré).'); process.exit(2); }
+
+const PORT = 9300 + Math.floor(Math.random() * 500);
+const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'pharmaled-profil-'));
+const nav = spawn(navigateur, ['--headless=new', '--disable-gpu', '--no-first-run', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profil}`, 'about:blank'], { stdio: 'ignore' });
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
+/* Mesures faites dans la page (état de l'appli modifié en mémoire seulement). */
+const MESURE = `(async () => {
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const P = PharmaLED, app = window.PharmaLEDApp, etat = app.etat;
+  const croix = P.scenariosExemples(DEFAUTS)[0].scenes[0].visuel.grille;
+  const inter = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  const aller = async page => { location.hash = page; await pause(250); window.scrollTo(0, 0); };
+  const res = { largeur: document.documentElement.clientWidth };
+  const entete = document.querySelector('header');
+  res.entete = { hauteur: Math.round(entete.getBoundingClientRect().height), fixe: getComputedStyle(entete).position === 'sticky' };
+  // scène longue en « Ajuster » : mention « jouée … » sous la durée
+  await aller('animation');
+  etat.scenario.scenes = [P.nouvelleScene(P.visuelMotif(croix, 'Croix'), 'construction', { images: 161 })];
+  etat.scenario.fin = 'ajuster'; app.rafraichir(); await pause(100);
+  const li = document.querySelector('.scene'), commande = li.querySelector('.scene-reglages select, .scene-reglages .btn-effet').getBoundingClientRect();
+  const note = li.querySelector('.jouee').getBoundingClientRect(), duree = li.querySelector('.scene-duree').getBoundingClientRect();
+  res.recouvrement = Math.round(inter(commande, note) + inter(commande, duree));
+  // dépassement : bloc rouge et graduations
+  etat.scenario.scenes = [P.nouvelleScene(P.visuelMotif(croix, 'Croix'), 'fixe', { images: 300 })];
+  etat.scenario.fin = 'tenir'; app.rafraichir(); await pause(100);
+  const barre = document.getElementById('budgetBarre').getBoundingClientRect(), coupe = document.getElementById('budgetCoupe').getBoundingClientRect();
+  res.blocRouge = coupe.top >= barre.bottom - 1 ? 'sous la barre' : 'à droite';
+  res.barre = Math.round(barre.width);
+  const et = [...document.querySelectorAll('#budgetGraduations span')].filter(s => getComputedStyle(s).color !== 'rgba(0, 0, 0, 0)').map(s => s.getBoundingClientRect());
+  res.graduations = et.filter((r, i) => i && r.left < et[i - 1].right - 1).length;
+  const coupes = [...document.querySelectorAll('.carte-scenario .desc, .carte-effet b, .carte-effet small')].filter(d => d.offsetParent && (d.scrollWidth > d.clientWidth + 1 || getComputedStyle(d).textOverflow === 'ellipsis'));
+  res.textesCoupes = coupes.length;
+  // galerie d'effets (étape Créer) : animée seulement quand elle est visible
+  await aller('creation');
+  app.exemple('croix'); await pause(900);
+  const cartes = [...document.querySelectorAll('#galerieEffets .carte-effet')];
+  const rc = cartes.map(c => c.getBoundingClientRect());
+  res.galerie = { cartes: cartes.length, recouvrements: rc.filter((a, i) => rc.some((b, j) => j !== i && inter(a, b) > 1)).length };
+  document.getElementById('galerieEffets').scrollIntoView(); await pause(300);
+  res.galerie.animeeVisible = app.effetsAnimes();
+  await aller('export'); await pause(300);
+  res.galerie.arreteeCachee = !app.effetsAnimes();
+  // défilement horizontal, page par page
+  res.defilement = {};
+  for (const page of ['creation', 'animation', 'export']) {
+    await aller(page);
+    const w = document.documentElement.clientWidth;
+    res.defilement[page] = document.documentElement.scrollWidth > w
+      ? [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > w + 1 && getComputedStyle(e).position !== 'fixed'; })
+        .filter(e => ![...e.querySelectorAll('*')].some(f => f.getBoundingClientRect().right > w + 1)).slice(0, 4)
+        .map(e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/ +/).join('.') : ''))
+      : [];
+  }
+  await aller('animation');
+  return JSON.stringify(res);
+})()`;
+
+(async () => {
+  let cible;
+  for (let k = 0; k < 60 && !cible; k++) {
+    await pause(250);
+    try { cible = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find(t => t.type === 'page'); } catch (e) { /* navigateur pas encore prêt */ }
+  }
+  if (!cible) throw new Error('le navigateur ne répond pas');
+  const ws = new WebSocket(cible.webSocketDebuggerUrl);
+  await new Promise(r => ws.addEventListener('open', r));
+  let id = 0; const attente = {};
+  ws.addEventListener('message', m => { const d = JSON.parse(m.data); if (d.id && attente[d.id]) { attente[d.id](d); delete attente[d.id]; } });
+  const cmd = (method, params = {}) => new Promise(r => { const n = ++id; attente[n] = r; ws.send(JSON.stringify({ id: n, method, params })); });
+  await cmd('Page.enable'); await cmd('Runtime.enable');
+  fs.mkdirSync(captures, { recursive: true });
+  const lignes = [], defauts = [];
+  for (const l of largeurs) {
+    await cmd('Emulation.setDeviceMetricsOverride', { width: l, height: 900, deviceScaleFactor: 1, mobile: l < 600 });
+    await cmd('Page.navigate', { url: 'file:///' + HTML.replace(/\\/g, '/') });
+    let prete = false;                                   // attendre que l'appli soit chargée (15 s au plus)
+    for (let k = 0; k < 60 && !prete; k++) {
+      await pause(250);
+      const t = await cmd('Runtime.evaluate', { expression: "typeof window.PharmaLEDApp === 'object' && document.readyState === 'complete'", returnByValue: true });
+      prete = t.result && t.result.result && t.result.result.value === true;
+    }
+    if (!prete) throw new Error(`à ${l} px : la page ne s'est pas chargée`);
+    await pause(300);
+    const r = await cmd('Runtime.evaluate', { expression: MESURE, awaitPromise: true, returnByValue: true });
+    if (r.result.exceptionDetails) throw new Error(`à ${l} px : ${JSON.stringify(r.result.exceptionDetails.exception || r.result.exceptionDetails)}`);
+    const m = JSON.parse(r.result.result.value);
+    const capture = await cmd('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(captures, `scenario-${l}.png`), Buffer.from(capture.result.data, 'base64'));
+    await cmd('Runtime.evaluate', { expression: "location.hash = 'creation'; setTimeout(() => document.getElementById('galerieEffets').scrollIntoView({ block: 'center' }), 200)" });
+    await pause(800);
+    const creer = await cmd('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(captures, `creer-${l}.png`), Buffer.from(creer.result.data, 'base64'));
+    const pages = Object.entries(m.defilement).filter(([, f]) => f.length);
+    const g = m.galerie;
+    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.textesCoupes} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée |`);
+    if (m.recouvrement) defauts.push(`${l} px : la commande d'effet recouvre la durée (${m.recouvrement} px²)`);
+    for (const [p, f] of pages) defauts.push(`${l} px : défilement horizontal sur la page ${p} (${f.join(', ')})`);
+    if (m.graduations) defauts.push(`${l} px : ${m.graduations} graduation(s) chevauchée(s)`);
+    if (m.textesCoupes) defauts.push(`${l} px : ${m.textesCoupes} texte(s) coupé(s)`);
+    if (l < 560 && m.blocRouge !== 'sous la barre') defauts.push(`${l} px : le bloc rouge devrait être sous la barre`);
+    if (l < 560 && m.entete.fixe) defauts.push(`${l} px : l'en-tête ne devrait pas rester fixe`);
+    if (g.cartes !== 11 || g.recouvrements) defauts.push(`${l} px : galerie d'effets (${g.cartes} cartes, ${g.recouvrements} recouvrement)`);
+    if (!g.animeeVisible || !g.arreteeCachee) defauts.push(`${l} px : galerie d'effets animée hors de vue ou immobile à l'écran`);
+  }
+  console.log(`Navigateur : ${path.basename(navigateur)} — captures : ${captures}\n`);
+  console.log('| Largeur | Recouvrement (px²) | Défilement horizontal | Bloc rouge | Graduations chevauchées | Textes coupés | En-tête | Galerie d\'effets |');
+  console.log('|---|---|---|---|---|---|---|---|');
+  lignes.forEach(l => console.log(l));
+  console.log(defauts.length ? `\n${defauts.length} défaut(s) :\n- ${defauts.join('\n- ')}` : '\nAucun défaut.');
+  process.exitCode = defauts.length ? 1 : 0;
+  ws.close();
+})().catch(e => { console.error('ERREUR', e.message || e); process.exitCode = 1; }).finally(async () => {
+  nav.kill(); await pause(500);
+  try { fs.rmSync(profil, { recursive: true, force: true }); } catch (e) { /* le navigateur peut tarder à libérer son profil */ }
+});
