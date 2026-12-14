@@ -1095,15 +1095,45 @@ function decrireFin(scenario) {
   return { texte: `Boucler : la ${n + 1}e lecture sera coupée après ${formaterSecondes(reste)}. Choisissez plutôt « ${FINS.ajuster} ».`, niveau: 'attention', proposerAjuster: true };
 }
 
-/* Le budget : 256 images = 8,19 s. Orange au-delà de 90 %, rouge en cas de dépassement. */
+/* Le budget : 256 images = 8,19 s. Orange au-delà de 90 %, vert « plein » à 256, rouge au-delà. */
 function budget(scenario) {
   const images = longueurScenario(scenario), fraction = images / IMAGES_MAX;
   return {
     images, max: IMAGES_MAX, fraction,
     secondes: secondesDepuisImages(images), maxSecondes: secondesDepuisImages(IMAGES_MAX),
-    etat: images > IMAGES_MAX ? 'depasse' : fraction > 0.9 ? 'attention' : 'ok',
+    etat: images > IMAGES_MAX ? 'depasse' : images === IMAGES_MAX ? 'plein' : fraction > 0.9 ? 'attention' : 'ok',
     texte: `${formaterSecondes(images)} / ${formaterSecondes(IMAGES_MAX)} (${images} / ${IMAGES_MAX} images)`,
   };
+}
+
+/* Le budget en une phrase, selon la fin choisie (sur le scénario réellement joué), et la partie
+ * coupée au-delà de 256 images. Exemples (161 images) : « 4,10 s (128 images) jouées 2 fois = 8,19 s »
+ * avec « Ajuster pour boucler » ; « 5,15 s (161 images), puis rejoué, coupé après 3,04 s » avec « Boucler ». */
+function decrireBudget(scenario) {
+  const L0 = longueurScenario(scenario), d = deroulerScenario(scenario), L = d.longueur, M = IMAGES_MAX;
+  const fmt = n => `${formaterSecondes(n)} (${n} images)`;
+  const res = { etat: 'ok', coupees: 0, scenesCoupees: [], texte: '' };
+  if (!L0) return Object.assign(res, { texte: `Scénario vide : 0 / ${M} images` });
+  if (L > M) {
+    let debut = 0;
+    d.effectif.scenes.forEach((s, i) => { const fin = debut + dureeScene(s); if (fin > M) res.scenesCoupees.push(i + 1); debut = fin; });
+    return Object.assign(res, { etat: 'depasse', coupees: L - M, texte: `${fmt(L)} : ${L - M} images coupées au-delà de ${formaterSecondes(M)}` });
+  }
+  res.etat = L === M ? 'plein' : L > 0.9 * M ? 'attention' : 'ok';
+  if (L === M) res.texte = L0 === M ? `${fmt(M)} : plein` : `${fmt(L0)} ${L0 < M ? 'étirées' : 'ramenées'} à ${fmt(M)} : plein`;
+  else if (d.fin === 'boucler') {
+    if (M % L === 0) res.texte = `${fmt(L)} jouées ${M / L} fois = ${formaterSecondes(M)}`;
+    else {
+      const n = Math.floor(M / L), reste = M - n * L;
+      res.texte = `${fmt(L)}${n > 1 ? ` jouées ${n} fois` : ''}, puis rejoué, coupé après ${formaterSecondes(reste)}`;
+    }
+  } else res.texte = `${fmt(L)}, puis ${formaterSecondes(M - L)} de remplissage : ${d.fin === 'noir' ? 'écran noir' : 'dernière image tenue'} (hachuré)`;
+  return res;
+}
+/* Liste lisible de numéros de scènes : « scène 3 », « scènes 2 et 3 », « scènes 2, 3 et 4 ». */
+function listeScenes(numeros) {
+  if (numeros.length <= 1) return `scène ${numeros[0]}`;
+  return `scènes ${numeros.slice(0, -1).join(', ')} et ${numeros[numeros.length - 1]}`;
 }
 
 /* Répartit « cible » images entre des scènes, proportionnellement à leurs durées actuelles,
@@ -1508,7 +1538,7 @@ const PharmaLED = {
   imagesDepuisSecondes, secondesDepuisImages, formaterSecondes,
   // scénario et budget
   FINS, visuelMotif, visuelTexte, visuelImages, nouvelleScene, dureeScene, minimumScene, ajustable, imagesDeScene,
-  longueurScenario, scenarioEffectif, deroulerScenario, decrireDeroule, decrireFin, budget, repartir, ajusterDurees, ajusterAuBudget, DUREES_BOUCLE, proposerBouclage,
+  longueurScenario, scenarioEffectif, deroulerScenario, decrireDeroule, decrireFin, budget, decrireBudget, listeScenes, repartir, ajusterDurees, ajusterAuBudget, DUREES_BOUCLE, proposerBouclage,
   // fichiers et projets
   periode, scenarioDepuisFichier, compresserImages, deplierImages, serialiserScenario, scenarioDepuisDonnees,
   scenariosExemples, FORMAT_PROJET, serialiserProjet, chargerProjet,

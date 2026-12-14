@@ -17,8 +17,13 @@
   <button class="theme-toggle" id="themeToggle" type="button" aria-label="Changer de thème" title="Changer de thème"></button>
   <div class="budget ok" id="budget">
     <div class="budget-ligne"><span class="budget-titre">Budget</span><span class="budget-texte" id="budgetTexte" aria-live="polite"></span><button class="btn" id="ajusterBudget" type="button" hidden>Ajuster au budget</button></div>
-    <div class="budget-barre" id="budgetBarre" role="img"></div>
-    <div class="budget-graduations" id="budgetGraduations" aria-hidden="true"></div>
+    <div class="budget-piste">
+      <div class="budget-axe">
+        <div class="budget-barre" id="budgetBarre" role="img"></div>
+        <div class="budget-graduations" id="budgetGraduations" aria-hidden="true"></div>
+      </div>
+      <div class="budget-coupe" id="budgetCoupe" hidden></div>
+    </div>
   </div>
 </header>
 
@@ -282,6 +287,15 @@
 </main>
 <footer id="piedDePage">PharmaLED Studio fonctionne sans connexion.</footer>
 <div class="toast" id="toast"></div>
+<dialog id="dialogueAjout" aria-labelledby="dialogueAjoutTitre">
+  <h3 id="dialogueAjoutTitre">Cet ajout ne tient pas dans le budget</h3>
+  <p id="dialogueAjoutTexte"></p>
+  <div class="rangee">
+    <button class="btn principal" id="ajoutAjuster" type="button">Ajuster au budget</button>
+    <button class="btn" id="ajoutRemplacer" type="button">Remplacer le scénario</button>
+    <button class="btn tertiaire" id="ajoutAnnuler" type="button">Annuler</button>
+  </div>
+</dialog>
 
 <script>/*CORE*/</script>
 <script>const DEFAUTS = /*DEFAUTS*/;</script>

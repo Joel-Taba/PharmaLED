@@ -245,12 +245,31 @@ test('description des déroulés pour les messages (« 128 images répétées 2 
   assert.strictEqual(decrire([]), 'aucune image (écran noir)');
 });
 
-test('budget : vert jusqu\'à 90 %, orange au-delà, rouge en cas de dépassement', () => {
+test('budget : vert jusqu\'à 90 %, orange au-delà, vert « plein » à 256, rouge au-delà', () => {
   assert.strictEqual(P.budget(scenario([sceneMotif(230)])).etat, 'ok');
   assert.strictEqual(P.budget(scenario([sceneMotif(231)])).etat, 'attention');
-  assert.strictEqual(P.budget(scenario([sceneMotif(256)])).etat, 'attention');
+  assert.strictEqual(P.budget(scenario([sceneMotif(255)])).etat, 'attention');
+  assert.strictEqual(P.budget(scenario([sceneMotif(256)])).etat, 'plein');
   assert.strictEqual(P.budget(scenario([sceneMotif(257)])).etat, 'depasse');
   assert.strictEqual(P.budget(scenario([sceneMotif(163)])).texte, '5,22 s / 8,19 s (163 / 256 images)');
+});
+
+test('texte du budget selon la fin choisie (161 images) et partie coupée au-delà de 256', () => {
+  const sc = fin => scenario([sceneMotif(161, 'apparition')], fin);
+  assert.strictEqual(P.decrireBudget(sc('ajuster')).texte, '4,10 s (128 images) jouées 2 fois = 8,19 s');
+  assert.strictEqual(P.decrireBudget(sc('boucler')).texte, '5,15 s (161 images), puis rejoué, coupé après 3,04 s');
+  assert.strictEqual(P.decrireBudget(sc('tenir')).texte, '5,15 s (161 images), puis 3,04 s de remplissage : dernière image tenue (hachuré)');
+  assert.strictEqual(P.decrireBudget(sc('noir')).texte, '5,15 s (161 images), puis 3,04 s de remplissage : écran noir (hachuré)');
+  assert.strictEqual(P.decrireBudget(sc('etirer')).texte, '5,15 s (161 images) étirées à 8,19 s (256 images) : plein');
+  assert.strictEqual(P.decrireBudget(scenario([sceneMotif(64)])).texte, '2,05 s (64 images) jouées 4 fois = 8,19 s');
+  const plein = P.decrireBudget(scenario([sceneMotif(256)]));
+  assert.ok(plein.etat === 'plein' && plein.texte === '8,19 s (256 images) : plein', plein.texte);
+  const trop = P.decrireBudget(scenario([sceneMotif(200), sceneMotif(300), sceneMotif(236)], 'tenir'));
+  assert.ok(trop.etat === 'depasse' && trop.coupees === 480, `${trop.coupees}`);
+  assert.deepStrictEqual(trop.scenesCoupees, [2, 3]);
+  assert.strictEqual(P.listeScenes(trop.scenesCoupees), 'scènes 2 et 3');
+  assert.strictEqual(P.listeScenes([3]), 'scène 3');
+  assert.strictEqual(P.listeScenes([2, 3, 4]), 'scènes 2, 3 et 4');
 });
 
 test('répartition : somme exacte, minimums respectés, proportions gardées ; null si impossible', () => {

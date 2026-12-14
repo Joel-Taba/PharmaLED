@@ -186,6 +186,7 @@ function imageRepresentative(images) {
 /* ------------------------------------------------------------------ */
 /* Chaque case est une image de 32 ms, colorée par scène. Après la fin du scénario, les cases
  * montrent ce que fait la fin choisie (boucler, garder la dernière image, écran noir), en pâle. */
+const FINS_COURTES = { tenir: 'Garder', noir: 'Noir', boucler: 'Boucler', etirer: 'Étirer', ajuster: 'Ajuster' };
 const COULEURS_SCENES = ['#2e9e5b', '#3a7bd5', '#8a5cc7', '#1f9aa6', '#b07a1f', '#c2577a'];
 const couleurScene = i => COULEURS_SCENES[i % COULEURS_SCENES.length];
 const nomScene = s => (s.visuel.type === 'texte' ? `« ${s.visuel.texte} »` : s.visuel.nom);
@@ -200,8 +201,9 @@ function carteDesImages() {
   const L = Math.min(scenes.length, P.IMAGES_MAX), carte = [];
   for (let k = 0; k < P.IMAGES_MAX; k++) {
     if (k < L) carte.push({ scene: scenes[k], fin: false });
-    else if (!L || d.fin === 'noir') carte.push({ scene: -1, fin: true });
-    else carte.push({ scene: d.fin === 'boucler' ? scenes[(k - L) % L] : scenes[L - 1], fin: true });
+    else if (!L || d.fin === 'noir') carte.push({ scene: -1, fin: true, type: 'remplissage' });
+    else if (d.fin === 'boucler') carte.push({ scene: scenes[(k - L) % L], fin: true, type: 'reprise', lecture: Math.floor(k / L) + 1 });
+    else carte.push({ scene: scenes[L - 1], fin: true, type: 'remplissage' });
   }
   return { carte, longueur: L, deroule: d };
 }
@@ -220,30 +222,33 @@ const casesBudget = [];
   barre.addEventListener('pointerleave', () => afficherBudget());
   barre.addEventListener('pointerdown', e => allerImage(indice(e)));
 })();
-/* Texte du survol : numéro d'image, temps, scène, ou remplissage. */
+/* Texte du survol : numéro d'image, temps, scène ; 2e lecture (boucle) ou remplissage. */
 function infoBudget(k) {
   const { carte, deroule } = carteDesImages(), c = carte[k], debut = `Image ${k} à ${sec(k)} s`;
   if (!c.fin) { const s = deroule.effectif.scenes[c.scene]; return `${debut} : scène ${c.scene + 1}, ${nomScene(s)} (${nomEffet(s)})`; }
   if (c.scene < 0) return `${debut} : remplissage, écran noir`;
   const s = deroule.effectif.scenes[c.scene];
-  return deroule.fin === 'boucler' ? `${debut} : remplissage, reprise de la scène ${c.scene + 1} (${nomScene(s)})`
+  return c.type === 'reprise' ? `${debut} : ${c.lecture}e lecture, scène ${c.scene + 1} (${nomScene(s)})` + (deroule.bouclageCoupe && c.lecture > Math.floor(P.IMAGES_MAX / deroule.longueur) ? ', coupée' : '')
     : `${debut} : remplissage, dernière image tenue (scène ${c.scene + 1}, ${nomScene(s)})`;
 }
 function afficherBudget() {
-  const b = P.budget(etat.scenario), { carte, longueur } = carteDesImages();
+  const b = P.decrireBudget(etat.scenario), { carte, longueur, deroule } = carteDesImages();
   carte.forEach((c, k) => {
     const el = casesBudget[k];
-    el.className = c.fin ? 'fin' : '';
+    el.className = c.fin ? (c.type === 'reprise' ? 'reprise' : 'fin') : '';
     el.style.background = c.scene < 0 ? '' : couleurScene(c.scene);
   });
-  const remplissage = P.IMAGES_MAX - longueur, voile = $('budgetRemplissage');
-  voile.hidden = remplissage <= 0;
-  voile.style.left = `${100 * longueur / P.IMAGES_MAX}%`; voile.style.width = `${100 * remplissage / P.IMAGES_MAX}%`;
-  const zone = $('budget');
-  zone.className = 'budget ' + b.etat;
-  const suite = { ok: '', attention: ' : presque plein', depasse: ` : trop long, l'animation sera coupée à ${sec(P.IMAGES_MAX)} s` }[b.etat];
-  $('budgetTexte').textContent = b.texte + suite + (remplissage > 0 ? `, puis ${sec(remplissage)} s de remplissage (hachuré)` : '');
+  // après la 1re lecture : voile hachuré pour le remplissage, simple trait pour une reprise en boucle
+  const reste = P.IMAGES_MAX - longueur, voile = $('budgetRemplissage');
+  voile.hidden = reste <= 0;
+  voile.className = deroule.fin === 'boucler' ? 'reprise' : 'remplissage';
+  voile.style.left = `${100 * longueur / P.IMAGES_MAX}%`; voile.style.width = `${100 * reste / P.IMAGES_MAX}%`;
+  $('budget').className = 'budget ' + b.etat;
+  $('budgetTexte').textContent = b.texte;
   $('budgetBarre').setAttribute('aria-label', `Budget : ${b.texte}`);
+  const coupe = $('budgetCoupe');
+  coupe.hidden = !b.coupees;
+  if (b.coupees) coupe.textContent = `+${b.coupees} images coupées : ${P.listeScenes(b.scenesCoupees)}`;
   $('ajusterBudget').hidden = b.etat !== 'depasse';
 }
 $('ajusterBudget').onclick = () => {
@@ -322,10 +327,13 @@ function afficherScenes() {
         inp.onchange = () => modifierScene(i, sc => { sc.parametres = { fois: Math.max(1, Math.min(20, Math.round(+inp.value) || 1)) }; sc.images = Math.max(P.minimumScene(sc), sc.images); });
         reglages.appendChild(f);
       }
-      zoneDuree.innerHTML = '<label><input type="number" min="0.03" step="0.1" aria-label="Durée en secondes"> s</label><small></small>';
+      zoneDuree.innerHTML = '<label><input type="number" min="0.03" step="0.1" aria-label="Durée en secondes"> s</label><small></small><small class="jouee"></small>';
       const inp = zoneDuree.querySelector('input'); inp.value = versSecondes(duree);
       inp.onchange = () => modifierScene(i, sc => { sc.images = Math.max(P.minimumScene(sc), P.imagesDepuisSecondes(+inp.value || 0)); });
-      zoneDuree.querySelector('small').textContent = jouee === duree ? `${duree} images` : `jouée ${sec(jouee)} s (${jouee} images)`;
+      zoneDuree.querySelector('small').textContent = `${duree} images`;
+      const note = zoneDuree.querySelector('.jouee');
+      note.hidden = jouee === duree;
+      note.textContent = `jouée ${sec(jouee)} s (${jouee} images)`;
     } else if (s.visuel.type === 'texte') {
       ajouterChoix(Object.entries(P.EFFETS_TEXTE), s.effet, 'Effet du texte', (sc, v) => { sc.effet = v; });
       ajouterChoix(Object.entries(P.VITESSES_TEXTE).map(([k, v]) => [k, v.nom]), s.parametres.vitesse, 'Vitesse', (sc, v) => { sc.parametres = { vitesse: v }; });
@@ -371,23 +379,54 @@ function choisirScene(i) {
   const debut = etat.scenario.scenes.slice(0, i).reduce((t, s) => t + P.dureeScene(s), 0);
   allerImage(Math.min(debut, P.IMAGES_MAX - 1));
 }
-/* Ajoute des scènes à la fin du scénario (depuis l'étape Créer). */
+/* Ajoute des scènes à la fin du scénario (depuis l'étape Créer). Si l'ajout ne tient pas dans le
+ * budget, on prévient AVANT, avec le temps restant, et on propose : ajuster, remplacer, annuler. */
+const fmtImages = n => `${sec(n)} s (${n} images)`;
 function ajouterScenes(scenes, libelle) {
-  arreter(); memoriser();
-  etat.scenario.scenes.push(...scenes); etat.sceneChoisie = etat.scenario.scenes.length - 1;
-  apresModification();
-  const b = P.budget(etat.scenario);
-  toast(`Ajouté au scénario : ${libelle}. Budget : ${b.texte}` + (b.etat === 'depasse' ? ' : trop long, utilisez « Ajuster au budget »' : ''));
+  const avant = P.longueurScenario(etat.scenario), ajout = scenes.reduce((t, s) => t + P.dureeScene(s), 0);
+  if (avant + ajout > P.IMAGES_MAX) {
+    etat.ajoutEnAttente = { scenes, libelle };
+    const reste = P.IMAGES_MAX - avant;
+    $('dialogueAjoutTexte').textContent = (reste > 0 ? `Il reste ${fmtImages(reste)} dans le budget` : reste === 0 ? 'Le budget est déjà plein' : 'Le budget est déjà dépassé')
+      + ` ; l'ajout (${libelle}) dure ${fmtImages(ajout)}, soit ${fmtImages(avant + ajout - Math.max(avant, P.IMAGES_MAX))} de trop.`
+      + ' « Ajuster au budget » raccourcit les scènes de motif pour tout faire tenir ; « Remplacer le scénario » ne garde que cet ajout.';
+    const d = $('dialogueAjout'); if (d.showModal) d.showModal();
+    return;
+  }
+  appliquerAjout(scenes, libelle, 'ajouter');
 }
-/* Fin du scénario : sélecteur segmenté à 5 choix, et ce qui va se passer, avec les vrais chiffres. */
+function appliquerAjout(scenes, libelle, mode) {
+  arreter(); memoriser();
+  if (mode === 'remplacer') etat.scenario.scenes = scenes.slice(); else etat.scenario.scenes.push(...scenes);
+  let message = mode === 'remplacer' ? `Scénario remplacé par : ${libelle}` : `Ajouté au scénario : ${libelle}`;
+  if (mode === 'ajuster') {
+    const r = P.ajusterAuBudget(etat.scenario);
+    if (r.change) etat.scenario = r.scenario;
+    message += `. ${r.message}`;
+  }
+  etat.sceneChoisie = etat.scenario.scenes.length - 1;
+  apresModification();
+  toast(`${message}. Budget : ${P.decrireBudget(etat.scenario).texte}`);
+}
+function fermerAjout(mode) {
+  const a = etat.ajoutEnAttente; etat.ajoutEnAttente = null;
+  const d = $('dialogueAjout'); if (d.open && d.close) d.close();
+  if (!a) return;
+  if (mode) appliquerAjout(a.scenes, a.libelle, mode); else toast('Ajout annulé : le scénario n\'a pas changé');
+}
+$('ajoutAjuster').onclick = () => fermerAjout('ajuster');
+$('ajoutRemplacer').onclick = () => fermerAjout('remplacer');
+$('ajoutAnnuler').onclick = () => fermerAjout(null);
+$('dialogueAjout').addEventListener('cancel', () => fermerAjout(null));     // touche Échap
 function afficherFin() {
   const zone = $('finChoix');
   if (!zone.dataset.construit) {
     zone.dataset.construit = '1';
     for (const [k, v] of Object.entries(P.FINS)) {
-      const l = document.createElement('label'); l.className = 'segment';
+      const l = document.createElement('label'); l.className = 'segment'; l.title = v;
       l.innerHTML = `<input type="radio" name="finScenario" value="${k}"><span></span>`;
-      l.querySelector('span').textContent = v;
+      l.querySelector('input').setAttribute('aria-label', v);
+      l.querySelector('span').textContent = FINS_COURTES[k];
       l.querySelector('input').onchange = () => choisirFin(k);
       zone.appendChild(l);
     }
@@ -1040,5 +1079,5 @@ if (prm.get('demo')) {
   exemple(prm.get('demo'));
   if (prm.get('anim')) setTimeout(() => { $('typeAnim').value = prm.get('anim'); $('genererAnim').click(); }, 400);
 }
-window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin };   // pour les essais et la console
+window.PharmaLEDApp = { etat, exemple, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification() };   // pour les essais et la console
 })();

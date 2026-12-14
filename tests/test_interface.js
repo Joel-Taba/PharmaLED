@@ -76,16 +76,29 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   verifie('le logotype est dessiné en LED', /<svg[\s\S]*circle/.test(String(elements.logo.innerHTML)));
 
   console.log('Barre de budget');
-  verifie('budget plein (256 / 256) : état « attention » et texte « presque plein »', elements.budget.className === 'budget attention' && /presque plein/.test(String(elements.budgetTexte.textContent)), elements.budget.className);
+  verifie('budget exactement plein (256 / 256) : vert, « plein »', elements.budget.className === 'budget plein' && String(elements.budgetTexte.textContent) === '8,19 s (256 images) : plein', `${elements.budget.className} / ${elements.budgetTexte.textContent}`);
   verifie('survol de l\'image 0 : numéro, temps et scène', app.infoBudget(0) === 'Image 0 à 0,00 s : scène 1, Croix (Apparition progressive)', app.infoBudget(0));
   verifie('survol de l\'image 100 : scène 3 (fixe)', /^Image 100 à 3,20 s : scène 3, Croix \(Image fixe\)$/.test(app.infoBudget(100)), app.infoBudget(100));
+
+  console.log('Ajout qui ne tient pas : avertir avant');
+  const dialogue = () => String(elements.dialogueAjoutTexte.textContent);
   app.ajouterScenes([motif(100)], 'essai');
-  verifie('dépassement : état « dépasse », bouton « Ajuster au budget » visible', elements.budget.className === 'budget depasse' && elements.ajusterBudget.hidden === false, elements.budget.className);
-  verifie('message d\'ajout : budget et conseil', /Ajouté au scénario : essai\. Budget : 11,39 s \/ 8,19 s \(356 \/ 256 images\) : trop long/.test(message()), message());
-  elements.ajusterBudget.onclick();
-  verifie('« Ajuster au budget » ramène le scénario à 256 images', longueur() === 256 && elements.ajusterBudget.hidden === true, `${longueur()} images`);
+  verifie('l\'ajout est suspendu et la fenêtre explique le temps restant', !!etat.ajoutEnAttente && longueur() === 256
+    && dialogue().startsWith('Le budget est déjà plein ; l\'ajout (essai) dure 3,20 s (100 images), soit 3,20 s (100 images) de trop.'), dialogue());
+  elements.ajoutAnnuler.onclick();
+  verifie('« Annuler » : rien n\'est ajouté, message', !etat.ajoutEnAttente && longueur() === 256 && /Ajout annulé/.test(message()), message());
+  app.ajouterScenes([motif(100)], 'essai');
+  elements.ajoutAjuster.onclick();
+  verifie('« Ajuster au budget » : ajouté puis tout tient dans 256 images', longueur() === 256 && etat.scenario.scenes.length === 4 && /Ajouté au scénario : essai\. Durées réduites/.test(message()), message());
   app.annuler();
-  verifie('Ctrl+Z (annuler) revient à 356 images', longueur() === 356, `${longueur()} images`);
+  verifie('Ctrl+Z annule l\'ajout ajusté', longueur() === 256 && etat.scenario.scenes.length === 3);
+  app.ajouterScenes([motif(300)], 'long');
+  elements.ajoutRemplacer.onclick();
+  verifie('« Remplacer le scénario » : seul l\'ajout reste', etat.scenario.scenes.length === 1 && longueur() === 300);
+  verifie('dépassement : rouge, bloc « +44 images coupées : scène 1 », bouton « Ajuster au budget »', elements.budget.className === 'budget depasse'
+    && elements.budgetCoupe.hidden === false && String(elements.budgetCoupe.textContent) === '+44 images coupées : scène 1' && elements.ajusterBudget.hidden === false, String(elements.budgetCoupe.textContent));
+  elements.ajusterBudget.onclick();
+  verifie('« Ajuster au budget » : 256 images, plus rien de coupé', longueur() === 256 && elements.budgetCoupe.hidden === true);
 
   console.log('Scénarios d\'exemple et bouclage');
   confirmations = 0;
@@ -94,21 +107,25 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   verifie('message de chargement', message() === 'Scénario chargé : Mire de calibration — 64 images répétées 4 fois (2,05 s)', message());
   verifie('passage à l\'aperçu et lecture lancée', location.hash === 'animation' && !!etat.lecture);
   verifie('budget de la mire : état « ok »', elements.budget.className === 'budget ok', elements.budget.className);
-  verifie('survol du remplissage : il est indiqué comme tel', app.infoBudget(200) === 'Image 200 à 6,40 s : remplissage, reprise de la scène 1 (Mire)', app.infoBudget(200));
-  verifie('remplissage hachuré : voile visible de 2,05 s à la fin, mentionné dans le texte', elements.budgetRemplissage.hidden === false && elements.budgetRemplissage.style.left === '25%' && /6,14 s de remplissage \(hachuré\)/.test(String(elements.budgetTexte.textContent)), String(elements.budgetTexte.textContent));
+  verifie('boucle de la mire : « jouées 4 fois », reprise marquée (pas du remplissage)', String(elements.budgetTexte.textContent) === '2,05 s (64 images) jouées 4 fois = 8,19 s'
+    && elements.budgetRemplissage.className === 'reprise' && elements.budgetRemplissage.style.left === '25%', String(elements.budgetTexte.textContent));
+  verifie('survol d\'une reprise : numéro de lecture', app.infoBudget(200) === 'Image 200 à 6,40 s : 4e lecture, scène 1 (Mire)', app.infoBudget(200));
   confirmations = 0;
   app.chargerExemple(exemples[0]);
   verifie('remplacer un exemple non modifié ne demande pas de confirmation', confirmations === 0, `${confirmations}`);
 
   console.log('Fin du scénario (161 images = 5,15 s)');
-  etat.scenario.scenes = [motif(161, 'apparition')]; app.choisirFin('tenir');
+  etat.scenario.scenes = [motif(161, 'apparition')]; etat.scenario.fin = 'noir'; app.choisirFin('tenir');
   const phrase = () => String(elements.finExplication.textContent);
   verifie('« Garder la dernière image » : phrase avec les vrais chiffres', phrase() === '3,04 s restantes : la dernière image reste affichée.', phrase());
-  verifie('aperçu et export sur 256 images, remplissage compris', P.deroulerScenario(etat.scenario).images.length === 256 && /3,04 s de remplissage/.test(String(elements.budgetTexte.textContent)));
+  verifie('aperçu et export sur 256 images ; remplissage hachuré', P.deroulerScenario(etat.scenario).images.length === 256 && elements.budgetRemplissage.className === 'remplissage'
+    && String(elements.budgetTexte.textContent) === '5,15 s (161 images), puis 3,04 s de remplissage : dernière image tenue (hachuré)', String(elements.budgetTexte.textContent));
   app.choisirFin('boucler');
   verifie('« Boucler » sans diviser 256 : avertissement et proposition d\'ajuster', /^Boucler : la 2e lecture sera coupée après 3,04 s\./.test(phrase()) && /attention/.test(elements.finExplication.className) && elements.passerAjuster.hidden === false, phrase());
+  verifie('budget avec « Boucler » : « puis rejoué, coupé après 3,04 s »', String(elements.budgetTexte.textContent) === '5,15 s (161 images), puis rejoué, coupé après 3,04 s', String(elements.budgetTexte.textContent));
   elements.passerAjuster.onclick();
   verifie('« Passer à Ajuster pour boucler » : 128 images rejouées 2 fois, sans coupure', etat.scenario.fin === 'ajuster' && P.deroulerScenario(etat.scenario).longueur === 128 && /128 images\), rejoué 2 fois/.test(phrase()) && elements.passerAjuster.hidden === true, phrase());
+  verifie('budget avec « Ajuster » : « 4,10 s (128 images) jouées 2 fois = 8,19 s »', String(elements.budgetTexte.textContent) === '4,10 s (128 images) jouées 2 fois = 8,19 s', String(elements.budgetTexte.textContent));
   verifie('la durée choisie de la scène n\'est pas modifiée', etat.scenario.scenes[0].images === 161);
   app.choisirFin('etirer');
   verifie('« Étirer pour remplir » : 256 images d\'animation, aucun remplissage', P.deroulerScenario(etat.scenario).longueur === 256 && elements.budgetRemplissage.hidden === true, phrase());
