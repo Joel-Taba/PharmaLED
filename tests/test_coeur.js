@@ -138,7 +138,7 @@ test('conversions : secondes <-> images de 32 ms', () => {
 test('chaque effet produit exactement la durée demandée, à toutes les durées utiles', () => {
   for (const effet of Object.keys(P.EFFETS)) {
     const mini = P.minimumEffet(effet);
-    for (const n of [mini, P.EFFETS[effet].defaut, 200]) {
+    for (const n of [mini, P.defautEffet(effet), 200]) {
       const imgs = P.imagesEffet(CROIX, effet, n);
       assert.strictEqual(imgs.length, n, `${effet} sur ${n} images`);
       assert.ok(imgs.every(g => g instanceof Uint8Array && g.length === 256), `${effet} : grilles invalides`);
@@ -363,7 +363,8 @@ test('projet de l\'ancien format : première animation reprise, orientation non 
 
 test('scénarios d\'exemple : tous valides, dans le budget, sans coupure au bouclage ; la croix de référence redonne le fichier validé', () => {
   const ex = P.scenariosExemples(JSON.parse(fs.readFileSync(path.join(ICI, '..', 'src', 'defauts.json'), 'utf8')));
-  assert.deepStrictEqual(ex.map(e => e.nom), ['Croix de pharmacie', 'Pharmacie de garde', 'Ouvert 24h/24', 'Nuit', 'Démonstration', 'Texte puis croix', 'Serpent et bâton', 'Croix et texte', 'Croix de référence', 'Mire de calibration']);
+  assert.deepStrictEqual(ex.map(e => e.nom), ['Croix de pharmacie', 'Pharmacie de garde', 'Ouvert 24h/24', 'Nuit', 'Démonstration', 'Texte puis croix', 'Serpent et bâton', 'Croix et texte', 'Croix de référence', 'Mire de calibration',
+    'La croix voyageuse', 'Ambulance', 'Battement de cœur', 'Recto verso', 'Volume']);
   for (const e of ex) {
     const d = P.deroulerScenario(e);
     assert.ok(!d.depasse && !d.bouclageCoupe, e.nom);
@@ -426,7 +427,8 @@ test('défilement en sortie : seule la partie « sort à gauche », de la place 
 test('noms courts des cartes : un pour chaque effet, sans parenthèse', () => {
   const attendus = { fixe: 'Image fixe', apparition: 'Apparition', disparition: 'Disparition', clignotement: 'Clignotement', trace: 'Tracé', defilement: 'Défilement',
     construction: 'Construction', contour: 'Contour', balayage: 'Balayage', eclosion: 'Éclosion', battement: 'Battement', rotation: 'Rotation', retournement: 'Retournement',
-    quarts: 'Quarts', dissolution: 'Dissolution', pluie: 'Pluie', spirale: 'Spirale', zoom: 'Zoom', rideau: 'Rideau', negatif: 'Négatif' };
+    quarts: 'Quarts', dissolution: 'Dissolution', pluie: 'Pluie', spirale: 'Spirale', zoom: 'Zoom', rideau: 'Rideau', negatif: 'Négatif',
+    saut: 'Saut', rassemblement: 'Rassemblement', retourner: 'Retourner vers…' };
   assert.deepStrictEqual(Object.fromEntries(Object.entries(P.EFFETS).map(([k, e]) => [k, e.court])), attendus);
 });
 
@@ -617,8 +619,11 @@ test('bibliothèque C3c : 4 scénarios complets qui remplissent exactement le bu
   assert.ok(['Pharmacie de garde', 'Ouvert 24h/24', 'Nuit'].every(nom => ex.find(x => x.nom === nom).scenes.some(s => s.calque)), 'texte en calque');
 });
 
-test('non-régression : le .bin des 6 scénarios d\'exemple d\'avant C3c est identique, octet pour octet', () => {
+test('non-régression : le .bin des 9 scénarios d\'exemple d\'avant C4a (hors « Nuit », changé à dessein) est identique, octet pour octet', () => {
   const avant = {   // « Texte puis croix » s'appelait « Pharmacie de garde » jusqu'à C3b (même contenu)
+    'Pharmacie de garde': '2f6b73d32735469ca86f320978d6e01eaabea945fbf01d8bb1bca1bac5c8847e',
+    'Ouvert 24h/24': '6e535a8b21130babb4663d7fdbc4b8d704bb8a8de776173d35dc0abc08b44c65',
+    'Démonstration': 'a843c959d6c2aa16cc8f06bd9c170c12ee47886e3f7f68c4e2f6a29966bf5d28',
     'Croix de pharmacie': '888988d759fbb7dd6805b1fd43087708f5e64f25d74342b35243baff99cc6890',
     'Texte puis croix': 'f80e16f6fdd469aa1d3121c21380b6a8d9a9bbb16dafbaf34b1504b17006bf67',
     'Croix et texte': 'c67efd4c82761853fb31f46eeb65602d97140aed809ad6f98f52157856f38360',
@@ -632,6 +637,216 @@ test('non-régression : le .bin des 6 scénarios d\'exemple d\'avant C3c est ide
     const bin = P.construireFichierUnique(P.deroulerScenario(e).images, P.REGLAGES_DEFAUT);
     assert.strictEqual(require('crypto').createHash('sha256').update(bin).digest('hex'), h, nom);
   }
+});
+
+console.log('Effets, carte à deux faces, pictogrammes et texte en volume (C4a)');
+
+const DEFAUTS = JSON.parse(fs.readFileSync(path.join(ICI, '..', 'src', 'defauts.json'), 'utf8'));
+const PICTOS = P.pictogrammesDe(DEFAUTS);
+const picto = nom => PICTOS.find(p => p.nom === nom).grille;
+/* Zones (matrices) qui ont au moins une LED allumée. */
+const sha = bin => require('crypto').createHash('sha256').update(bin).digest('hex');
+const imagesTexte = (t, effet, reglages = {}, police = 'normal', vitesse = 'normale') => P.deplier(P.etapesTexte(t, police, effet, vitesse, null, reglages).etapes);
+function colonnesLettre(texte, police) {     // les colonnes d'un texte, de sa 1re à sa dernière colonne allumée
+  if (texte.length > 2) {                      // texte long : lu colonne par colonne à droite de l'écran, pendant le défilement rapide
+    const imgs = P.deplier(P.etapesTexte(texte, police, 'defilement', 'rapide').etapes), out = [];
+    for (let d = 1; d < imgs.length; d++) { const col = new Uint8Array(16); for (let r = 0; r < 16; r++) col[r] = imgs[d][r * 16 + 15]; out.push(col); }
+    while (out.length && !out[out.length - 1].some(x => x)) out.pop();
+    return out;
+  }
+  const g = P.etapesTexte(texte, police, 'lettres').etapes[0].grille, cols = [];
+  let a = 16, b = -1;
+  for (let c = 0; c < 16; c++) for (let r = 0; r < 16; r++) if (g[r * 16 + c]) { a = Math.min(a, c); b = Math.max(b, c); }
+  for (let c = a; c <= b; c++) { const col = new Uint8Array(16); for (let r = 0; r < 16; r++) col[r] = g[r * 16 + c]; cols.push(col); }
+  return cols;
+}
+
+test('pictogrammes : 18 dessins 16×16 en 4 catégories ; la croix pleine est EXACTEMENT la croix de référence ; l\'électrocardiogramme se raccorde', () => {
+  assert.deepStrictEqual([...new Set(PICTOS.map(p => p.categorie))], ['Pharmacie', 'Urgences', 'Informations', 'Divers']);
+  assert.deepStrictEqual(PICTOS.map(p => p.nom), ['Croix pleine', 'Croix en contour', 'Caducée', 'Gélule', 'Comprimé', 'Flacon', 'Seringue', 'Thermomètre',
+    'Étoile à six branches', 'Ambulance', 'Gyrophare', 'Électrocardiogramme', 'Lune', 'Soleil', 'Horloge', '24', 'Cœur', 'Cloche']);
+  assert.strictEqual(P.versHex(picto('Croix pleine')), '07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0');
+  assert.ok(P.egal(picto('Croix pleine'), CROIX));
+  for (const p of PICTOS) assert.ok(P.compte(p.grille) > 10 && P.compte(p.grille) < 256, p.nom);
+  const ecg = picto('Électrocardiogramme'), lignes = c => [...Array(16).keys()].filter(r => ecg[r * 16 + c]);
+  assert.ok(lignes(0).some(r => lignes(15).some(s => Math.abs(r - s) <= 1)), 'la colonne 15 rejoint la colonne 0');
+});
+
+test('Saut : 1re image noire ; le motif réduit passe au centre puis dans chaque coin (une seule matrice), et finit en grand ; sortie éteinte', () => {
+  const imgs = P.imagesEffet(CROIX, 'saut', 64);
+  assert.strictEqual(P.compte(imgs[0]), 0);
+  assert.ok(P.egal(imgs[63], CROIX));
+  const vus = [];
+  for (const g of imgs) { const z = zonesAllumees(g); if (z.length === 1 && vus[vus.length - 1] !== z[0]) vus.push(z[0]); }
+  assert.deepStrictEqual(vus, [0, 1, 3, 2], 'coins dans le sens horaire, chacun dans une seule matrice');
+  assert.ok(imgs.some(g => P.egal(g, P.placer(CROIX, 0.5, 8, 8))), 'le motif réduit au centre');
+  assert.strictEqual(P.compte(P.placer(CROIX, 0.5, 4, 4)), 48, 'croix réduite de moitié : bras de 4 LED sur 8');
+  assert.strictEqual(P.compte(P.imagesSortie(CROIX, 'saut', 64).pop()), 0);
+});
+
+test('Rassemblement : quatre copies réduites, une par matrice, qui se rejoignent ; la dernière image est le motif entier', () => {
+  const imgs = P.imagesEffet(CROIX, 'rassemblement', 48);
+  assert.ok(P.egal(imgs[47], CROIX));
+  const quatre = vide4 => { const f = P.vide(); for (const [cy, cx] of [[4, 4], [4, 12], [12, 4], [12, 12]]) { const c = P.placer(CROIX, 0.5, cy, cx); for (let i = 0; i < 256; i++) f[i] |= c[i]; } return f; };
+  assert.ok(imgs.some(g => P.egal(g, quatre())), 'les quatre copies, une au centre de chaque matrice');
+  assert.strictEqual(P.compte(P.imagesSortie(CROIX, 'rassemblement', 48).pop()), 0);
+  for (const nom of ['Croix pleine', 'Cœur', 'Ambulance']) assert.ok(P.egal(P.imagesEffet(picto(nom), 'rassemblement', 20).pop(), picto(nom)), nom);
+});
+
+test('Défilement en boucle : une colonne toutes les 2 images, 32 images = un tour ; le défilement par défaut est inchangé', () => {
+  const ecg = picto('Électrocardiogramme'), imgs = P.imagesEffet(ecg, 'defilement', 128, { mode: 'boucle' });
+  assert.ok(P.egal(imgs[0], ecg) && P.egal(imgs[32], ecg) && P.egal(imgs[127], P.imagesEffet(ecg, 'defilement', 32, { mode: 'boucle' })[31]));
+  assert.ok(imgs.every(g => P.compte(g) === P.compte(ecg)), 'rien ne se perd : ce qui sort à gauche rentre à droite');
+  assert.ok(P.imagesEffet(CROIX, 'defilement', 64).every((g, i) => P.egal(g, P.imagesEffet(CROIX, 'defilement', 64, { mode: 'traverse' })[i])));
+  assert.strictEqual(P.modeSortie('defilement', { mode: 'boucle' }), 'tel');
+  assert.strictEqual(P.modeSortie('defilement'), 'propre');
+});
+
+test('Retourner vers… : 1re image = recto, dernière = verso entier ; la croix symétrique change bien ; horizontal et vertical diffèrent', () => {
+  const verso = { nom: 'Caducée', grille: P.versHex(picto('Caducée')) };
+  for (const sens of ['horizontal', 'vertical']) for (const v of [verso, { nom: 'Croix', grille: P.versHex(CROIX) }]) {
+    const imgs = P.imagesSortie(CROIX, 'retourner', 32, { sens, verso: v });
+    assert.strictEqual(imgs.length, 32);
+    assert.ok(P.egal(imgs[0], CROIX), 'recto');
+    assert.ok(P.egal(imgs[31], P.depuisHex(v.grille)), 'verso entier');
+    assert.ok(imgs.slice(1, 31).every(g => !P.egal(g, CROIX)), `${sens} : les images intermédiaires diffèrent du recto (pas « sans effet visible »)`);
+  }
+  const h = P.imagesSortie(CROIX, 'retourner', 32, { verso }), v = P.imagesSortie(CROIX, 'retourner', 32, { sens: 'vertical', verso });
+  assert.ok(h.some((g, i) => !P.egal(g, v[i])));
+  assert.deepStrictEqual(P.effetsPourRole('sortie').includes('retourner') && !P.effetsPourRole('entree').includes('retourner'), true);
+});
+
+test('Retourner vers un texte : refusé s\'il dépasse 16 colonnes sans « puis défiler » ; avec, le défilement a la durée du texte et Ajuster ne le réduit pas', () => {
+  assert.strictEqual(P.refusVerso(P.parametresEffet('retourner', { verso: { texte: '24' } })), null);
+  assert.match(P.refusVerso(P.parametresEffet('retourner', { verso: { texte: 'PHARMACIE' } })), /53 colonnes.*puis défiler/);
+  const p = P.parametresEffet('retourner', { verso: { texte: 'PHARMACIE', police: 'normal' }, defiler: true });
+  assert.strictEqual(P.refusVerso(p), null);
+  assert.strictEqual(P.imagesDefilementVerso(p).length, 53 * 2, '53 colonnes × 2 images (vitesse normale)');
+  assert.strictEqual(P.minimumEffet('retourner', p), 8 + 106);
+  const s = P.nouvelleScene(motif(), 'fixe', { images: 300, sortie: { effet: 'retourner', parametres: p } });
+  const imgs = P.imagesDeScene(s), debut = 300 - 106;
+  assert.ok(P.egal(imgs[debut - 1], P.grilleVerso(p)), 'la carte se retourne sur le début du texte');
+  assert.strictEqual(P.compte(imgs[299]), 0, 'le texte sort de l\'écran');
+  const r = P.ajusterAuBudget({ nom: 'x', fin: 'boucler', scenes: [s, P.nouvelleScene(motif(), 'fixe', { images: 100 })] });
+  assert.ok(r.ok);
+  assert.ok(P.partiesScene(r.scenario.scenes[0]).sortie >= 114, 'le défilement garde sa durée');
+});
+
+test('Continuer sur le verso : la scène suivante commence exactement sur l\'image où la carte s\'est arrêtée', () => {
+  const p = P.parametresEffet('retourner', { verso: { nom: 'Lune', grille: P.versHex(picto('Lune')) } });
+  const s1 = P.nouvelleScene(motif(), 'apparition', { images: 80, sortie: { effet: 'retourner', parametres: p } });
+  const s2 = P.nouvelleScene(P.visuelVerso(p), 'fixe', { images: 40 });
+  assert.strictEqual(s2.visuel.nom, 'Lune');
+  assert.ok(P.egal(P.imagesDeScene(s1).pop(), P.imagesDeScene(s2)[0]));
+});
+
+test('volume : à la fin de chaque rotation, la face affichée est exactement la lettre suivante (cube, prisme, pavé)', () => {
+  const v = P.VITESSES_TEXTE.normale, lettres = [...'PHARMACIE'].map(c => P.grilleCentree(colonnesLettre(c, 'normal')));
+  for (const forme of ['cube', 'prisme']) for (const sens of ['gauche', 'droite', 'haut', 'bas']) {
+    const tenues = P.etapesTexte('PHARMACIE', 'normal', 'volume', 'normale', null, { forme, sens }).etapes.filter(e => e.images === v.parLettre).map(e => e.grille);
+    assert.strictEqual(tenues.length, 9, `${forme} ${sens}`);
+    tenues.forEach((g, k) => assert.ok(P.egal(g, lettres[k]), `${forme} ${sens} : face ${k + 1}`));
+  }
+  const pave = P.etapesTexte('PHARMACIE', 'normal', 'volume', 'normale', null, { forme: 'pave' }).etapes.filter(e => e.images === v.parLettre).map(e => e.grille);
+  assert.strictEqual(pave.length, 17, '9 faces larges et 8 faces étroites');
+  pave.forEach((g, k) => { if (k % 2 === 0) assert.ok(P.egal(g, lettres[k / 2]), `pavé : face large ${k / 2 + 1}`); });
+  const plus = pave[1];
+  assert.ok(pave.filter((g, k) => k % 2).every(g => P.egal(g, plus)) && P.compte(plus) === 9, 'face étroite : le repère « + »');
+  const rep = P.etapesTexte('AB', 'normal', 'volume', 'normale', null, { forme: 'pave', repere: '24' }).etapes.filter(e => e.images === v.parLettre);
+  assert.strictEqual(rep.length, 3);
+});
+
+test('volume par mot : un mot de plus de 16 colonnes est refusé avec une explication ; « DE 24 » donne 2 faces', () => {
+  const r = P.etapesTexte('PHARMACIE', 'normal', 'volume', 'normale', null, { forme: 'cube', faces: 'mot' });
+  assert.deepStrictEqual(r.etapes, []);
+  assert.match(r.erreur, /PHARMACIE.*53 colonnes.*par lettre/);
+  const ok = P.etapesTexte('DE 24', 'normal', 'volume', 'normale', null, { forme: 'cube', faces: 'mot' });
+  assert.strictEqual(ok.erreur, undefined);
+  assert.strictEqual(ok.etapes.filter(e => e.images === 16).length, 2);
+});
+
+test('volume « sur soi-même » : un tour complet revient à l\'image de départ ; dos en miroir ou lisible ; phrase entière', () => {
+  const etapes = P.etapesTexte('24', 'normal', 'volume', 'normale', null, { forme: 'soi', faces: 'mot' }).etapes;
+  assert.ok(P.egal(etapes[0].grille, etapes[etapes.length - 1].grille), 'retour à l\'image de départ');
+  assert.strictEqual(etapes.length, 2 + 4 * 8 - 1);
+  const miroir = P.deplier(etapes), lisible = imagesTexte('24', 'volume', { forme: 'soi', faces: 'mot', dos: 'lisible' });
+  const demiTour = 8 + 16;            // demi-tenue de 8 images, puis 16 images de rotation (un demi-tour)
+  assert.ok(P.egal(miroir[demiTour], P.retournerGrille(miroir[0])), 'de dos, en miroir');
+  assert.ok(P.egal(lisible[demiTour], lisible[0]), 'de dos, lisible');
+  const phrase = imagesTexte('PHARMACIE', 'volume', { forme: 'soi', faces: 'phrase' }), defil = imagesTexte('PHARMACIE', 'defilement');
+  assert.strictEqual(phrase.length, defil.length, 'la phrase défile à la vitesse du défilement');
+  assert.ok(phrase.some((g, i) => !P.egal(g, defil[i])) && phrase.some((g, i) => i && P.egal(g, defil[i]) && P.compte(g)), 'elle tourne pendant qu\'elle défile');
+});
+
+test('volume : les 4 sens donnent des images différentes, pour chaque forme', () => {
+  for (const forme of ['cube', 'prisme', 'pave', 'cylindre', 'soi']) {
+    const suites = ['gauche', 'droite', 'haut', 'bas'].map(sens => imagesTexte('PHARMACIE', 'volume', { forme, sens }));
+    for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) {
+      const diff = suites[a].length !== suites[b].length || suites[a].some((g, i) => !P.egal(g, suites[b][i]));
+      assert.ok(diff, `${forme} : sens ${a} et ${b}`);
+    }
+  }
+});
+
+test('volume « cylindre » : un tour montre toutes les colonnes du texte ; larges au centre, comprimées aux bords', () => {
+  const imgs = imagesTexte('PHARMACIE', 'volume', { forme: 'cylindre' });
+  const cols = colonnesLettre('PHARMACIE', 'normal');         // les 53 colonnes du texte
+  assert.strictEqual(cols.length, 53);
+  const colonneDe = (g, c) => [...Array(16).keys()].map(r => g[r * 16 + c]).join('');
+  const vues = new Set(); for (const g of imgs) for (let c = 0; c < 16; c++) vues.add(colonneDe(g, c));
+  for (const [j, col] of cols.entries()) assert.ok(vues.has([...col].join('')), `colonne ${j} jamais montrée`);
+  assert.strictEqual(imgs.length, (53 + 6) * 2, 'un tour : 59 colonnes × 2 images');
+});
+
+test('autres animations : défilement vertical, vague, machine à écrire, chute, deux lignes', () => {
+  const vert = imagesTexte('AB', 'vertical');
+  assert.strictEqual(P.compte(vert[0]), 0);
+  const k = vert.findIndex(g => P.compte(g)), monte = (a, b) => { for (let r = 0; r < 15; r++) for (let c = 0; c < 16; c++) if (a[(r + 1) * 16 + c] !== b[r * 16 + c]) return false; return true; };
+  assert.ok(monte(vert[k], vert[k + 2]), 'les lettres montent d\'une ligne');
+  const vague = imagesTexte('PHARMACIE', 'vague'), defil = imagesTexte('PHARMACIE', 'defilement');
+  assert.strictEqual(vague.length, defil.length);
+  assert.ok(vague.some((g, i) => !P.egal(g, defil[i])) && vague.every((g, i) => P.compte(g) <= P.compte(defil[i])));
+  const machine = imagesTexte('PHARMACIE', 'machine'), chute = imagesTexte('PHARMACIE', 'chute');
+  assert.ok(P.egal(machine[machine.length - 1], chute[chute.length - 1]), 'même image finale');
+  assert.strictEqual(P.compte(machine[0]) > 0 && P.compte(machine[0]) < P.compte(machine[machine.length - 1]), true, 'une lettre d\'abord');
+  assert.ok(chute.length > machine.length, 'la chute prend des images de plus');
+  const deux = P.etapesTexte('DE GARDE', 'normal', 'deuxLignes').etapes;
+  assert.strictEqual(deux.length, 29 + 16 + 1, 'GARDE (29 colonnes) défile, DE reste fixe');
+  const haut = g => [...g.slice(0, 8 * 16)].join('');
+  assert.ok(deux.every(e => haut(e.grille) === haut(deux[0].grille)) && P.compte(P.depuisHex(P.versHex(deux[0].grille))) > 0, '« DE » reste fixe en haut');
+  assert.strictEqual(P.etapesTexte('DE 24', 'normal', 'deuxLignes').etapes.length, 1, 'deux lignes qui tiennent : une seule image tenue');
+});
+
+test('scène de texte en volume : réglages enregistrés et rouverts à l\'identique (pharmaled-3)', () => {
+  const s = P.nouvelleScene(P.visuelTexte('DE GARDE'), 'volume', { vitesse: 'rapide', forme: 'pave', sens: 'bas', faces: 'lettre', repere: '24' });
+  assert.deepStrictEqual(s.parametres, { vitesse: 'rapide', forme: 'pave', sens: 'bas', faces: 'lettre', dos: 'miroir', repere: '24' });
+  const sc = scenario([s, P.nouvelleScene(P.visuelTexte('X'), 'defilement')]);
+  const r = P.chargerProjet(JSON.parse(JSON.stringify(P.serialiserProjet(sc, SANS_MIROIR))));
+  assert.deepStrictEqual(r.scenario.scenes[0].parametres, s.parametres);
+  assert.deepStrictEqual(r.scenario.scenes[1].parametres, { vitesse: 'normale' }, 'les autres animations ne prennent pas de réglage en plus');
+  assert.ok(P.deroulerScenario(sc).images.every((g, i) => P.egal(g, P.deroulerScenario(r.scenario).images[i])));
+});
+
+test('bibliothèque C4a : 5 nouveaux scénarios de 256 images, sans coupure ; « Nuit » montre la lune ; aucun numéro de téléphone', () => {
+  const ex = P.scenariosExemples(DEFAUTS), effets = new Set();
+  for (const nom of ['La croix voyageuse', 'Ambulance', 'Battement de cœur', 'Recto verso', 'Volume']) {
+    const e = ex.find(x => x.nom === nom), d = P.deroulerScenario(e);
+    assert.strictEqual(P.longueurScenario(e), 256, nom);
+    assert.ok(!d.bouclageCoupe && !d.depasse, nom);
+    e.scenes.forEach(s => { effets.add(s.effet); if (s.sortie) effets.add(s.sortie.effet); if (s.parametres.forme) effets.add(s.parametres.forme); });
+  }
+  for (const k of ['saut', 'rassemblement', 'retourner', 'cube', 'cylindre', 'battement', 'quarts', 'defilement']) assert.ok(effets.has(k), k);
+  const nuit = ex.find(x => x.nom === 'Nuit');
+  assert.ok(nuit.scenes.some(s => s.visuel.nom === 'Lune' && P.egal(s.visuel.grille, picto('Lune'))) && !nuit.scenes.some(s => /endormi/i.test(s.visuel.nom)));
+  const textes = JSON.stringify(DEFAUTS.exemples.map(e => [e.description, e.scenes.map(s => [s.visuel.texte, s.calque && s.calque.texte, s.sortie && s.sortie.parametres.verso && s.sortie.parametres.verso.texte])]));
+  assert.ok(!/\b(15|17|18|112|114|115|119|196|3237)\b/.test(textes), 'pas de numéro d\'urgence');
+  const recto = ex.find(x => x.nom === 'Recto verso'), imgs = P.deroulerScenario(recto).images, fin1 = P.dureeScene(recto.scenes[0]);
+  assert.ok(P.egal(imgs[fin1 - 1], picto('Caducée')) && P.egal(imgs[fin1], picto('Caducée')), 'la 2e scène continue sur le verso');
+});
+
+test('non-régression C4a : Nuit change (la lune remplace le visage endormi), son nouveau .bin est figé', () => {
+  const nuit = P.scenariosExemples(DEFAUTS).find(x => x.nom === 'Nuit');
+  assert.strictEqual(sha(P.construireFichierUnique(P.deroulerScenario(nuit).images, P.REGLAGES_DEFAUT)), '6acdd2f3af6778b07dca9c03131fb9dc35a323e87c67d602c4d8a93d87ada9f6');
 });
 
 console.log('Non-régression hors cœur');

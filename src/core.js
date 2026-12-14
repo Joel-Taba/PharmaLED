@@ -1094,6 +1094,133 @@ function imagesNegatif(g, n) {
   return Array.from({ length: n }, (_, k) => (Math.min(7, Math.floor(k * 8 / n)) % 2 ? copie(g) : copie(neg)));
 }
 
+/* ------------------------------------------------------------------ */
+/* Effets C4a : saut, rassemblement, défilement en boucle, carte à     */
+/* deux faces (sortie « Retourner vers… »)                             */
+/* ------------------------------------------------------------------ */
+/* Le motif à l'échelle s (1 = taille réelle, 0,5 = moitié), centré sur (cy, cx), au plus proche
+ * voisin (sans flou). Chaque moitié est calculée en miroir de l'autre autour du centre : un motif
+ * symétrique le reste. À la moitié, une LED sur deux est gardée, celle qui est du côté du centre :
+ * le contour de la croix (colonnes 5 et 10) est conservé. */
+function sourceEchelle(p, centre, s) {
+  const d = p + 0.5 - centre, j = Math.floor(N / 2 + Math.abs(d) / s - 0.25);
+  if (j >= N) return -1;
+  return d >= 0 ? j : N - 1 - j;
+}
+function placer(g, s, cy, cx) {
+  const t = vide();
+  for (let r = 0; r < N; r++) {
+    const sr = sourceEchelle(r, cy, s); if (sr < 0) continue;
+    for (let c = 0; c < N; c++) { const sc = sourceEchelle(c, cx, s); if (sc >= 0 && g[sr * N + sc]) t[r * N + c] = 1; }
+  }
+  return t;
+}
+/* Saut : le motif réduit de moitié apparaît au centre, puis dans chaque coin (chaque coin est une
+ * matrice), dans le sens horaire, revient au centre, puis reprend sa taille. La 1re étape est noire :
+ * en sortie, jouée à l'envers, l'effet finit éteint. */
+const PLACES_SAUT = [[8, 8], [4, 4], [4, 12], [12, 12], [12, 4], [8, 8]];
+const etapesSaut = g => [etape(vide()), ...PLACES_SAUT.map(([cy, cx]) => etape(placer(g, 0.5, cy, cx), 4)), etape(copie(g), 6)];
+/* Rassemblement : quatre copies réduites de moitié, une au centre de chaque matrice, glissent vers
+ * le centre de l'écran en grandissant, et se superposent en un seul motif : la dernière image est le
+ * motif entier. 1re étape noire (en sortie, le motif se divise en quatre puis s'éteint). */
+const CENTRES_MATRICES = [[4, 4], [4, 12], [12, 4], [12, 12]];
+function etapesRassemblement(g) {
+  const out = [etape(vide())];
+  for (let k = 0; k <= 12; k++) {
+    const t = k / 12, s = 0.5 + 0.5 * t, f = vide();
+    for (const [cy, cx] of CENTRES_MATRICES) {
+      const copieK = placer(g, s, cy + (8 - cy) * t, cx + (8 - cx) * t);
+      for (let i = 0; i < N * N; i++) f[i] |= copieK[i];
+    }
+    out.push(etape(f, k === 0 ? 4 : k === 12 ? 6 : 1));
+  }
+  return out;
+}
+/* Défilement en boucle : le motif glisse vers la gauche d'une colonne toutes les 2 images ; ce qui
+ * sort à gauche rentre à droite (un motif qui se raccorde à lui-même, comme l'électrocardiogramme,
+ * défile sans coupure). 32 images = un tour ; un multiple de 32 finit sur le motif. */
+const IMAGES_PAR_COLONNE_BOUCLE = 2;
+function imagesDefilementBoucle(g, n) {
+  return Array.from({ length: n }, (_, k) => {
+    const dec = Math.floor(k / IMAGES_PAR_COLONNE_BOUCLE) % N, f = vide();
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) f[r * N + c] = g[r * N + (c + dec) % N];
+    return f;
+  });
+}
+
+/* Carte à deux faces. Le recto (le motif de la scène) s'amincit jusqu'à une colonne (ou une ligne,
+ * en vertical), puis le VERSO (un autre visuel) s'élargit à sa place : la dernière image est le verso
+ * entier. Verso : { nom, grille } (pictogramme, visuel, émoji : grille en hexadécimal) ou
+ * { nom, texte, police } (un texte court). Un texte plus large que l'écran est refusé, sauf avec
+ * « puis défiler » : la carte se retourne sur le début du texte, qui défile ensuite vers la gauche
+ * jusqu'à sortir de l'écran. Cette partie a une durée fixe (celle du texte) : rien ne la réduit. */
+const transposer = g => { const t = vide(); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) t[c * N + r] = g[r * N + c]; return t; };
+/* La carte vue de biais, ramenée à « largeur » colonnes et centrée : chaque colonne allumée montre la
+ * colonne du motif qui tombe au milieu de la partie de carte qu'elle couvre (au plus proche). Même à
+ * une colonne, la carte montre son milieu, pas ses bords. */
+function amincirCarte(g, largeur) {
+  const t = vide(), m = N / 2, h = largeur / 2;
+  for (let c = 0; c < N; c++) {
+    const a = Math.max(c - m, -h), b = Math.min(c + 1 - m, h);
+    if (b - a < 0.5) continue;
+    const sc = Math.min(N - 1, Math.max(0, Math.floor(m + (a + b) / 2 * N / largeur)));
+    for (let r = 0; r < N; r++) t[r * N + c] = g[r * N + sc];
+  }
+  return t;
+}
+const amincirVertical = (g, hauteur) => transposer(amincirCarte(transposer(g), hauteur));
+function normaliserVerso(v) {
+  if (!v || typeof v !== 'object') return null;
+  if (typeof v.texte === 'string' && v.texte.trim()) return { nom: String(v.nom || `Texte « ${v.texte.trim()} »`), texte: v.texte.trim(), police: POLICES[v.police] ? v.police : 'petit' };
+  if (typeof v.grille === 'string' && /^[0-9a-f]{64}$/i.test(v.grille)) return { nom: String(v.nom || 'Verso'), grille: v.grille.toLowerCase() };
+  return null;
+}
+/* Colonnes d'un verso texte, et s'il tient dans les 16 colonnes de l'écran. */
+function colonnesVerso(verso) {
+  const { cols } = colonnesTexte(elementsTexte(verso.texte).elements, verso.police);
+  return { cols, tient: cols.length <= N };
+}
+/* Explication du refus, ou null si le verso est utilisable tel quel. */
+function refusVerso(p) {
+  const v = p && p.verso;
+  if (!v) return 'Choisissez le visuel du verso.';
+  if (!v.texte) return null;
+  const { cols, tient } = colonnesVerso(v);
+  if (!cols.length) return 'Le texte du verso ne contient aucun caractère affichable.';
+  if (tient || p.defiler) return null;
+  return `« ${v.texte} » fait ${cols.length} colonnes en police ${POLICES[v.police].toLowerCase()} : l'écran n'en a que ${N}. `
+    + 'Cochez « puis défiler » pour que la carte se retourne sur le début du texte, qui défile ensuite, ou raccourcissez le texte (2 lettres au plus).';
+}
+/* La grille du verso telle qu'elle apparaît à la fin du retournement. */
+function grilleVerso(p) {
+  const v = p && p.verso;
+  if (!v) return vide();
+  if (v.grille) return depuisHex(v.grille);
+  const { cols, tient } = colonnesVerso(v);
+  return tient ? grilleCentree(cols) : grilleDepuisColonnes(cols, 0);   // trop large : le début du texte
+}
+const defileVerso = p => !!(p && p.defiler && p.verso && p.verso.texte && !colonnesVerso(p.verso).tient);
+/* Images du défilement qui suit le retournement (0 sans « puis défiler »). */
+function imagesDefilementVerso(p) {
+  if (!defileVerso(p)) return [];
+  const { cols } = colonnesVerso(p.verso), v = VITESSES_TEXTE[p.vitesse] || VITESSES_TEXTE.normale;
+  const bande = [...cols, ...Array.from({ length: N }, () => new Uint8Array(N))], out = [];
+  for (let d = 1; d <= cols.length; d++) { const g = grilleDepuisColonnes(bande, d); for (let k = 0; k < v.parColonne; k++) out.push(g); }
+  return out;
+}
+const MINIMUM_RETOURNEMENT = 8;
+function imagesRetournerVers(g, n, p) {
+  const defil = imagesDefilementVerso(p), nf = Math.max(2, n - defil.length), verso = grilleVerso(p);
+  const amincir = p.sens === 'vertical' ? amincirVertical : amincirCarte, out = [];
+  for (let k = 0; k < nf; k++) {
+    const f = k / (nf - 1), largeur = f < 0.5 ? Math.round(N - (f / 0.5) * (N - 1)) : Math.round(1 + ((f - 0.5) / 0.5) * (N - 1));
+    out.push(k === 0 ? copie(g) : k === nf - 1 ? copie(verso) : amincir(f < 0.5 ? g : verso, Math.max(1, Math.min(N - 2, largeur))));   // au plus 14 : déjà de biais
+  }
+  return out.concat(defil).slice(0, Math.max(n, 1));
+}
+/* Le visuel du verso, pour « Continuer sur le verso » (la scène suivante commence sur lui). */
+const visuelVerso = p => visuelMotif(grilleVerso(p), (p.verso && p.verso.nom) || 'Verso');
+
 /* Catalogue des effets d'un motif. nom : nom complet ; court : nom affiché sur les cartes.
  * minimum : nombre d'images en dessous duquel l'effet n'est plus lisible ; defaut : durée
  * proposée (en images de 32 ms). entree : utilisable en entrée de scène (false : non).
@@ -1107,7 +1234,8 @@ const EFFETS = {
   disparition: { nom: 'Disparition progressive', court: 'Disparition', minimum: 2, defaut: 32, entree: false, sortie: 'tel' },
   clignotement: { nom: 'Clignotement', court: 'Clignotement', minimum: p => 2 * p.fois, defaut: 48, parametres: { fois: 3 }, sortie: 'tel' },
   trace: { nom: 'Tracé point par point', court: 'Tracé', minimum: 2, defaut: 64, sortie: 'inverse' },
-  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', court: 'Défilement', minimum: 16, defaut: 64, sortie: 'propre', sens: 'sort à gauche' },
+  defilement: { nom: 'Défilement (entre à droite, sort à gauche)', court: 'Défilement', minimum: 16, defaut: 64,
+    parametres: { mode: 'traverse' }, choix: { mode: ['traverse', 'boucle'] }, sortie: p => (p.mode === 'boucle' ? 'tel' : 'propre'), sens: 'sort à gauche' },
   construction: { nom: 'Construction progressive (comme la croix)', court: 'Construction', minimum: 32, defaut: 128, sortie: 'inverse' },
   contour: { nom: 'Tracé du contour puis remplissage', court: 'Contour', minimum: 8, defaut: 64, sortie: 'inverse' },
   balayage: { nom: 'Apparition ligne par ligne', court: 'Balayage', minimum: 4, defaut: 32, sortie: 'inverse' },
@@ -1124,6 +1252,13 @@ const EFFETS = {
   zoom: { nom: 'Zoom', court: 'Zoom', aide: 'Le motif grandit depuis le centre', minimum: 4, defaut: 32, sortie: 'inverse' },
   rideau: { nom: 'Rideau', court: 'Rideau', aide: 'Le motif se découvre depuis la colonne centrale vers les deux côtés', minimum: 4, defaut: 32, sortie: 'inverse' },
   negatif: { nom: 'Négatif', court: 'Négatif', aide: 'Le motif et son négatif (LED éteintes allumées) en alternance', minimum: 8, defaut: 48, sortie: 'tel' },
+  saut: { nom: 'Saut', court: 'Saut', aide: 'Le motif réduit de moitié saute du centre aux quatre coins (une matrice chacun), puis reprend sa taille', minimum: 8, defaut: 64, sortie: 'inverse' },
+  rassemblement: { nom: 'Rassemblement', court: 'Rassemblement', aide: 'Quatre copies réduites, une par matrice, se rejoignent au centre et forment le motif', minimum: 8, defaut: 48, sortie: 'inverse' },
+  retourner: { nom: 'Retourner vers…', court: 'Retourner vers…', aide: 'Le motif se retourne comme une carte : un autre visuel apparaît au verso',
+    minimum: p => MINIMUM_RETOURNEMENT + imagesDefilementVerso(p).length, defaut: p => 32 + imagesDefilementVerso(p).length,
+    parametres: { sens: 'horizontal', verso: null, defiler: false, vitesse: 'normale' }, choix: { sens: ['horizontal', 'vertical'], vitesse: ['lente', 'normale', 'rapide'] },
+    normaliser: p => { p.verso = normaliserVerso(p.verso); p.defiler = !!p.defiler && !!(p.verso && p.verso.texte); },
+    entree: false, sortie: 'propre', sens: 'vers un autre visuel' },
 };
 /* Effets qui se répètent : sous un calque, ils sont bouclés par défaut (les autres sont ramenés). */
 const EFFETS_REPETES = ['fixe', 'clignotement', 'battement', 'rotation', 'retournement', 'defilement', 'quarts', 'negatif'];
@@ -1135,11 +1270,18 @@ function parametresEffet(effet, parametres) {
   if ('fois' in p) p.fois = Math.max(1, Math.min(20, Math.round(+p.fois) || 1));
   for (const [cle, valeurs] of Object.entries(def.choix || {})) if (!valeurs.includes(p[cle])) p[cle] = def.parametres[cle];
   if ('tours' in p) p.tours = Math.max(1, Math.min(4, Math.round(+p.tours) || 1));
+  if (def.normaliser) def.normaliser(p);
   return p;
 }
 function minimumEffet(effet, parametres) {
   const def = EFFETS[effet], p = parametresEffet(effet, parametres);
   return typeof def.minimum === 'function' ? def.minimum(p) : def.minimum;
+}
+/* Durée proposée d'un effet (en images), avec ses réglages. */
+function defautEffet(effet, parametres) {
+  const def = EFFETS[effet];
+  if (!def) throw new Error(`Effet inconnu : ${effet}`);
+  return typeof def.defaut === 'function' ? def.defaut(parametresEffet(effet, parametres)) : def.defaut;
 }
 /* Les n images d'un effet appliqué au motif g. */
 function imagesEffet(g, effet, n, parametres) {
@@ -1154,6 +1296,10 @@ function imagesEffet(g, effet, n, parametres) {
   if (effet === 'pluie') return reechantillonner(etapesPluie(g), n);
   if (effet === 'zoom') return reechantillonner(etapesZoom(g), n);
   if (effet === 'rideau') return reechantillonner(etapesRideau(g), n);
+  if (effet === 'saut') return reechantillonner(etapesSaut(g), n);
+  if (effet === 'rassemblement') return reechantillonner(etapesRassemblement(g), n);
+  if (effet === 'defilement' && p.mode === 'boucle') return imagesDefilementBoucle(g, n);
+  if (effet === 'retourner') return imagesRetournerVers(g, n, p);
   return reechantillonner(etapesEffet(g, effet), n);
 }
 /* Les n images d'un effet de SORTIE : à l'envers pour les effets d'apparition, tel quel sinon. */
@@ -1165,7 +1311,7 @@ function modeSortie(effet, parametres) {
 function imagesSortie(g, effet, n, parametres) {
   const mode = modeSortie(effet, parametres);
   if (!mode) throw new Error(`Effet sans sortie : ${effet}`);
-  if (mode === 'propre') return effet === 'pluie' ? sortiePluie(g, n) : sortieDefilement(g, n);
+  if (mode === 'propre') return effet === 'pluie' ? sortiePluie(g, n) : effet === 'retourner' ? imagesRetournerVers(g, n, parametresEffet(effet, parametres)) : sortieDefilement(g, n);
   const imgs = imagesEffet(g, effet, n, parametres);
   return mode === 'inverse' ? imgs.reverse() : imgs;
 }
@@ -1183,7 +1329,7 @@ function sortieDefilement(g, n) {
 }
 /* Vrai si l'effet ne change rien à l'écran sur ce motif (ex. : rotation par quarts de la croix). */
 function sansEffetVisible(g, effet, parametres, n) {
-  const imgs = imagesEffet(g, effet, n || EFFETS[effet].defaut, parametres);
+  const imgs = imagesEffet(g, effet, n || defautEffet(effet, parametres), parametres);
   return imgs.every(x => egal(x, imgs[0]));
 }
 
@@ -1258,7 +1404,7 @@ function nouvelleScene(visuel, effet, options = {}) {
     if (!EFFETS_TEXTE[effet]) throw new Error(`Effet de texte inconnu : ${effet}`);
     const vitesse = VITESSES_TEXTE[options.vitesse] ? options.vitesse : 'normale';
     const entree = EFFETS[options.entree] && EFFETS[options.entree].entree !== false ? options.entree : null;
-    const scene = { visuel, effet, parametres: entree ? { vitesse, entree } : { vitesse }, images: 0 };
+    const scene = { visuel, effet, parametres: Object.assign(entree ? { vitesse, entree } : { vitesse }, parametresTexte(effet, options)), images: 0 };
     scene.images = dureeScene(scene);
     return scene;
   }
@@ -1267,7 +1413,7 @@ function nouvelleScene(visuel, effet, options = {}) {
   const parametres = parametresEffet(effet, options.parametres);
   const sortie = normaliserSortie(options.sortie), calque = normaliserCalque(options.calque, effet);
   const scene = { visuel, effet, parametres, sortie, calque, images: 0 };
-  const voulu = options.images != null ? Math.round(options.images) : EFFETS[effet].defaut + (sortie ? EFFETS[sortie.effet].defaut : 0);
+  const voulu = options.images != null ? Math.round(options.images) : defautEffet(effet, parametres) + (sortie ? defautEffet(sortie.effet, sortie.parametres) : 0);
   scene.images = Math.max(minimumMotif(scene), voulu);
   return scene;
 }
@@ -1279,7 +1425,7 @@ const minimumMotif = s => minimumEffet(s.effet, s.parametres) + (s.sortie ? mini
 function partiesScene(scene, n = scene.images) {
   if (!scene.sortie) return { entree: n, tenue: 0, sortie: 0 };
   const me = minimumEffet(scene.effet, scene.parametres), ms = minimumEffet(scene.sortie.effet, scene.sortie.parametres);
-  const de = Math.max(me, EFFETS[scene.effet].defaut), ds = Math.max(ms, EFFETS[scene.sortie.effet].defaut);
+  const de = Math.max(me, defautEffet(scene.effet, scene.parametres)), ds = Math.max(ms, defautEffet(scene.sortie.effet, scene.sortie.parametres));
   if (de + ds <= n) return { entree: de, tenue: n - de - ds, sortie: ds };
   const r = repartir([de, ds], [me, ms], Math.max(n, me + ms));
   return { entree: r[0], tenue: 0, sortie: r[1] };
@@ -1296,7 +1442,7 @@ function dureeScene(scene) {
   const v = scene.visuel;
   if (v.type === 'motif') return scene.calque ? Math.max(1, imagesCalque(scene.calque).length) : scene.images;
   if (v.type === 'images') return v.images.length;
-  return etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse, scene.parametres.entree).etapes.reduce((s, e) => s + e.images, 0);
+  return etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse, scene.parametres.entree, scene.parametres).etapes.reduce((s, e) => s + e.images, 0);
 }
 const minimumScene = scene => (ajustable(scene) ? minimumMotif(scene) : dureeScene(scene));
 function imagesDeScene(scene) {
@@ -1309,7 +1455,7 @@ function imagesDeScene(scene) {
     return texte.map((t, k) => combinerCalque(cycle[k % cycle.length], t, scene.calque.mode));
   }
   if (v.type === 'images') return v.images.slice();
-  return deplier(etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse, scene.parametres.entree).etapes);
+  return deplier(etapesTexte(v.texte, v.police, scene.effet, scene.parametres.vitesse, scene.parametres.entree, scene.parametres).etapes);
 }
 /* Ce que le calque fait gagner : sans lui, le texte demanderait une scène de plus de cette durée. */
 const economieCalque = scene => (scene.calque ? dureeScene(scene) : 0);
@@ -1570,6 +1716,8 @@ function scenarioDepuisDonnees(obj) {
   return { nom: String(obj.nom || 'Scénario'), description: obj.description || '', scenes, fin: FINS[obj.fin] ? obj.fin : 'boucler' };
 }
 const scenariosExemples = donnees => donnees.exemples.map(scenarioDepuisDonnees);
+/* Pictogrammes 16×16 dessinés LED par LED (src/defauts.json) : { categorie, nom, grille }. */
+const pictogrammesDe = donnees => (donnees.pictogrammes || []).map(p => ({ categorie: String(p.categorie), nom: String(p.nom), grille: depuisHex(String(p.grille)) }));
 
 const FORMAT_PROJET = 'pharmaled-3';          // pharmaled-3 : sortie et calque des scènes de motif
 const FORMATS_LUS = ['pharmaled-2', 'pharmaled-3'];
@@ -1764,8 +1912,7 @@ function glypheColonnes(el, police, avecAccent) {
   }
   return cols;
 }
-function colonnesTexte(elements, police) {
-  const avecAccent = elements.some(e => e.car && LETTRES_ACCENTUEES[e.car]);
+function colonnesTexte(elements, police, avecAccent = elements.some(e => e.car && LETTRES_ACCENTUEES[e.car])) {
   const cols = [];
   elements.forEach((e, i) => {
     cols.push(...glypheColonnes(e, police, avecAccent));
@@ -1773,6 +1920,8 @@ function colonnesTexte(elements, police) {
   });
   return { cols, avecAccent };
 }
+/* Des colonnes (au plus 16) centrées sur l'écran. */
+const grilleCentree = cols => grilleDepuisColonnes([...Array.from({ length: Math.max(0, Math.floor((N - cols.length) / 2)) }, () => new Uint8Array(N)), ...cols], 0);
 function grilleDepuisColonnes(cols, depart) {
   const g = vide();
   for (let k = 0; k < N; k++) { const c = cols[depart + k]; if (c) for (let r = 0; r < N; r++) if (c[r]) g[r * N + k] = 1; }
@@ -1782,19 +1931,291 @@ function grilleDepuisColonnes(cols, depart) {
 /* Vitesse du texte (docs/vision_appli.md) : défilement = images par décalage d'une colonne ;
  * lettre par lettre = images par lettre. */
 const VITESSES_TEXTE = {
-  lente: { nom: 'Lente', parColonne: 3, parLettre: 24 },
-  normale: { nom: 'Normale', parColonne: 2, parLettre: 16 },
-  rapide: { nom: 'Rapide', parColonne: 1, parLettre: 8 },
+  lente: { nom: 'Lente', parColonne: 3, parLettre: 24, parRotation: 12 },
+  normale: { nom: 'Normale', parColonne: 2, parLettre: 16, parRotation: 8 },
+  rapide: { nom: 'Rapide', parColonne: 1, parLettre: 8, parRotation: 4 },
 };
+/* parRotation : images d'un pas de rotation (volume) ou de la chute d'une lettre. */
 const EFFETS_TEXTE = {
   defilement: 'Défilement de droite à gauche',
   lettres: 'Lettre par lettre',
   lettresTracees: 'Lettre par lettre, tracée point par point',
+  volume: 'Volume (cube, prisme, pavé, cylindre, sur soi-même)',
+  vertical: 'Défilement vertical (de bas en haut)',
+  vague: 'Vague',
+  machine: 'Machine à écrire',
+  chute: 'Chute des lettres',
+  deuxLignes: 'Deux lignes (petite police)',
 };
+const AIDES_TEXTE = {
+  volume: 'Le texte posé sur les faces d\'un volume qui tourne',
+  vertical: 'Les lettres, l\'une sous l\'autre, montent du bas de l\'écran',
+  vague: 'Le texte défile en ondulant d\'une ou deux lignes',
+  machine: 'Les lettres arrivent une à une ; le texte glisse pour laisser la place',
+  chute: 'Chaque lettre tombe du haut jusqu\'à sa place',
+  deuxLignes: 'Le premier mot en haut, la suite en bas ; une ligne trop large défile',
+};
+/* ------------------------------------------------------------------ */
+/* Animations de texte C4a : volume (cube, prisme, pavé, cylindre, sur */
+/* soi-même), défilement vertical, vague, machine à écrire, chute,     */
+/* deux lignes. Tout est calculé au plus proche : aucun flou.          */
+/* ------------------------------------------------------------------ */
+const FORMES_VOLUME = { cube: 'Cube', prisme: 'Prisme', pave: 'Pavé', cylindre: 'Cylindre', soi: 'Sur soi-même' };
+const AIDES_FORMES = {
+  cube: '4 faces : à chaque quart de tour, la face qui part s\'écrase pendant que la suivante grandit',
+  prisme: '3 faces : un tiers de tour (120°) d\'une face à la suivante',
+  pave: 'Une face large (le mot) alterne avec une face étroite qui porte un repère (« + » ou 1 à 2 caractères)',
+  cylindre: 'Le texte entier, enroulé sur un tambour qui tourne : colonnes larges au centre, comprimées vers les bords',
+  soi: 'Le bloc affiché fait un tour complet sur lui-même',
+};
+const AXES_VOLUME = { horizontal: 'Horizontal', vertical: 'Vertical' };
+const SENS_VOLUME = { gauche: 'Vers la gauche', droite: 'Vers la droite', haut: 'Vers le haut', bas: 'Vers le bas' };
+const SENS_PAR_AXE = { horizontal: ['gauche', 'droite'], vertical: ['haut', 'bas'] };
+const axeDuSens = sens => (sens === 'haut' || sens === 'bas' ? 'vertical' : 'horizontal');
+const FACES_VOLUME = { lettre: 'Par lettre', mot: 'Par mot', phrase: 'Phrase entière' };
+const DOS_VOLUME = { miroir: 'Dos en miroir', lisible: 'Dos lisible' };
+/* Réglages d'une animation de texte (seul le volume en a, en plus de la vitesse). Les valeurs
+ * inconnues sont remplacées par le défaut ; « phrase entière » n'existe que pour « sur soi-même ». */
+function parametresTexte(effet, p = {}) {
+  if (effet !== 'volume') return {};
+  const q = {
+    forme: FORMES_VOLUME[p.forme] ? p.forme : 'cube',
+    sens: SENS_VOLUME[p.sens] ? p.sens : 'gauche',
+    faces: FACES_VOLUME[p.faces] ? p.faces : 'lettre',
+    dos: DOS_VOLUME[p.dos] ? p.dos : 'miroir',
+    repere: typeof p.repere === 'string' && p.repere.trim() ? Array.from(p.repere.trim()).slice(0, 2).join('') : '+',
+  };
+  if (q.faces === 'phrase' && q.forme !== 'soi') q.faces = 'lettre';
+  return q;
+}
+const blancs = n => Array.from({ length: n }, () => new Uint8Array(N));
+const colonnesDe = g => Array.from({ length: N }, (_, c) => { const col = new Uint8Array(N); for (let r = 0; r < N; r++) col[r] = g[r * N + c]; return col; });
+/* Une face : 16 colonnes (ou moins pour la face étroite du pavé, alors centrée). */
+const grilleFace = cols => (cols.length >= N ? grilleDepuisColonnes(cols, 0) : grilleCentree(cols));
+/* Les faces d'un texte, en grilles 16×16 : une par lettre (une espace donne une face noire) ou une
+ * par mot. Un mot de plus de 16 colonnes ne tient pas sur une face : refus expliqué. */
+function facesTexte(elements, police, parMot) {
+  const avecAccent = elements.some(e => e.car && LETTRES_ACCENTUEES[e.car]);
+  if (!parMot) return { faces: elements.map(e => (e.car === ' ' ? vide() : grilleCentree(glypheColonnes(e, police, avecAccent)))) };
+  const mots = []; let mot = [];
+  for (const e of elements) { if (e.car === ' ') { if (mot.length) mots.push(mot); mot = []; } else mot.push(e); }
+  if (mot.length) mots.push(mot);
+  const faces = [];
+  for (const m of mots) {
+    const { cols } = colonnesTexte(m, police, avecAccent);
+    if (cols.length > N) {
+      const texte = m.map(e => (e.emoji ? e.emoji.car : e.car)).join('');
+      return { erreur: `« ${texte} » fait ${cols.length} colonnes : une face n'en a que ${N} (2 lettres au plus dans cette police). Choisissez « par lettre ».` };
+    }
+    faces.push(grilleCentree(cols));
+  }
+  return { faces };
+}
+/* Projection d'un volume (prisme droit) qui tourne autour de son axe. sommets : la section [x, z]
+ * (x vers la droite, z vers le spectateur) ; la face i va du sommet i au sommet i + 1, la face 0 est
+ * de face. faces[i] : ses colonnes, de gauche à droite (null : face noire). angle en radians,
+ * positif = vers la gauche. Projection orthogonale ; si le volume déborde de l'écran, il est réduit
+ * pour tenir dans les 16 colonnes. Une face est visible si elle se projette de gauche à droite. */
+function projeterVolume(sommets, faces, angle) {
+  const c = Math.cos(angle), s = Math.sin(angle), xs = sommets.map(([x, z]) => x * c - z * s);
+  const k = Math.min(1, (N / 2) / Math.max(...xs.map(Math.abs))), g = vide();
+  for (let col = 0; col < N; col++) {
+    const x = (col + 0.5 - N / 2) / k;
+    for (let i = 0; i < xs.length; i++) {
+      const a = xs[i], b = xs[(i + 1) % xs.length];
+      if (b - a < 1e-9 || x < a || x >= b) continue;
+      const contenu = faces[i];
+      if (contenu) {
+        const j = Math.min(contenu.length - 1, Math.floor((x - a) / (b - a) * contenu.length));
+        for (let r = 0; r < N; r++) g[r * N + col] = contenu[j][r];
+      }
+      break;
+    }
+  }
+  return g;
+}
+const RAC3 = Math.sqrt(3);
+const SECTIONS = {
+  cube: { sommets: [[-8, 8], [8, 8], [8, -8], [-8, -8]], pas: Math.PI / 2 },
+  prisme: { sommets: [[-8, 8 / RAC3], [8, 8 / RAC3], [0, -16 / RAC3]], pas: 2 * Math.PI / 3 },   // triangle équilatéral de côté 16
+};
+const sectionPave = profondeur => ({ sommets: [[-8, profondeur / 2], [8, profondeur / 2], [8, -profondeur / 2], [-8, -profondeur / 2]], pas: Math.PI / 2 });
+const BLOC = sectionPave(2).sommets;                       // « sur soi-même » : un bloc de 2 colonnes d'épaisseur
+/* Le profil d'une face (vue de côté) : une ligne est allumée si une LED de cette ligne l'est. */
+const profil = cols => { const p = new Uint8Array(N); for (const col of cols) for (let r = 0; r < N; r++) p[r] |= col[r]; return p; };
+/* Une suite de faces, de rotation en rotation : chaque face est tenue, puis le volume tourne d'un pas
+ * (vers la gauche : la face suivante vient de la droite). La face k est posée sur la face (±k mod n)
+ * du volume : sur le pavé, les faces larges et étroites alternent d'elles-mêmes. */
+function etapesTour(items, section, gauche, v) {
+  const n = section.sommets.length, out = [], R = v.parRotation;
+  const place = k => (((gauche ? k : -k) % n) + n) % n;
+  items.forEach((it, k) => {
+    if (k > 0) {
+      const faces = Array(n).fill(null); faces[place(k - 1)] = items[k - 1]; faces[place(k)] = it;
+      for (let j = 1; j < R; j++) out.push(etape(projeterVolume(section.sommets, faces, (gauche ? 1 : -1) * section.pas * (k - 1 + j / R))));
+    }
+    out.push(etape(grilleFace(it), v.parLettre));
+  });
+  return out;
+}
+/* « Sur soi-même » : chaque face est tenue, fait un tour complet (4 × parRotation images), est tenue
+ * à nouveau ; une image noire sépare deux faces. Le dos est la face vue de derrière (en miroir), ou
+ * la face elle-même (« dos lisible »). Un tour complet revient exactement à l'image de départ. */
+const facesBloc = (it, dos) => { const p = [profil(it)]; return [it, p, dos === 'miroir' ? it.slice().reverse() : it, p]; };
+function etapesSurSoi(items, gauche, v, dos) {
+  const T = 4 * v.parRotation, demi = Math.max(1, Math.round(v.parLettre / 2)), out = [];
+  items.forEach((it, k) => {
+    if (k > 0) out.push(etape(vide(), 1));
+    if (!it.some(col => col.some(x => x))) { out.push(etape(vide(), v.parLettre)); return; }      // espace
+    const faces = facesBloc(it, dos);
+    out.push(etape(grilleFace(it), demi));
+    for (let t = 1; t < T; t++) out.push(etape(projeterVolume(BLOC, faces, (gauche ? 1 : -1) * 2 * Math.PI * t / T)));
+    out.push(etape(grilleFace(it), demi));
+  });
+  return out;
+}
+/* Cylindre : la bande (le texte entier et un blanc de 6 colonnes) fait le tour d'un tambour. La
+ * colonne de la bande vue à l'abscisse x est celle de l'angle asin(x / R) + rotation : larges au
+ * centre (une LED par colonne de texte), comprimées vers les bords. Le rayon R est celui pour lequel
+ * la bande fait exactement le tour (au moins 8 : le tambour remplit l'écran). Un tour complet montre
+ * toutes les colonnes du texte ; une colonne de plus toutes les parColonne images. */
+function projeterCylindre(bande, angle) {
+  const M = bande.length, R = Math.max(N / 2, M / (2 * Math.PI)), g = vide();
+  for (let col = 0; col < N; col++) {
+    const x = col + 0.5 - N / 2;
+    if (Math.abs(x) >= R) continue;
+    const u = (Math.asin(x / R) + angle) / (2 * Math.PI) * M + 1e-9, j = ((Math.floor(u) % M) + M) % M;
+    for (let r = 0; r < N; r++) g[r * N + col] = bande[j][r];
+  }
+  return g;
+}
+function etapesCylindre(bande, gauche, v) {
+  const M = bande.length, R = Math.max(N / 2, M / (2 * Math.PI)), depart = Math.asin((N / 2 - 0.5) / R), out = [];
+  for (let t = 0; t < M; t++) out.push(etape(projeterCylindre(bande, depart + (gauche ? t : -t) * 2 * Math.PI / M), v.parColonne));
+  return out;
+}
+/* Les lettres empilées de haut en bas (chacune centrée), en lignes de 16 LED : pour le défilement
+ * vertical et le cylindre vertical. Deux lignes vides séparent deux lettres ; une espace vaut une
+ * demi-lettre. */
+function pileLettres(faces) {
+  let lo = N, hi = -1;
+  for (const g of faces) for (let i = 0; i < N * N; i++) if (g[i]) { lo = Math.min(lo, i / N | 0); hi = Math.max(hi, i / N | 0); }
+  if (hi < 0) return [];
+  lo = Math.max(0, lo - 1); hi = Math.min(N - 1, hi + 1);
+  const out = [];
+  for (const g of faces) {
+    if (!compte(g)) { out.push(...blancs(Math.ceil((hi - lo + 1) / 2))); continue; }
+    for (let r = lo; r <= hi; r++) out.push(g.slice(r * N, r * N + N));
+  }
+  return out;
+}
+function etapesVolume(elements, police, v, q) {
+  const vertical = axeDuSens(q.sens) === 'vertical', gauche = q.sens === 'gauche' || q.sens === 'haut';
+  const versRendu = g => colonnesDe(vertical ? transposer(g) : g), depuisRendu = g => (vertical ? transposer(g) : g);
+  const rendre = etapes => ({ etapes: etapes.map(e => etape(depuisRendu(e.grille), e.images)) });
+  if (q.forme === 'cylindre') {
+    const bande = vertical ? pileLettres(facesTexte(elements, police, false).faces) : colonnesTexte(elements, police).cols;
+    return rendre(etapesCylindre([...bande, ...blancs(6)], gauche, v));
+  }
+  if (q.forme === 'soi' && q.faces === 'phrase') {           // la phrase défile PENDANT que le bloc tourne
+    const { cols } = colonnesTexte(elements, police), bande = [...blancs(N), ...cols, ...blancs(N)], T = 4 * v.parRotation, out = [];
+    for (let t = 0; t < (bande.length - N + 1) * v.parColonne; t++) {
+      const faces = facesBloc(versRendu(grilleDepuisColonnes(bande, Math.floor(t / v.parColonne))), q.dos);
+      out.push(etape(projeterVolume(BLOC, faces, (gauche ? 1 : -1) * 2 * Math.PI * (t % T) / T)));
+    }
+    return rendre(out);
+  }
+  const f = facesTexte(elements, police, q.faces === 'mot');
+  if (f.erreur) return f;
+  const items = f.faces.map(versRendu);
+  if (q.forme === 'soi') return rendre(etapesSurSoi(items, gauche, v, q.dos));
+  if (q.forme !== 'pave') return rendre(etapesTour(items, SECTIONS[q.forme], gauche, v));
+  // pavé : la face étroite porte le repère (petite police), entre deux faces larges
+  const reps = versRendu(grilleCentree(colonnesTexte(elementsTexte(q.repere).elements, 'petit').cols));
+  let a = reps.findIndex(col => col.some(x => x)), b = reps.length - 1 - [...reps].reverse().findIndex(col => col.some(x => x));
+  if (a < 0) { a = 7; b = 8; }
+  const etroite = reps.slice(Math.max(0, a - 1), Math.min(N, b + 2)), suite = [];
+  items.forEach((it, k) => { if (k) suite.push(etroite); suite.push(it); });
+  return rendre(etapesTour(suite, sectionPave(etroite.length), gauche, v));
+}
+/* Défilement vertical : les lettres, empilées, montent du bas de l'écran et sortent par le haut. */
+function etapesVertical(elements, police, v) {
+  const bande = [...blancs(N), ...pileLettres(facesTexte(elements, police, false).faces), ...blancs(N)], out = [];
+  for (let p = 0; p <= bande.length - N; p++) out.push(etape(transposer(grilleDepuisColonnes(bande, p)), v.parColonne));
+  return { etapes: out };
+}
+/* Vague : le défilement, chaque colonne décalée d'une ligne (deux en petite police) vers le haut ou
+ * le bas selon une onde qui avance avec le temps. */
+function etapesVague(elements, police, v) {
+  const { cols } = colonnesTexte(elements, police), bande = [...blancs(N), ...cols, ...blancs(N)];
+  const A = police === 'petit' ? 2 : 1, out = [];
+  for (let t = 0; t < (bande.length - N + 1) * v.parColonne; t++) {
+    const d = Math.floor(t / v.parColonne), g = vide();
+    for (let c = 0; c < N; c++) {
+      const col = bande[d + c], dy = Math.round(A * Math.sin(2 * Math.PI * ((d + c) / 16 - t / 24)));
+      for (let r = 0; r < N; r++) if (col[r] && r + dy >= 0 && r + dy < N) g[(r + dy) * N + c] = 1;
+    }
+    out.push(etape(g));
+  }
+  return { etapes: out };
+}
+/* Machine à écrire (et chute) : les lettres arrivent une à une, de gauche à droite ; quand la suivante
+ * ne tient plus, le texte glisse vers la gauche pour lui laisser la place. Chute : chaque lettre tombe
+ * du haut de l'écran jusqu'à sa place (parRotation images). */
+function etapesSaisie(elements, police, v, tombe) {
+  const avecAccent = elements.some(e => e.car && LETTRES_ACCENTUEES[e.car]), cols = [], blocs = [];
+  elements.forEach((e, i) => {
+    const debut = cols.length; cols.push(...glypheColonnes(e, police, avecAccent));
+    blocs.push({ debut, fin: cols.length, espace: e.car === ' ' });
+    if (i < elements.length - 1) cols.push(...blancs(police === 'gras' ? 2 : 1));
+  });
+  const vue = (k, o, dy = 0) => {
+    const g = vide(), fin = k >= 0 ? blocs[k].fin : 0, debutK = k >= 0 ? blocs[k].debut : 0;
+    for (let c = 0; c < N; c++) {
+      const i = o + c; if (i >= fin) continue;
+      const decal = i >= debutK ? dy : 0;
+      for (let r = 0; r < N; r++) if (cols[i][r] && r + decal >= 0) g[(r + decal) * N + c] = 1;
+    }
+    return g;
+  };
+  const frappe = Math.max(1, Math.round(v.parLettre / 2)), out = [];
+  let o = 0;
+  blocs.forEach((b, k) => {
+    while (b.fin - o > N) { o++; out.push(etape(vue(k - 1, o), v.parColonne)); }
+    if (tombe && !b.espace) for (let j = 1; j < v.parRotation; j++) out.push(etape(vue(k, o, Math.round(-N + N * j / v.parRotation))));
+    out.push(etape(vue(k, o), frappe));
+  });
+  out.push(etape(vue(blocs.length - 1, o), v.parLettre));
+  return { etapes: out };
+}
+/* Deux lignes (petite police) : le premier mot en haut (lignes 1 à 7), la suite en bas (lignes 9 à 15).
+ * Une ligne qui tient dans l'écran reste centrée ; une ligne plus large défile, l'autre reste fixe. */
+function etapesDeuxLignes(elements, v) {
+  const i = elements.findIndex(e => e.car === ' ');
+  const lignes = (i < 0 ? [elements] : [elements.slice(0, i), elements.slice(i + 1)]).map(l => {
+    let a = 0, b = l.length; while (a < b && l[a].car === ' ') a++; while (b > a && l[b - 1].car === ' ') b--;
+    return l.slice(a, b);
+  }).filter(l => l.length);
+  const avecAccent = elements.some(e => e.car && LETTRES_ACCENTUEES[e.car]);
+  const cols = lignes.map(l => colonnesTexte(l, 'petit', avecAccent).cols), decalages = lignes.length > 1 ? [-4, 4] : [0];
+  const positions = Math.max(0, ...cols.map(c => (c.length > N ? c.length + N + 1 : 0)));
+  const image = p => {
+    const g = vide();
+    cols.forEach((c, k) => {
+      const bande = [...blancs(N), ...c, ...blancs(N)];
+      const l = c.length > N ? grilleDepuisColonnes(bande, Math.min(p, bande.length - N)) : grilleCentree(c);
+      for (let r = 0; r < N; r++) { const rr = r + decalages[k]; if (rr >= 0 && rr < N) for (let x = 0; x < N; x++) if (l[r * N + x]) g[rr * N + x] = 1; }
+    });
+    return g;
+  };
+  if (!positions) return { etapes: [etape(image(0), 4 * v.parLettre)] };
+  return { etapes: Array.from({ length: positions }, (_, p) => etape(image(p), v.parColonne)) };
+}
+
 /* Étapes d'un texte. Sa durée découle de sa longueur et de la vitesse : elle ne se choisit pas.
  * Exemple : « PHARMACIE » en défilement normal = 70 positions × 2 images = 140 images = 4,48 s. */
 const IMAGES_ENTREE_LETTRE = 6;                 // durée de l'effet d'entrée de chaque lettre
-function etapesTexte(texte, police = 'normal', effet = 'defilement', vitesse = 'normale', entreeLettre = null) {
+function etapesTexte(texte, police = 'normal', effet = 'defilement', vitesse = 'normale', entreeLettre = null, reglages = {}) {
   const v = VITESSES_TEXTE[vitesse];
   if (!v) throw new Error(`Vitesse de texte inconnue : ${vitesse}`);
   if (!EFFETS_TEXTE[effet]) throw new Error(`Effet de texte inconnu : ${effet}`);
@@ -1805,6 +2226,14 @@ function etapesTexte(texte, police = 'normal', effet = 'defilement', vitesse = '
     const blancs = () => Array.from({ length: N }, () => new Uint8Array(N));
     const bande = [...blancs(), ...cols, ...blancs()];          // entre par la droite, sort par la gauche
     for (let d = 0; d <= bande.length - N; d++) etapes.push(etape(grilleDepuisColonnes(bande, d), v.parColonne));
+  } else if (elements.length && effet !== 'lettres' && effet !== 'lettresTracees') {   // animations C4a
+    const r = effet === 'volume' ? etapesVolume(elements, police, v, parametresTexte(effet, reglages))
+      : effet === 'vertical' ? etapesVertical(elements, police, v)
+        : effet === 'vague' ? etapesVague(elements, police, v)
+          : effet === 'deuxLignes' ? etapesDeuxLignes(elements, v)
+            : etapesSaisie(elements, police, v, effet === 'chute');
+    if (r.erreur) return { etapes: [], inconnus, elements: elements.length, erreur: r.erreur };
+    etapes.push(...r.etapes);
   } else if (elements.length) {
     const { avecAccent } = colonnesTexte(elements, police);
     for (const e of elements) {
@@ -1837,7 +2266,10 @@ const PharmaLED = {
   // visuels : image, texte, émojis
   OPTIONS_ANALYSE, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
   // effets et durées
-  EFFETS, EFFETS_REPETES, effetsPourRole, imagesEffet, imagesSortie, modeSortie, sansEffetVisible, minimumEffet, parametresEffet, QUARTS_HORAIRE, quartsDe,
+  EFFETS, EFFETS_REPETES, effetsPourRole, imagesEffet, imagesSortie, modeSortie, sansEffetVisible, minimumEffet, defautEffet, parametresEffet, QUARTS_HORAIRE, quartsDe,
+  placer, transposer, normaliserVerso, refusVerso, grilleVerso, visuelVerso, imagesDefilementVerso,
+  FORMES_VOLUME, AIDES_FORMES, AXES_VOLUME, SENS_VOLUME, SENS_PAR_AXE, axeDuSens, FACES_VOLUME, DOS_VOLUME, AIDES_TEXTE, parametresTexte,
+  projeterVolume, projeterCylindre, grilleCentree, pictogrammesDe,
   tournerQuart, tournerGrille, retournerGrille, aminci, partiesScene, minimumMotif,
   MODES_CALQUE, HAUTEURS_CALQUE, MOTIF_SOUS_CALQUE, imagesCalque, combinerCalque, economieCalque, FORMATS_LUS, EFFETS_TEXTE, VITESSES_TEXTE, etapesTexte, deplier,
   imagesDepuisSecondes, secondesDepuisImages, formaterSecondes,
