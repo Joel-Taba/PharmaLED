@@ -56,7 +56,7 @@ const MESURE = `(async () => {
   res.entete = { hauteur: Math.round(entete.getBoundingClientRect().height), fixe: getComputedStyle(entete).position === 'sticky' };
   // textes coupés : libellés tronqués, et listes dont une option ne tient pas dans la largeur
   const mesureur = document.createElement('canvas').getContext('2d');
-  const listeCoupee = s => { const st = getComputedStyle(s); mesureur.font = st.font;
+  const listeCoupee = s => { const st = getComputedStyle(s); mesureur.font = [st.fontStyle, st.fontWeight, st.fontSize, st.fontFamily].join(' ');   // le raccourci « font » peut être vide
     const dispo = s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - 18;   // 18 px : la flèche
     return [...s.options].some(o => mesureur.measureText(o.text).width > dispo); };
   const coupesVisibles = page => [...document.querySelectorAll('.carte-scenario .desc, .carte-scenario b, .carte-effet b, .carte-effet small, .mon-visuel small')]
@@ -106,6 +106,37 @@ const MESURE = `(async () => {
   res.galerie.animeeVisible = app.effetsAnimes();
   await aller('export'); await pause(300);
   res.galerie.arreteeCachee = !app.effetsAnimes();
+  // C4a : onglet Pictogrammes (étape Créer), puis fenêtre du verso et bloc d'export
+  const recouvre = els => { const r = els.map(e => e.getBoundingClientRect()); return r.filter((a, i) => r.some((b, j) => j !== i && inter(a, b) > 1)).length; };
+  const etiquettesCoupees = els => els.filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).length;
+  await aller('creation');
+  document.querySelector('.onglet[data-onglet="picto"]').click(); await pause(200);
+  const pictos = [...document.querySelectorAll('#galeriePictos .carte-picto')];
+  res.pictos = { visibles: pictos.filter(e => e.offsetParent).length, cartes: pictos.length, attendues: app.PICTOS.length, recouvrements: recouvre(pictos), coupes: etiquettesCoupees(pictos) };
+  // onglet Texte en volume : listes de forme, d'axe et sens, de faces (aucune ne doit être coupée)
+  document.querySelector('.onglet[data-onglet="texte"]').click(); await pause(150);
+  const effetTexte = document.getElementById('texteEffet'); effetTexte.value = 'volume'; effetTexte.dispatchEvent(new Event('input')); await pause(200);
+  const optionTropLongue = x => { const st = getComputedStyle(x); mesureur.font = [st.fontStyle, st.fontWeight, st.fontSize, st.fontFamily].join(' ');
+    const dispo = x.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - 18; return [...x.options].find(o => mesureur.measureText(o.text).width > dispo); };
+  const listesCoupees = (page, racine) => [...racine.querySelectorAll('select')].filter(x => x.offsetParent && listeCoupee(x))
+    .map(x => page + ' : option « ' + optionTropLongue(x).text + ' »');
+  res.volumeVisible = !document.getElementById('reglagesVolume').hidden;
+  res.coupes.push(...listesCoupees('créer', document.body));
+  // liste des scènes avec une sortie « Retourner vers… » et une scène de texte en volume
+  await aller('animation');
+  const ex = P.scenariosExemples(DEFAUTS), rv = ex.find(x => x.nom === 'Recto verso'), vo = ex.find(x => x.nom === 'Volume');
+  etat.scenario.scenes = [...rv.scenes, vo.scenes[0]]; app.rafraichir(); await pause(150);
+  res.coupes.push(...listesCoupees('scènes', document.querySelector('.scenes') || document.body));
+  app.ouvrirVerso({}); await pause(200);
+  const dlg = document.getElementById('dialogueVerso'), rd = dlg.getBoundingClientRect(), lv = document.documentElement.clientWidth;
+  const cartesVerso = [...dlg.querySelectorAll('.carte-picto')];
+  res.verso = { ouvert: dlg.open, deborde: rd.left < -1 || rd.right > lv + 1 || dlg.scrollWidth > dlg.clientWidth + 1, recouvrements: recouvre(cartesVerso), coupes: etiquettesCoupees(cartesVerso),
+    petits: [...dlg.querySelectorAll('*')].filter(e => e.getClientRects().length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13).length };
+  document.getElementById('versoAnnuler').click(); await pause(100);
+  res.verso.ferme = !dlg.open;
+  await aller('export');
+  const tel = document.getElementById('telechargerUnique').getBoundingClientRect(), env = document.getElementById('envoyerProteus').getBoundingClientRect();
+  res.envoi = env.top >= tel.bottom - 1 ? 'Télécharger, puis Envoyer en dessous' : 'ORDRE INATTENDU';
   // défilement horizontal, page par page
   res.defilement = {};
   for (const page of ['creation', 'animation', 'export']) {
@@ -164,7 +195,7 @@ const MESURE = `(async () => {
     fs.writeFileSync(path.join(captures, `creer-${l}.png`), Buffer.from(creer.result.data, 'base64'));
     const pages = Object.entries(m.defilement).filter(([, f]) => f.length);
     const g = m.galerie, c = m.calque;
-    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.coupes.length} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${m.petits.length} | ${c.ouvert ? 'ouvert' : 'fermé'}, ${c.debords} débord, ${c.recouvrements} recouvrement${c.defilement ? ', défilement' : ''} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée |`);
+    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.coupes.length} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${m.petits.length} | ${c.ouvert ? 'ouvert' : 'fermé'}, ${c.debords} débord, ${c.recouvrements} recouvrement${c.defilement ? ', défilement' : ''} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée | ${m.pictos.cartes} sur ${m.pictos.attendues}, ${m.pictos.recouvrements} recouvrement, ${m.pictos.coupes} coupé | ${m.verso.deborde ? 'DÉBORDE' : 'tient'}, ${m.verso.recouvrements} recouvrement, ${m.verso.coupes} coupé, ${m.verso.petits} < 13 px | ${m.envoi} |`);
     if (m.recouvrement) defauts.push(`${l} px : la commande d'effet recouvre la durée (${m.recouvrement} px²)`);
     for (const [p, f] of pages) defauts.push(`${l} px : défilement horizontal sur la page ${p} (${f.join(', ')})`);
     if (m.graduations) defauts.push(`${l} px : ${m.graduations} graduation(s) chevauchée(s)`);
@@ -174,11 +205,16 @@ const MESURE = `(async () => {
     if (g.cartes !== g.attendues || g.recouvrements) defauts.push(`${l} px : galerie d'effets (${g.cartes} cartes sur ${g.attendues}, ${g.recouvrements} recouvrement)`);
     if (m.petits.length) defauts.push(`${l} px : texte(s) sous 13 px (${[...new Set(m.petits)].slice(0, 4).join(', ')})`);
     if (!c.ouvert || !c.parties || c.debords || c.recouvrements || c.defilement) defauts.push(`${l} px : scène à calque (${JSON.stringify(c)})`);
+    const pv = m.pictos, v = m.verso;
+    if (!m.volumeVisible) defauts.push(`${l} px : réglages du volume non affichés`);
+    if (pv.cartes !== pv.attendues || pv.visibles !== pv.cartes || pv.recouvrements || pv.coupes) defauts.push(`${l} px : onglet Pictogrammes (${JSON.stringify(pv)})`);
+    if (!v.ouvert || !v.ferme || v.deborde || v.recouvrements || v.coupes || v.petits) defauts.push(`${l} px : fenêtre du verso (${JSON.stringify(v)})`);
+    if (m.envoi === 'ORDRE INATTENDU') defauts.push(`${l} px : « Envoyer vers Proteus » devrait être sous « Télécharger »`);
     if (!g.animeeVisible || !g.arreteeCachee) defauts.push(`${l} px : galerie d'effets animée hors de vue ou immobile à l'écran`);
   }
   console.log(`Navigateur : ${path.basename(navigateur)} — captures : ${captures}\n`);
-  console.log('| Largeur | Recouvrement (px²) | Défilement horizontal | Bloc rouge | Graduations chevauchées | Textes coupés | En-tête | Textes < 13 px | Panneau du calque | Galerie d\'effets |');
-  console.log('|---|---|---|---|---|---|---|---|---|---|');
+  console.log('| Largeur | Recouvrement (px²) | Défilement horizontal | Bloc rouge | Graduations chevauchées | Textes coupés | En-tête | Textes < 13 px | Panneau du calque | Galerie d\'effets | Pictogrammes | Fenêtre du verso | Export |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   lignes.forEach(l => console.log(l));
   for (const msg of dialogues) defauts.push(`boîte de dialogue inattendue : « ${msg} »`);
   console.log(defauts.length ? `\n${defauts.length} défaut(s) :\n- ${defauts.join('\n- ')}` : '\nAucun défaut.');
