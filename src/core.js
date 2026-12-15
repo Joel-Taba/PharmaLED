@@ -94,6 +94,24 @@ function decoderFichierUnique(bin, image, s) {
   return vu;
 }
 
+/* Chemin d'UNE LED, pour le panneau « Comment ça marche » : la LED (r, c) de l'écran (0 à 15) dans
+ * l'image n -> matrice, EPROM, zone (A12 A11), ligne L0..L7 (A2..A0), adresse, octet lu, bit Dk.
+ * C'est la lecture du montage : on cherche la ligne et le bit qui, une fois orientés, tombent sur
+ * cette LED (sans miroir : ligne = r - ligne0, bit = c - colonne0), puis on lit l'octet du fichier. */
+function cheminLED(bin, image, r, c, s) {
+  const m = MATRICES.find(x => r >= x.ligne0 && r < x.ligne0 + 8 && c >= x.colonne0 && c < x.colonne0 + 8);
+  let ligne = 0, bit = 0;
+  for (let l = 0; l < 8; l++) for (let b = 0; b < 8; b++) {
+    const [rr, cc] = orienter(l, b, m.nom, s);
+    if (m.ligne0 + rr === r && m.colonne0 + cc === c) { ligne = l; bit = b; }
+  }
+  const a = adresse(m.zone, image, ligne), octet = bin[a];
+  return {
+    matrice: m, zone: m.zone, a12: m.zone >> 1, a11: m.zone & 1, image, ligne, bit, colonne: bit + 1,
+    adresse: a, octet, allumee: ((octet >> bit) & 1) === (s.colsActiveBas ? 0 : 1),
+  };
+}
+
 /* Cohérence interne : relit chaque image et la compare à l'image voulue.
  * Encodage et décodage utilisent la même fonction orienter : cela prouve que le fichier
  * est cohérent, PAS qu'il s'affichera correctement (seul un test dans Proteus le prouve). */
@@ -2300,7 +2318,7 @@ const PharmaLED = {
   // grilles
   vide, copie, versHex, depuisHex, egal, compte, contourDe,
   // visuels : image, texte, émojis
-  OPTIONS_ANALYSE, RENDUS_IMAGE, renduDeMode, epaisseurDeRemplissage, remplissageDEpaisseur, optionsParDefaut, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
+  cheminLED, OPTIONS_ANALYSE, RENDUS_IMAGE, renduDeMode, epaisseurDeRemplissage, remplissageDEpaisseur, optionsParDefaut, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
   // effets et durées
   EFFETS, EFFETS_REPETES, effetsPourRole, imagesEffet, imagesSortie, modeSortie, sansEffetVisible, minimumEffet, defautEffet, parametresEffet, QUARTS_HORAIRE, quartsDe,
   placer, transposer, normaliserVerso, refusVerso, grilleVerso, visuelVerso, imagesDefilementVerso,

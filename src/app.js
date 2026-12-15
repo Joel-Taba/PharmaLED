@@ -858,7 +858,7 @@ function choisirFin(k) {
 $('passerAjuster').onclick = () => choisirFin('ajuster');
 function apresModification() {
   if (etat.resultat) afficherEffetsCreer();             // le coût des effets dépend du budget restant
-  afficherScenes(); afficherBudget(); afficherFin(); afficherExemples(); afficherMesScenarios(); afficherExport(); verifier(); sauverLocal();
+  afficherScenes(); afficherBudget(); afficherFin(); afficherExemples(); afficherMesScenarios(); afficherExport(); verifier(); rafraichirCcm(); sauverLocal();
   if (etat.lecture) lancerLecture(); else allerImage(etat.imageAffichee || 0);
 }
 
@@ -1616,6 +1616,75 @@ function afficherExport() {
   $('exportNom').textContent = etat.scenario.nom || 'Scénario';
   jouerApercu('export', $('apercuExport'), T.versFrames(d.images), $('exportDuree'), P.decrireDeroule(d));
 }
+/* ------------------------------------------------------------------ */
+/* « Comment ça marche » (pour l'oral) : d'où sort l'octet d'une LED   */
+/* ------------------------------------------------------------------ */
+/* L'écran du panneau montre l'image n relue DANS le fichier exporté ; une LED survolée, cliquée ou
+ * choisie au clavier affiche son chemin : matrice, zone, ligne, image, adresse, octet, bit. */
+const gCcm = geometrie(18, 12);
+$('ccmEcran').width = $('ccmEcran').height = gCcm.cote;
+etat.ccm = { image: 0, r: 3, c: 10, bin: null };
+const binaire = (v, n) => v.toString(2).padStart(n, '0');
+const hexa = (v, n) => '0x' + v.toString(16).toUpperCase().padStart(n, '0');
+/* Le fichier change avec le scénario et l'orientation : on le refait, puis on redessine. */
+function rafraichirCcm() {
+  if (!$('commentCaMarche').open) return;                // panneau fermé : rien à calculer
+  etat.ccm.bin = P.construireFichierUnique(P.deroulerScenario(etat.scenario).images, etat.reglages);
+  afficherCcm();
+}
+function afficherCcm() {
+  if (!etat.ccm.bin) return;
+  const { image, r, c, bin } = etat.ccm, s = etat.reglages;
+  const ch = P.cheminLED(bin, image, r, c, s), m = ch.matrice, z = m.zone;
+  $('ccmImage').value = image;
+  $('ccmLegende').textContent = `Image ${image} sur ${P.IMAGES_MAX - 1}, à ${sec(image)} s, relue dans le fichier.`;
+  const ctx = $('ccmEcran').getContext('2d'), cel = gCcm.cellule;
+  dessinerLED(ctx, P.decoderFichierUnique(bin, image, s), gCcm, { lueur: false });
+  // les 8 LED de l'octet (une ligne de la matrice) dans un cadre, la LED choisie cerclée
+  const pos = Array.from({ length: 8 }, (_, b) => { const [rr, cc] = P.orienter(ch.ligne, b, m.nom, s); return posCellule(gCcm, m.ligne0 + rr, m.colonne0 + cc); });
+  const xs = pos.map(p => p[0]), ys = pos.map(p => p[1]);
+  ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2;
+  ctx.strokeRect(Math.min(...xs) + 1, Math.min(...ys) + 1, Math.max(...xs) - Math.min(...xs) + cel - 2, Math.max(...ys) - Math.min(...ys) + cel - 2);
+  const [x, y] = posCellule(gCcm, r, c);
+  ctx.beginPath(); ctx.arc(x + cel / 2, y + cel / 2, cel * 0.55, 0, Math.PI * 2); ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  const lignes = [
+    ['LED de l\'écran', `ligne ${r}, colonne ${c} (de 0 à 15)`],
+    ['Matrice', `${m.position}, EPROM ${m.eprom}, zone ${z} (A12 A11 = ${ch.a12} ${ch.a11})`],
+    ['Ligne', `L${ch.ligne} (A2 A1 A0 = ${binaire(ch.ligne, 3)}), mise à 0 par le 74HC138`],
+    ['Image', `${image} (A10 à A3 = ${binaire(image, 8)})`],
+    ['Adresse', `<span class="calcul">${z} × 2048 + ${image} × 8 + ${ch.ligne} = ${ch.adresse} = ${hexa(ch.adresse, 4)}</span>`],
+    ['Octet lu', `${hexa(ch.octet, 2)} = ${binaire(ch.octet, 8)} (de D7 à D0)`],
+    ['Bit', `D${ch.bit} → colonne C${ch.colonne} : ${(ch.octet >> ch.bit) & 1}, LED ${ch.allumee ? 'allumée' : 'éteinte'}`],
+  ];
+  $('ccmChemin').innerHTML = lignes.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+  $('ccmOctet').innerHTML = Array.from({ length: 8 }, (_, k) => `<span${k === ch.bit ? ' class="choisi"' : ''}><b>${(ch.octet >> k) & 1}</b>D${k}</span>`).join('');
+}
+/* Choisit l'image et la LED du panneau (image bouclée sur 0..255, LED gardée dans l'écran). */
+function choisirLEDCcm(image, r = etat.ccm.r, c = etat.ccm.c) {
+  etat.ccm.image = ((image % P.IMAGES_MAX) + P.IMAGES_MAX) % P.IMAGES_MAX;
+  etat.ccm.r = Math.max(0, Math.min(N - 1, r)); etat.ccm.c = Math.max(0, Math.min(N - 1, c));
+  afficherCcm();
+}
+$('commentCaMarche').addEventListener('toggle', () => { etat.ccm.image = etat.imageAffichee || 0; rafraichirCcm(); });
+$('ccmImage').addEventListener('input', () => choisirLEDCcm(+$('ccmImage').value));
+$('ccmPrec').onclick = () => choisirLEDCcm(etat.ccm.image - 1);
+$('ccmSuiv').onclick = () => choisirLEDCcm(etat.ccm.image + 1);
+/* Position de la souris -> LED (rien dans l'espace entre les matrices). */
+function ledSousPointeur(e) {
+  const cv = $('ccmEcran'), rect = cv.getBoundingClientRect(), k = gCcm.cote / rect.width, cel = gCcm.cellule;
+  const axe = v => (v < 8 * cel ? Math.floor(v / cel) : v >= 8 * cel + gCcm.ecart ? 8 + Math.floor((v - 8 * cel - gCcm.ecart) / cel) : -1);
+  const c = axe((e.clientX - rect.left) * k), r = axe((e.clientY - rect.top) * k);
+  return r >= 0 && r < N && c >= 0 && c < N ? [r, c] : null;
+}
+const suivreLED = e => { const p = ledSousPointeur(e); if (p && (p[0] !== etat.ccm.r || p[1] !== etat.ccm.c)) choisirLEDCcm(etat.ccm.image, p[0], p[1]); };
+$('ccmEcran').addEventListener('pointermove', suivreLED);
+$('ccmEcran').addEventListener('click', suivreLED);
+$('ccmEcran').addEventListener('keydown', e => {
+  const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+  if (!d) return;
+  e.preventDefault(); choisirLEDCcm(etat.ccm.image, etat.ccm.r + d[0], etat.ccm.c + d[1]);
+});
+
 function telecharger(nom, donnees, type = 'application/octet-stream') {
   const url = URL.createObjectURL(new Blob([donnees], { type }));
   const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click();
@@ -1724,17 +1793,17 @@ function afficherReglages() {
     const s = document.createElement('select');
     OPTIONS_MIROIR.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; s.appendChild(o); });
     s.value = etat.reglages.miroir[m.nom] || '';
-    s.onchange = () => { etat.reglages.miroir[m.nom] = s.value; verifier(); sauverLocal(); };
+    s.onchange = () => { etat.reglages.miroir[m.nom] = s.value; verifier(); rafraichirCcm(); sauverLocal(); };
     l.appendChild(s); z.appendChild(l);
   }
   for (const k of ['flipX', 'flipY', 'transpose', 'colsActiveBas']) {
     const el = $('r_' + k); el.checked = !!etat.reglages[k];
-    el.onchange = () => { etat.reglages[k] = el.checked; verifier(); sauverLocal(); };
+    el.onchange = () => { etat.reglages[k] = el.checked; verifier(); rafraichirCcm(); sauverLocal(); };
   }
 }
 $('reglagesDefaut').onclick = () => {
   etat.reglages = JSON.parse(JSON.stringify(P.REGLAGES_DEFAUT));
-  afficherReglages(); verifier(); sauverLocal(); toast('Orientation validée rétablie : aucun miroir');
+  afficherReglages(); verifier(); rafraichirCcm(); sauverLocal(); toast('Orientation validée rétablie : aucun miroir');
 };
 
 // ouvrir un .bin / un projet : le contenu remplace le scénario (confirmation s'il a été modifié),
@@ -1842,7 +1911,7 @@ if (prm.get('demo')) {
   exemple(prm.get('demo'));
   if (prm.get('anim') && P.EFFETS[prm.get('anim')]) setTimeout(() => { choisirEffetCreer(prm.get('anim')); $('genererAnim').click(); }, 400);
 }
-window.PharmaLEDApp = { etat, exemple, choisirRendu, choisirEpaisseur, changerOption, reglagesAutomatiques, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
+window.PharmaLEDApp = { etat, exemple, rafraichirCcm, choisirLEDCcm, choisirRendu, choisirEpaisseur, changerOption, reglagesAutomatiques, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
   choisirEffetCreer, choisirRoleCreer, etatGalerie, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte, tropScene,
   enregistrerMonScenario, chargerMonScenario, renommerMonScenario, supprimerMonScenario, reprendreVisuel, retirerVisuel, mesScenarios, mesVisuels,
   envoyerVersProteus, dossierPret, oublierDossier: () => { etat.dossierProteus = null; afficherDossierProteus(); },

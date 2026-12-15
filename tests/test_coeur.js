@@ -896,6 +896,23 @@ test('non-régression C4c : les 5 scénarios C4a figés (Ambulance et Recto vers
   }
 });
 
+test('cheminLED : la LED (3, 10) de l\'image 42 vient de l\'adresse 2387 = 1 × 2048 + 42 × 8 + 3, bit D2', () => {
+  const bin = fs.readFileSync(path.join(__dirname, 'feu_pharmacie_8192.bin'));
+  const c = P.cheminLED(bin, 42, 3, 10, P.REGLAGES_DEFAUT);
+  assert.deepStrictEqual([c.matrice.eprom, c.zone, c.a12, c.a11, c.ligne, c.bit, c.colonne, c.adresse], ['U2', 1, 0, 1, 3, 2, 3, 2387]);
+  assert.strictEqual(c.octet, bin[2387]);
+  // sur les 256 images de la croix de référence, chaque LED dit exactement ce que montre le décodage
+  let ecarts = 0;
+  for (let n = 0; n < 256; n++) {
+    const g = P.decoderFichierUnique(bin, n, P.REGLAGES_DEFAUT);
+    for (let i = 0; i < 256; i++) if (P.cheminLED(bin, n, i >> 4, i & 15, P.REGLAGES_DEFAUT).allumee !== !!g[i]) ecarts++;
+  }
+  assert.strictEqual(ecarts, 0);
+  // avec un miroir, le chemin suit l'orientation : la LED de gauche vient du bit D7
+  const s = JSON.parse(JSON.stringify(P.REGLAGES_DEFAUT)); s.miroir.TL = 'x';
+  assert.strictEqual(P.cheminLED(bin, 0, 0, 0, s).bit, 7);
+});
+
 console.log('Non-régression hors cœur');
 
 function imageSynthetique() {                 // croix verte sur fond clair, détail jaune au centre

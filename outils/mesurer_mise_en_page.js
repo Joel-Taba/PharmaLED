@@ -157,6 +157,17 @@ const MESURE = `(async () => {
         .map(e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/ +/).join('.') : ''))
       : [];
   }
+  // « Comment ça marche » (C5) : panneau ouvert, clic sur la LED (3, 10), rien ne déborde ni n'est coupé
+  await aller('export');
+  const ccm = document.getElementById('commentCaMarche'); ccm.open = true; await pause(200);
+  const cvc = document.getElementById('ccmEcran'), rcc = cvc.getBoundingClientRect(), kc = rcc.width / cvc.width;
+  cvc.dispatchEvent(new MouseEvent('click', { clientX: rcc.left + (10 * 18 + 12 + 9) * kc, clientY: rcc.top + (3 * 18 + 9) * kc, bubbles: true })); await pause(100);
+  const bordCcm = ccm.getBoundingClientRect().right, lvCcm = document.documentElement.clientWidth, texteCcm = document.getElementById('ccmChemin').textContent;
+  res.ccm = { chemin: texteCcm.includes('EPROM U2') && texteCcm.includes('× 8 + 3 = '), ecran: Math.round(rcc.width),
+    deborde: [...ccm.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > bordCcm + 1).length + (document.documentElement.scrollWidth > lvCcm ? 1 : 0),
+    coupes: [...ccm.querySelectorAll('.chaine li, dd, dt, .formule span, .ccm-octet span')].filter(e => e.scrollWidth > e.clientWidth + 1).length,
+    petits: petits('comment').length };
+  ccm.open = false;
   // onglet Image (C4c) : 3 réglages visibles, « Réglages avancés » replié puis ouvert, toutes les bulles ouvertes
   await aller('creation');
   document.querySelector('.onglet[data-onglet="image"]').click(); await pause(150);
@@ -223,9 +234,14 @@ const MESURE = `(async () => {
     const image = await cmd('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(path.join(captures, `image-${l}.png`), Buffer.from(image.result.data, 'base64'));
     await cmd('Runtime.evaluate', { expression: "document.querySelector('[for=o_source]').parentNode.querySelector('.bulle').click(); document.getElementById('avancesImage').open = false" });
+    await cmd('Runtime.evaluate', { expression: "location.hash = 'export'; setTimeout(() => { const d = document.getElementById('commentCaMarche'); d.open = true; setTimeout(() => { const cv = document.getElementById('ccmEcran'), r = cv.getBoundingClientRect(), k = r.width / cv.width; cv.dispatchEvent(new MouseEvent('click', { clientX: r.left + (10 * 18 + 12 + 9) * k, clientY: r.top + (3 * 18 + 9) * k, bubbles: true })); window.scrollTo(0, d.getBoundingClientRect().top + scrollY - document.querySelector('header').offsetHeight - 8); }, 150); }, 250)" });
+    await pause(900);
+    const comment = await cmd('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(captures, `comment-${l}.png`), Buffer.from(comment.result.data, 'base64'));
+    await cmd('Runtime.evaluate', { expression: "document.getElementById('commentCaMarche').open = false" });
     const pages = Object.entries(m.defilement).filter(([, f]) => f.length);
     const g = m.galerie, c = m.calque;
-    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.coupes.length} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${m.petits.length} | ${c.ouvert ? 'ouvert' : 'fermé'}, ${c.debords} débord, ${c.recouvrements} recouvrement${c.defilement ? ', défilement' : ''} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée | ${m.pictos.cartes} sur ${m.pictos.attendues}, ${m.pictos.recouvrements} recouvrement, ${m.pictos.coupes} coupé | ${m.verso.deborde ? 'DÉBORDE' : 'tient'}, ${m.verso.recouvrements} recouvrement, ${m.verso.coupes} coupé, ${m.verso.petits} < 13 px | ${m.envoi} | ${m.bandeau.visible ? 'bandeau' : 'PAS DE BANDEAU'}, ${m.bandeau.rouges} carte rouge ; ${m.retournement.titre} ${m.retournement.sousTitre} | ${m.image.visibles} visibles, avancés ${m.image.replie ? 'repliés' : 'OUVERTS'}, ${m.image.aidesOuvertes}/${m.image.bulles} aides, ${m.image.coupes.length} coupé, ${m.image.deborde} débord |`);
+    lignes.push(`| ${l} px | ${m.recouvrement} | ${pages.length ? pages.map(([p]) => p).join(', ') : 'aucun'} | ${m.blocRouge} (barre ${m.barre} px) | ${m.graduations} | ${m.coupes.length} | ${m.entete.hauteur} px, ${m.entete.fixe ? 'fixe' : 'non fixe'} | ${m.petits.length} | ${c.ouvert ? 'ouvert' : 'fermé'}, ${c.debords} débord, ${c.recouvrements} recouvrement${c.defilement ? ', défilement' : ''} | ${g.cartes} cartes, ${g.recouvrements} recouvrement, ${g.animeeVisible ? 'animée' : 'IMMOBILE'} visible, ${g.arreteeCachee ? 'arrêtée' : 'ANIMÉE'} cachée | ${m.pictos.cartes} sur ${m.pictos.attendues}, ${m.pictos.recouvrements} recouvrement, ${m.pictos.coupes} coupé | ${m.verso.deborde ? 'DÉBORDE' : 'tient'}, ${m.verso.recouvrements} recouvrement, ${m.verso.coupes} coupé, ${m.verso.petits} < 13 px | ${m.envoi} | ${m.bandeau.visible ? 'bandeau' : 'PAS DE BANDEAU'}, ${m.bandeau.rouges} carte rouge ; ${m.retournement.titre} ${m.retournement.sousTitre} | ${m.image.visibles} visibles, avancés ${m.image.replie ? 'repliés' : 'OUVERTS'}, ${m.image.aidesOuvertes}/${m.image.bulles} aides, ${m.image.coupes.length} coupé, ${m.image.deborde} débord | écran ${m.ccm.ecran} px, chemin ${m.ccm.chemin ? 'affiché' : 'ABSENT'}, ${m.ccm.coupes} coupé, ${m.ccm.deborde} débord, ${m.ccm.petits} < 13 px |`);
     if (m.recouvrement) defauts.push(`${l} px : la commande d'effet recouvre la durée (${m.recouvrement} px²)`);
     for (const [p, f] of pages) defauts.push(`${l} px : défilement horizontal sur la page ${p} (${f.join(', ')})`);
     if (m.graduations) defauts.push(`${l} px : ${m.graduations} graduation(s) chevauchée(s)`);
@@ -244,12 +260,13 @@ const MESURE = `(async () => {
     if (rt.choisies !== 1 || rt.titre !== 'Retournement' || rt.sousTitre !== 'vers « Lune »' || rt.mode !== 'vers' || rt.modesCoupes) defauts.push(`${l} px : carte Retournement vers la lune (${JSON.stringify(rt)})`);
     const im = m.image;
     if (im.visibles !== 3 || !im.replie || im.bulles !== 17 || im.aidesOuvertes !== 17 || im.deborde || im.coupes.length || im.petits || im.renduAutre !== 'Réglage avancé' || !im.resetInactif) defauts.push(`${l} px : onglet Image (${JSON.stringify(im)})`);
+    if (!m.ccm.chemin || m.ccm.coupes || m.ccm.deborde || m.ccm.petits) defauts.push(`${l} px : Comment ça marche (${JSON.stringify(m.ccm)})`);
     if (m.envoi === 'ORDRE INATTENDU') defauts.push(`${l} px : « Envoyer vers Proteus » devrait être sous « Télécharger »`);
     if (!g.animeeVisible || !g.arreteeCachee) defauts.push(`${l} px : galerie d'effets animée hors de vue ou immobile à l'écran`);
   }
   console.log(`Navigateur : ${path.basename(navigateur)} — captures : ${captures}\n`);
-  console.log('| Largeur | Recouvrement (px²) | Défilement horizontal | Bloc rouge | Graduations chevauchées | Textes coupés | En-tête | Textes < 13 px | Panneau du calque | Galerie d\'effets | Pictogrammes | Fenêtre du verso | Export | Budget plein, Retournement | Onglet Image |');
-  console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+  console.log('| Largeur | Recouvrement (px²) | Défilement horizontal | Bloc rouge | Graduations chevauchées | Textes coupés | En-tête | Textes < 13 px | Panneau du calque | Galerie d\'effets | Pictogrammes | Fenêtre du verso | Export | Budget plein, Retournement | Onglet Image | Comment ça marche |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   lignes.forEach(l => console.log(l));
   for (const msg of dialogues) defauts.push(`boîte de dialogue inattendue : « ${msg} »`);
   console.log(defauts.length ? `\n${defauts.length} défaut(s) :\n- ${defauts.join('\n- ')}` : '\nAucun défaut.');

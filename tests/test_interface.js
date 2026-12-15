@@ -476,6 +476,27 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
       && String(elements.o_marge.value) === '0' && String(elements.v_marge.textContent) === '0 LED' && auto());
   }
 
+  console.log('Comment ça marche (C5)');
+  {
+    const html = fs.readFileSync(path.join(RACINE, 'src', 'index.html'), 'utf8');
+    verifie('panneau replié « Comment ça marche », chaîne en 5 maillons et formule', /<details class="panneau" id="commentCaMarche">\s*<summary>Comment ça marche/.test(html)
+      && (html.match(/<ol class="chaine"[\s\S]*?<\/ol>/)[0].match(/<li>/g) || []).length === 5 && /adresse = zone × 2048 \+ image × 8 \+ ligne/.test(html)
+      && /74HC4040/.test(html) && /74HC138/.test(html) && /27C64/.test(html) && /1000 Hz/.test(html));
+    app.chargerExemple(exemples.find(e => e.nom === 'Croix de référence'));
+    app.choisirLEDCcm(42, 3, 10);
+    verifie('panneau fermé : rien n\'est calculé', etat.ccm.bin === null);
+    elements.commentCaMarche.open = true; etat.imageAffichee = 42; app.rafraichirCcm();
+    const bin = P.construireFichierUnique(P.deroulerScenario(etat.scenario).images, etat.reglages), ch = String(elements.ccmChemin.innerHTML);
+    verifie('LED (3, 10) de l\'image 42 : EPROM U2, zone 1, adresse 1 × 2048 + 42 × 8 + 3 = 2387 = 0x0953',
+      /EPROM U2, zone 1 \(A12 A11 = 0 1\)/.test(ch) && /1 × 2048 \+ 42 × 8 \+ 3 = 2387 = 0x0953/.test(ch) && /L3 \(A2 A1 A0 = 011\)/.test(ch) && /A10 à A3 = 00101010/.test(ch), ch);
+    const octet = bin[2387], hex = '0x' + octet.toString(16).toUpperCase().padStart(2, '0');
+    verifie('l\'octet affiché est celui du fichier exporté, bit D2 encadré', ch.includes('Octet lu</dt><dd>' + hex + ' = ' + octet.toString(2).padStart(8, '0'))
+      && /<span class="choisi"><b>[01]<\/b>D2<\/span>/.test(String(elements.ccmOctet.innerHTML)) && /D2 → colonne C3/.test(ch), ch);
+    app.choisirLEDCcm(-1, 20, -4);
+    verifie('image bouclée (−1 → 255), LED gardée dans l\'écran', etat.ccm.image === 255 && etat.ccm.r === 15 && etat.ccm.c === 0 && /Image 255 sur 255/.test(String(elements.ccmLegende.textContent)));
+    elements.commentCaMarche.open = false;
+  }
+
   console.log('Statut de l\'export');
   const v = elements.verif;
   app.verifier();

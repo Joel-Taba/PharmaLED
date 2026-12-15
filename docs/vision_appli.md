@@ -82,6 +82,13 @@ Un clic sur une LED de l'aperçu affiche son chemin dans le circuit :
 
 Il montre aussi, en direct pendant la lecture, la valeur du compteur (AD0..AD10) et la ligne active du 74HC138.
 
+**Réalisé en C5** : panneau replié « Comment ça marche : du fichier aux LED », page Exporter. Il contient :
+- la chaîne en 5 maillons (horloge 1000 Hz → compteur U1 → compteur U4 → 4 EPROM 27C64 → 4 matrices), en ligne sur grand écran, en colonne sur téléphone ;
+- la formule de l'adresse ;
+- l'image affichée à l'étape Scénario, relue DANS le fichier exporté, avec ◀ ▶ et un curseur pour changer d'image.
+
+Survoler ou cliquer une LED (au clavier : les flèches) donne son chemin : LED de l'écran (0 à 15), matrice, EPROM, zone (A12 A11), ligne L0..L7 (A2 A1 A0), image (A10 à A3), adresse en décimal et en hexadécimal, octet lu, bit Dk et colonne Ck. Les 8 LED de l'octet sont encadrées et le bit choisi est mis en évidence. Le compteur en direct pendant la lecture n'est pas fait.
+
 ## Qualité
 - Le cœur (visuel → octets → fichier) est court, commenté, et couvert par des tests Node sans dépendance.
 - Le fichier de référence validé dans Proteus sert de test de non-régression.
