@@ -9,12 +9,12 @@
 const N = 16;                 // ecran 16x16
 
 /* Cadence du montage (projet Proteus) : horloge 1000 Hz ; U4 (numéro d'image) avance à chaque
- * front descendant de Q4 de U1, soit toutes les 2^5 = 32 horloges. Durées : à calculer d'ici. */
+ * front descendant de Q5 de U1, soit toutes les 2^6 = 64 horloges. Durées : à calculer d'ici. */
 const HORLOGE_HZ = 1000;
-const HORLOGES_PAR_IMAGE = 32;                                  // 4 balayages de 8 lignes
-const DUREE_IMAGE_MS = HORLOGES_PAR_IMAGE * 1000 / HORLOGE_HZ;  // 32 ms
+const HORLOGES_PAR_IMAGE = 64;                                  // 8 balayages de 8 lignes
+const DUREE_IMAGE_MS = HORLOGES_PAR_IMAGE * 1000 / HORLOGE_HZ;  // 64 ms
 const IMAGES_MAX = 256;                                         // A3..A10 : 8 bits d'image
-const BUDGET_MS = IMAGES_MAX * DUREE_IMAGE_MS;                  // 8192 ms = 8,19 s, puis tout recommence
+const BUDGET_MS = IMAGES_MAX * DUREE_IMAGE_MS;                  // 16384 ms = 16,38 s, puis tout recommence
 
 /* ================================================================== */
 /* CŒUR : grille 16×16 -> octets -> fichier de 8192 octets             */
@@ -813,7 +813,7 @@ function analyserImage(img, opts) {
 /* ------------------------------------------------------------------ */
 /* Effets : un visuel 16×16 -> une suite d'images                      */
 /* ------------------------------------------------------------------ */
-/* Vocabulaire (docs/vision_appli.md) : une IMAGE dure 32 ms ; une ÉTAPE est une grille tenue
+/* Vocabulaire (docs/vision_appli.md) : une IMAGE dure 64 ms ; une ÉTAPE est une grille tenue
  * pendant un certain nombre d'images ; un EFFET transforme un visuel en une suite d'images
  * dont on choisit la durée (en images). */
 const etape = (grille, images = 1) => ({ grille, images });
@@ -1019,7 +1019,7 @@ function imagesRetournement(g, n) {
  * haut gauche (zone 0), haut droite (1), bas droite (3), bas gauche (2). */
 const QUARTS_HORAIRE = [0, 1, 3, 2];
 const MOITIES = [[0, 2], [1, 3], [0, 1], [2, 3]];          // gauche, droite, haut, bas
-const IMAGES_PAR_QUART = 4;                                 // 4 × 32 ms = 0,13 s par quart
+const IMAGES_PAR_QUART = 4;                                 // 4 × 64 ms = 0,26 s par quart
 /* Le motif réduit aux matrices dont on donne les zones. */
 function quartsDe(g, zones) {
   const t = vide();
@@ -1262,7 +1262,7 @@ const visuelVerso = p => visuelMotif(grilleVerso(p), (p.verso && p.verso.nom) ||
 
 /* Catalogue des effets d'un motif. nom : nom complet ; court : nom affiché sur les cartes.
  * minimum : nombre d'images en dessous duquel l'effet n'est plus lisible ; defaut : durée
- * proposée (en images de 32 ms). entree : utilisable en entrée de scène (false : non).
+ * proposée (en images de 64 ms). entree : utilisable en entrée de scène (false : non).
  * sortie : 'inverse' (joué à l'envers en sortie), 'tel' (joué tel quel), 'propre' (une sortie
  * à lui, décrite par « sens » : le défilement sort à gauche, la pluie tombe vers le bas), false
  * (pas de sens en sortie), ou une fonction des paramètres. aide : explication en bulle d'aide.
@@ -1547,8 +1547,8 @@ function deroulerScenario(scenario) {
   return { images, longueur, depasse, fin, bouclageCoupe, effectif: eff.scenario, finDemandee: FINS[scenario.fin] ? scenario.fin : 'boucler', finImpossible: !eff.ok };
 }
 
-/* Description courte d'un déroulé, pour les messages : « 128 images répétées 2 fois (4,10 s) »,
- * « 256 images (8,19 s) »… d : résultat de deroulerScenario. */
+/* Description courte d'un déroulé, pour les messages : « 128 images répétées 2 fois (8,19 s) »,
+ * « 256 images (16,38 s) »… d : résultat de deroulerScenario. */
 function decrireDeroule(d) {
   const L = d.longueur;
   if (!L) return 'aucune image (écran noir)';
@@ -1590,7 +1590,7 @@ function decrireFin(scenario) {
   return { texte: `Boucler : la ${n + 1}e lecture sera coupée après ${formaterSecondes(reste)}. Choisissez plutôt « ${FINS.ajuster} ».`, niveau: 'attention', proposerAjuster: true };
 }
 
-/* Le budget : 256 images = 8,19 s. Orange au-delà de 90 %, vert « plein » à 256, rouge au-delà. */
+/* Le budget : 256 images = 16,38 s. Orange au-delà de 90 %, vert « plein » à 256, rouge au-delà. */
 function budget(scenario) {
   const images = longueurScenario(scenario), fraction = images / IMAGES_MAX;
   return {
@@ -1602,8 +1602,8 @@ function budget(scenario) {
 }
 
 /* Le budget en une phrase, selon la fin choisie (sur le scénario réellement joué), et la partie
- * coupée au-delà de 256 images. Exemples (161 images) : « 4,10 s (128 images) jouées 2 fois = 8,19 s »
- * avec « Ajuster pour boucler » ; « 5,15 s (161 images), puis rejoué, coupé après 3,04 s » avec « Boucler ». */
+ * coupée au-delà de 256 images. Exemples (161 images) : « 8,19 s (128 images) jouées 2 fois = 16,38 s »
+ * avec « Ajuster pour boucler » ; « 10,30 s (161 images), puis rejoué, coupé après 6,08 s » avec « Boucler ». */
 function decrireBudget(scenario) {
   const L0 = longueurScenario(scenario), d = deroulerScenario(scenario), L = d.longueur, M = IMAGES_MAX;
   const fmt = n => `${formaterSecondes(n)} (${n} images)`;
@@ -2267,7 +2267,7 @@ function etapesDeuxLignes(elements, v) {
 }
 
 /* Étapes d'un texte. Sa durée découle de sa longueur et de la vitesse : elle ne se choisit pas.
- * Exemple : « PHARMACIE » en défilement normal = 70 positions × 2 images = 140 images = 4,48 s. */
+ * Exemple : « PHARMACIE » en défilement normal = 70 positions × 2 images = 140 images = 8,96 s. */
 const IMAGES_ENTREE_LETTRE = 6;                 // durée de l'effet d'entrée de chaque lettre
 function etapesTexte(texte, police = 'normal', effet = 'defilement', vitesse = 'normale', entreeLettre = null, reglages = {}) {
   const v = VITESSES_TEXTE[vitesse];

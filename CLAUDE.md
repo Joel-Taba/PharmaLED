@@ -9,7 +9,7 @@ Exigences du sujet : dessiner un symbole, définir une séquence de trames (anim
 L'équipe montage ne modifie pas le circuit. **C'est l'application qui s'adapte au circuit**, jamais l'inverse. En cas de doute sur le câblage, demander à l'utilisateur plutôt que supposer.
 
 ## Contrat matériel (montage actuel de l'équipe)
-- Horloge unique : CLOCK à 1000 Hz.
+- Horloge unique : composant CLOCK à 1000 Hz (générateur DCLOCK avant le 17/12/2026).
 - 4 EPROM 27C64 (M1 à M4). **Elles chargent toutes le MÊME fichier de 8192 octets.**
 - A12 et A11, câblés en dur, choisissent la zone de 2 Ko de chaque matrice :
 
@@ -23,17 +23,17 @@ L'équipe montage ne modifie pas le circuit. **C'est l'application qui s'adapte 
 - Dans une zone : **adresse = (image << 3) | ligne**, avec ligne 0–7 (A0–A2) et image 0–255 (A3–A10).
 - Octet = les 8 colonnes de la ligne : D0..D7 → colonnes C1..C8 de la matrice. Bit à 1 = LED allumée (colonnes actives à 1).
 - Lignes : 74HC138, une seule ligne active à la fois, **active à 0** (Y0..Y7 → L0..L7, partagées par les 4 matrices).
-- Cadence (lue dans le projet Proteus `circuit/pharmacieV2___.pdsprj`, qui fait foi) : U1 Q0..Q2 → AD0..AD2 ; U1 Q4 (broche 3) → étiquette CLK2 → horloge de U4 ; U4 Q0..Q7 → AD3..AD10. Une image dure donc 32 horloges, soit **32 ms à 1 kHz** ; 256 images = **8,19 s**.
-- Une seule animation (pas de banques dans ce montage) : 256 images max. **L'horloge reste à 1000 Hz** (décision de l'équipe : on ne touche pas au circuit). Le budget est donc fixe : 256 images = 8,19 s, puis l'animation recommence. Le compteur ne fait qu'avancer : tenir une image ou clignoter coûte des images.
+- Cadence (décision de l'équipe du 17/12/2026, lue dans `circuit/compat/pharmacieV2_compat813-final.pdsprj`, qui fait foi) : U1 Q0..Q2 → AD0..AD2 ; U1 Q5 (broche 2) → étiquette CLK2 → horloge de U4 ; U4 Q0..Q7 → AD3..AD10. Une image dure donc 64 horloges (8 balayages), soit **64 ms à 1 kHz** ; 256 images = **16,38 s**. Avant cette date, CLK2 était sur Q4 (32 ms, 8,19 s) ; l'original `pharmacieV2___.pdsprj` l'est encore.
+- Une seule animation (pas de banques dans ce montage) : 256 images max. **L'horloge reste à 1000 Hz** (décision de l'équipe : on ne touche pas au circuit). Le budget est donc fixe : 256 images = 16,38 s, puis l'animation recommence. Le compteur ne fait qu'avancer : tenir une image ou clignoter coûte des images.
 - Vision de l'application (parcours, vocabulaire, budget) : `docs/vision_appli.md`.
 - Matrices : propriété `INVERT=A..H` (lignes actives à 0), cohérente avec le 74HC138.
 - Correspondance EPROM ↔ matrice : U7 (colonnes N) haut gauche, U2 (M) haut droite, U6 (P) bas gauche, U8 (O) bas droite.
 - **Orientation VALIDÉE dans Proteus 8.13 le 13/12/2026** avec `test_orientation_8192.bin` : L0 = ligne du haut, D0 / colonne 1 = colonne de gauche, pour les 4 matrices. **Aucun miroir** : réglages `miroir = { TL: '', TR: '', BL: '', BR: '' }`, colonnes actives à 1. Les 4 matrices sont à la bonne place (1, 2, 3, 4 LED de repère conformes).
-- **Cadence VALIDÉE dans Proteus 8.13 le 14/12/2026** avec `test_compteur_8192.bin` : à t = 62,05 s de simulation, l'image affichée est la n° 147 (1001 0011), soit exactement t / 32 ms mod 256. Aucun bit d'image n'est sauté.
-- **Le circuit est entièrement validé** : format du fichier (zones, adresses, D0..D7), orientation, polarité (bit à 1 = LED allumée, lignes actives à 0) et cadence (32 ms par image, 256 images = 8,19 s). Le fichier `tests/feu_pharmacie_8192.bin` (la croix, SHA-256 27975fd9…) est la référence de non-régression.
+- **Cadence** : le 14/12/2026, dans Proteus 8.13, avec `test_compteur_8192.bin` et CLK2 sur Q4, l'image affichée à t = 62,05 s est la n° 147, soit exactement t / 32 ms mod 256 ; aucun bit d'image n'est sauté. **L'essai reste à refaire avec CLK2 sur Q5** : on attend l'image ⌊t / 64 ms⌋ mod 256.
+- **Validés dans Proteus** : format du fichier (zones, adresses, D0..D7), orientation et polarité (bit à 1 = LED allumée, lignes actives à 0). Le passage de Q4 à Q5 n'y change rien. Le fichier `tests/feu_pharmacie_8192.bin` (la croix, SHA-256 27975fd9…) est la référence de non-régression.
 
 ### Sources de vérité
-1. Le projet Proteus `circuit/pharmacieV2___.pdsprj` (le circuit réel, enregistré en Proteus 8.15). Pour l'ouvrir en 8.13 : `circuit/compat/pharmacieV2_compat813.pdsprj`, copie où seuls les champs de version sont abaissés (contenu identique, vérifié avec `outils/decoder_dsn.py --comparer`). Ne jamais modifier l'original. Ses EPROM lisent `..\0\feu_pharmacie_8192.bin`, soit `circuit/0/feu_pharmacie_8192.bin` pour le projet de compat.
+1. Le projet Proteus final `circuit/compat/pharmacieV2_compat813-final.pdsprj` (Proteus 8.13, 17/12/2026). Il diffère de l'original `circuit/pharmacieV2___.pdsprj` (Proteus 8.15) par CLK2 sur Q5, par l'horloge CLOCK et par le chemin des EPROM (vérifié avec `outils/decoder_dsn.py --comparer`). Ne jamais modifier l'original. Les EPROM de l'original lisent `..\0\feu_pharmacie_8192.bin`, soit `circuit/0/feu_pharmacie_8192.bin` pour le projet de compat.
 2. Les résultats des tests dans Proteus, rapportés par l'utilisateur.
 3. `docs/description_montage.txt` décrit une AUTRE version du câblage (Q11 de U1 → U4, AD3..AD6 sur U1 Q7..Q10, 128 ms par image). Elle ne fait pas foi tant que l'équipe n'a pas confirmé le contraire.
 

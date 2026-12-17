@@ -184,7 +184,7 @@ function imageRepresentative(images) {
 /* ------------------------------------------------------------------ */
 /* Barre de budget : les 256 cases du compteur                         */
 /* ------------------------------------------------------------------ */
-/* Chaque case est une image de 32 ms, colorée par scène. Après la fin du scénario, les cases
+/* Chaque case est une image de 64 ms, colorée par scène. Après la fin du scénario, les cases
  * montrent ce que fait la fin choisie (boucler, garder la dernière image, écran noir), en pâle. */
 const FINS_COURTES = { tenir: 'Garder', noir: 'Noir', boucler: 'Boucler', etirer: 'Étirer', ajuster: 'Ajuster' };
 const COULEURS_SCENES = ['#2e9e5b', '#3a7bd5', '#8a5cc7', '#1f9aa6', '#b07a1f', '#c2577a'];
@@ -219,8 +219,8 @@ const casesBudget = [];
   const barre = $('budgetBarre');
   for (let k = 0; k < P.IMAGES_MAX; k++) { const c = document.createElement('span'); barre.appendChild(c); casesBudget.push(c); }
   const voile = document.createElement('i'); voile.className = 'remplissage'; voile.id = 'budgetRemplissage'; barre.appendChild(voile);
-  const grad = $('budgetGraduations');
-  for (let s = 0; s * 1000 / P.DUREE_IMAGE_MS < P.IMAGES_MAX; s++) {
+  const grad = $('budgetGraduations'), pas = P.BUDGET_MS > 10000 ? 2 : 1;   // une graduation toutes les 2 s : lisible sur téléphone
+  for (let s = 0; s * 1000 / P.DUREE_IMAGE_MS < P.IMAGES_MAX; s += pas) {
     const t = document.createElement('span'); t.textContent = `${s} s`;
     t.style.left = `${(100 * s * 1000 / P.DUREE_IMAGE_MS) / P.IMAGES_MAX}%`; grad.appendChild(t);
   }
@@ -1039,7 +1039,7 @@ function animerGaleries() {
     }
   }, 30);
 }
-/* Coût d'un effet, par rapport au budget restant : « 2,05 s · 64 images », « dépasse de 1,22 s ». */
+/* Coût d'un effet, par rapport au budget restant : « 4,10 s · 64 images », « dépasse de 2,43 s ». */
 function texteCout(n, restant) {
   const trop = n - Math.max(0, restant);
   return { cout: `${sec(n)} s · ${n} images`, depasse: trop > 0 ? `dépasse de ${sec(trop)} s` : '' };
@@ -1609,7 +1609,7 @@ function verifier() {
   if (!valide) $('reglagesAvances').open = true;
   return 0;
 }
-/* Ce qui sera exporté : le scénario, joué en boucle à la vitesse réelle (32 ms par image). */
+/* Ce qui sera exporté : le scénario, joué en boucle à la vitesse réelle (64 ms par image). */
 function afficherExport() {
   const d = P.deroulerScenario(etat.scenario), n = etat.scenario.scenes.length;
   $('exportQuoi').textContent = `Scénario en cours, ${n} scène${n > 1 ? 's' : ''}`;

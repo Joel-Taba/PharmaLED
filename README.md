@@ -39,8 +39,8 @@ Le panneau **« Comment ça marche »** de cette page sert à l'oral. Il montre 
 
 | Élément | Rôle |
 |---|---|
-| Horloge DCLOCK, **1000 Hz** | un pas par milliseconde |
-| Compteur U1, 74HC4040 | Q0–Q2 donnent la **ligne** 0 à 7 : vers A0–A2 des EPROM et vers le 74HC138. Q4 sert d'horloge à U4 |
+| Horloge CLOCK, **1000 Hz** | un pas par milliseconde |
+| Compteur U1, 74HC4040 | Q0–Q2 donnent la **ligne** 0 à 7 : vers A0–A2 des EPROM et vers le 74HC138. Q5 sert d'horloge à U4 |
 | Compteur U4, 74HC4040 | Q0–Q7 donnent le numéro d'**image** 0 à 255, vers A3–A10 |
 | Décodeur 74HC138 | met à 0 la ligne choisie (L0–L7), commune aux 4 matrices |
 | 4 EPROM 27C64 | lisent **le même fichier** de 8192 octets. A12 et A11, câblées en dur, choisissent la **zone** de 2 Ko de chaque matrice |
@@ -61,7 +61,7 @@ Chaque octet du fichier est donc à l'adresse :
 
 Exemple : la LED de la ligne 3, colonne 10 de l'écran est dans la matrice haut droite (zone 1), ligne L3, colonne C3. Pour l'image 42, son octet est à l'adresse 1 × 2048 + 42 × 8 + 3 = 2387 (0x0953), et elle correspond au bit D2.
 
-**Cadence.** U4 avance toutes les 32 horloges : les 8 lignes sont balayées 4 fois par image. Une image dure 32 ms, et 256 images × 32 ms = **8,19 s**. Ensuite le compteur repart à 0 et l'animation recommence.
+**Cadence.** U4 avance toutes les 64 horloges : les 8 lignes sont balayées 8 fois par image. Une image dure 64 ms, et 256 images × 64 ms = **16,38 s**. Ensuite le compteur repart à 0 et l'animation recommence.
 
 L'orientation, la polarité et la cadence ont été validées dans Proteus 8.13. Le fichier `tests/feu_pharmacie_8192.bin` (la croix de référence) sert de test de non-régression.
 
@@ -76,27 +76,27 @@ Un fichier renommé, par exemple « feu_pharmacie_8192 (1).bin », n'est pas lu.
 - **1 bit par LED** : chaque LED est allumée ou éteinte, sans niveaux de gris. Les nuances d'une photo sont rendues par des points espacés.
 - **16×16 LED** : 4 matrices de 8×8.
 - **Tout est précalculé** : les EPROM ne contiennent que des images. Le montage ne calcule rien pendant l'affichage et ne réagit à rien.
-- **8,19 s au plus** : une seule animation de 256 images de 32 ms, qui recommence ensuite. L'horloge reste à 1000 Hz. Tenir une image ou la faire clignoter consomme aussi des images.
+- **16,38 s au plus** : une seule animation de 256 images de 64 ms, qui recommence ensuite. L'horloge reste à 1000 Hz. Tenir une image ou la faire clignoter consomme aussi des images.
 
 ## Les 15 exemples
 
 | Exemple | Durée | Ce qu'il montre |
 |---|---|---|
-| Croix de pharmacie | 8,19 s (256 images) | apparition, 3 clignotements, puis la croix fixe |
-| Pharmacie de garde | 8,19 s (256 images) | la croix se monte quart par quart, puis « PHARMACIE DE GARDE » défile en découpe |
-| Ouvert 24h/24 | 8,19 s (256 images) | rideau sur la croix, « OUVERT 24H/24 » en découpe, puis le négatif clignote |
-| Nuit | 8,19 s (256 images) | la croix s'allume en spirale, « DE NUIT » défile, puis la lune apparaît et s'efface |
-| Démonstration | 8,19 s (256 images) | quarts, tourniquet, négatif, rotation, retournement, rideau, zoom, pluie, dissolution, spirale |
-| Texte puis croix | 8,19 s (256 images) | le texte défile, puis la croix s'allume |
-| Serpent et bâton | 8,19 s (256 images) | le serpent s'enroule autour du bâton, puis clignote |
-| Croix et texte | 8,19 s (256 images) | le texte défile en découpe sur la croix qui éclot |
-| Croix de référence | 4,10 s (128 images), jouée 2 fois | la croix validée dans Proteus, image par image |
-| Mire de calibration | 2,05 s (64 images), jouée 4 fois | écran plein, quarts et moitiés, pour vérifier les matrices |
-| La croix voyageuse | 8,19 s (256 images) | la croix apparaît puis s'efface, saute d'un coin à l'autre, puis quatre petites croix se rejoignent |
-| Ambulance | 8,19 s (256 images) | l'ambulance traverse, le gyrophare clignote par moitiés, puis « URGENCES » défile sur l'étoile |
-| Battement de cœur | 8,19 s (256 images) | l'électrocardiogramme défile en boucle, puis le cœur bat |
-| Recto verso | 8,19 s (256 images) | la croix se retourne sur le caducée, qui se retourne sur « PHARMACIE », qui défile |
-| Volume | 8,19 s (256 images) | « PHARMACIE » sur un cube qui tourne, « DE GARDE » sur un cylindre, puis la croix |
+| Croix de pharmacie | 16,38 s (256 images) | apparition, 3 clignotements, puis la croix fixe |
+| Pharmacie de garde | 16,38 s (256 images) | la croix se monte quart par quart, puis « PHARMACIE DE GARDE » défile en découpe |
+| Ouvert 24h/24 | 16,38 s (256 images) | rideau sur la croix, « OUVERT 24H/24 » en découpe, puis le négatif clignote |
+| Nuit | 16,38 s (256 images) | la croix s'allume en spirale, « DE NUIT » défile, puis la lune apparaît et s'efface |
+| Démonstration | 16,38 s (256 images) | quarts, tourniquet, négatif, rotation, retournement, rideau, zoom, pluie, dissolution, spirale |
+| Texte puis croix | 16,38 s (256 images) | le texte défile, puis la croix s'allume |
+| Serpent et bâton | 16,38 s (256 images) | le serpent s'enroule autour du bâton, puis clignote |
+| Croix et texte | 16,38 s (256 images) | le texte défile en découpe sur la croix qui éclot |
+| Croix de référence | 8,19 s (128 images), jouée 2 fois | la croix validée dans Proteus, image par image |
+| Mire de calibration | 4,10 s (64 images), jouée 4 fois | écran plein, quarts et moitiés, pour vérifier les matrices |
+| La croix voyageuse | 16,38 s (256 images) | la croix apparaît puis s'efface, saute d'un coin à l'autre, puis quatre petites croix se rejoignent |
+| Ambulance | 16,38 s (256 images) | l'ambulance traverse, le gyrophare clignote par moitiés, puis « URGENCES » défile sur l'étoile |
+| Battement de cœur | 16,38 s (256 images) | l'électrocardiogramme défile en boucle, puis le cœur bat |
+| Recto verso | 16,38 s (256 images) | la croix se retourne sur le caducée, qui se retourne sur « PHARMACIE », qui défile |
+| Volume | 16,38 s (256 images) | « PHARMACIE » sur un cube qui tourne, « DE GARDE » sur un cylindre, puis la croix |
 
 ## Vérifier le montage dans Proteus
 La page Exporter produit deux fichiers de test, `test_orientation_8192.bin` et `test_compteur_8192.bin` (copies dans `tests/`). Pour qu'une simulation en lise un, enregistrez-le sous le nom `feu_pharmacie_8192.bin` dans le dossier `0`.

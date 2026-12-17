@@ -216,7 +216,7 @@ input[type="range"] { width: 100%; }
 .banque.active .nom { color: var(--vert); }
 
 /* ------------------------------------------------------------------ */
-/* Barre de budget : les 256 cases du compteur (une case = 32 ms)      */
+/* Barre de budget : les 256 cases du compteur (une case = 64 ms)      */
 /* ------------------------------------------------------------------ */
 header { flex-wrap: wrap; row-gap: 6px; }
 .budget { flex-basis: 100%; display: grid; gap: 4px; }

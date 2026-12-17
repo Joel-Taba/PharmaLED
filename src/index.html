@@ -292,7 +292,7 @@
         <ol class="scenes" id="listeScenes"></ol>
         <p class="vide" id="scenesVide" hidden>Le scénario est vide. Chargez un exemple ci-dessus, ou créez un visuel à l'étape 1 puis cliquez sur « Ajouter au scénario ».</p>
         <fieldset class="segmente" id="finScenario">
-          <legend>Fin du scénario (quand il dure moins de 8,19 s)</legend>
+          <legend>Fin du scénario (quand il dure moins de 16,38 s)</legend>
           <div class="segments" id="finChoix"></div>
         </fieldset>
         <p class="fin-explication" id="finExplication" aria-live="polite"></p>
@@ -303,7 +303,7 @@
         <div class="lecture">
           <button class="btn principal" id="lire">Lire</button>
           <div class="barre"><div id="progression"></div></div>
-          <div class="chrono" id="chrono">0,00 s / 8,19 s</div>
+          <div class="chrono" id="chrono">0,00 s / 16,38 s</div>
         </div>
         <p class="aide-anim">Cliquez sur une scène ou sur la barre de budget pour voir l'image correspondante. <kbd>Espace</kbd> lit ou arrête, <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule.</p>
       </div>
@@ -336,20 +336,20 @@
       <ol class="marche">
         <li>Cliquez « Télécharger feu_pharmacie_8192.bin » et enregistrez-le dans le dossier <code>0</code> du projet (celui de la propriété <b>Image File</b> des EPROM, <code>..\0\</code>), en remplaçant l'ancien. Avec Edge ou Chrome, « Envoyer vers Proteus » l'écrit directement dans ce dossier.</li>
         <li>Ouvrez le projet Proteus et lancez la simulation : les 4 EPROM relisent le fichier à chaque démarrage.</li>
-        <li>L'animation dure au plus 256 images de 32 ms (8,19 s), puis recommence.</li>
+        <li>L'animation dure au plus 256 images de 64 ms (16,38 s), puis recommence.</li>
       </ol>
     </div>
     <details class="panneau" id="commentCaMarche">
       <summary>Comment ça marche : du fichier aux LED</summary>
       <ol class="chaine" aria-label="Chaîne du montage">
-        <li><b>Horloge</b><span>DCLOCK, 1000 Hz : un pas par milliseconde.</span></li>
-        <li><b>Compteur U1</b><span>74HC4040. Q0–Q2 : la ligne 0 à 7 (A0–A2 et 74HC138). Q4 fait avancer U4.</span></li>
-        <li><b>Compteur U4</b><span>74HC4040, un pas toutes les 32 ms. Q0–Q7 : l'image 0 à 255 (A3–A10).</span></li>
+        <li><b>Horloge</b><span>CLOCK, 1000 Hz : un pas par milliseconde.</span></li>
+        <li><b>Compteur U1</b><span>74HC4040. Q0–Q2 : la ligne 0 à 7 (A0–A2 et 74HC138). Q5 fait avancer U4.</span></li>
+        <li><b>Compteur U4</b><span>74HC4040, un pas toutes les 64 ms. Q0–Q7 : l'image 0 à 255 (A3–A10).</span></li>
         <li><b>4 EPROM 27C64</b><span>Le même fichier de 8192 octets. A12–A11 câblées : la zone de chaque matrice.</span></li>
         <li><b>4 matrices 8×8</b><span>D0–D7 → colonnes C1–C8, 1 = allumée. Le 74HC138 met la ligne choisie à 0.</span></li>
       </ol>
       <p class="formule"><span>adresse = zone × 2048 + image × 8 + ligne</span></p>
-      <p class="explication">Les 8 lignes sont allumées tour à tour, 4 fois par image : 32 ms par image, 256 images = 8,19 s, puis le compteur repart à 0.</p>
+      <p class="explication">Les 8 lignes sont allumées tour à tour, 8 fois par image : 64 ms par image, 256 images = 16,38 s, puis le compteur repart à 0.</p>
       <div class="ccm">
         <div class="ccm-ecran">
           <canvas id="ccmEcran" tabindex="0" role="img" aria-label="Image lue dans le fichier : cliquez sur une LED ou utilisez les flèches"></canvas>

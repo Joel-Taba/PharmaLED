@@ -8,12 +8,15 @@ La description envoyée par l'équipe montage indique :
 
 Cette description correspond à une AUTRE version du schéma.
 
-Ce qui fait foi, c'est le projet Proteus circuit/pharmacieV2___.pdsprj
-(lu avec outils/decoder_dsn.py et recoupé avec la photo du schéma) :
+Ce qui fait foi, c'est le projet Proteus circuit/compat/pharmacieV2_compat813-final.pdsprj
+(version finale du 17/12/2026, lue avec outils/decoder_dsn.py) :
   - U1 Q0..Q2 -> AD0..AD2 (numéro de ligne, vers le 74HC138 et A0..A2 des EPROM) ;
-  - U1 Q4 (broche 3) -> étiquette CLK2 -> horloge de U4 ; Q3 et Q5..Q11 de U1 ne sont pas reliés ;
+  - U1 Q5 (broche 2) -> étiquette CLK2 -> horloge de U4 ; Q3, Q4 et Q6..Q11 de U1 ne sont pas reliés ;
   - U4 Q0..Q7 -> AD3..AD10 (numéro d'image, vers A3..A10 des EPROM) ;
-  - donc 32 horloges par image : 32 ms à 1000 Hz, 256 images = 8,19 s.
+  - donc 64 horloges par image : 64 ms à 1000 Hz, 256 images = 16,38 s.
+
+Jusqu'au 16/12/2026, CLK2 était sur Q4 (32 ms par image, 8,19 s) : c'est encore le cas dans
+l'original circuit/pharmacieV2___.pdsprj.
 
 Si l'équipe confirme un jour que le circuit réel suit la description ci-dessus,
 il faudra le signaler : l'application devra alors être revue (CLAUDE.md, « Sources de vérité »).

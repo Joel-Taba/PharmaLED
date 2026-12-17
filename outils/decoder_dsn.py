@@ -228,7 +228,9 @@ class Schema:
                 continue
             meme_x = sum(1 for x in xs if x == px)
             meme_y = sum(1 for y in ys if y == py)
-            if meme_x >= meme_y:
+            if len(xs) == 1 and px:              # une seule broche (CLOCK) : côté donné par son décalage
+                cote = 'd' if px > 0 else 'g'
+            elif meme_x >= meme_y:
                 cote = 'g' if px == min(xs) else 'd'
             else:
                 cote = 'h' if py == max(ys) else 'b'

@@ -76,15 +76,15 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   verifie('le logotype est dessiné en LED', /<svg[\s\S]*circle/.test(String(elements.logo.innerHTML)));
 
   console.log('Barre de budget');
-  verifie('budget exactement plein (256 / 256) : vert, « plein »', elements.budget.className === 'budget plein' && String(elements.budgetTexte.textContent) === '8,19 s (256 images) : plein', `${elements.budget.className} / ${elements.budgetTexte.textContent}`);
+  verifie('budget exactement plein (256 / 256) : vert, « plein »', elements.budget.className === 'budget plein' && String(elements.budgetTexte.textContent) === '16,38 s (256 images) : plein', `${elements.budget.className} / ${elements.budgetTexte.textContent}`);
   verifie('survol de l\'image 0 : numéro, temps et scène', app.infoBudget(0) === 'Image 0 à 0,00 s : scène 1, Croix (Apparition progressive)', app.infoBudget(0));
-  verifie('survol de l\'image 100 : scène 3 (fixe)', /^Image 100 à 3,20 s : scène 3, Croix \(Image fixe\)$/.test(app.infoBudget(100)), app.infoBudget(100));
+  verifie('survol de l\'image 100 : scène 3 (fixe)', /^Image 100 à 6,40 s : scène 3, Croix \(Image fixe\)$/.test(app.infoBudget(100)), app.infoBudget(100));
 
   console.log('Ajout qui ne tient pas : avertir avant');
   const dialogue = () => String(elements.dialogueAjoutTexte.textContent);
   app.ajouterScenes([motif(100)], 'essai');
   verifie('l\'ajout est suspendu et la fenêtre explique le temps restant', !!etat.ajoutEnAttente && longueur() === 256
-    && dialogue().startsWith('Le budget est déjà plein ; l\'ajout (essai) dure 3,20 s (100 images), soit 3,20 s (100 images) de trop.'), dialogue());
+    && dialogue().startsWith('Le budget est déjà plein ; l\'ajout (essai) dure 6,40 s (100 images), soit 6,40 s (100 images) de trop.'), dialogue());
   elements.ajoutAnnuler.onclick();
   verifie('« Annuler » : rien n\'est ajouté, message', !etat.ajoutEnAttente && longueur() === 256 && /Ajout annulé/.test(message()), message());
   app.ajouterScenes([motif(100)], 'essai');
@@ -104,40 +104,40 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   confirmations = 0;
   app.chargerExemple(exemples.find(e => e.nom === 'Mire de calibration'));
   verifie('remplacer un scénario modifié demande confirmation', confirmations === 1, `${confirmations}`);
-  verifie('message de chargement', message() === 'Scénario chargé : Mire de calibration — 64 images répétées 4 fois (2,05 s)', message());
+  verifie('message de chargement', message() === 'Scénario chargé : Mire de calibration — 64 images répétées 4 fois (4,10 s)', message());
   verifie('passage à l\'aperçu et lecture lancée', location.hash === 'animation' && !!etat.lecture);
   verifie('budget de la mire : état « ok »', elements.budget.className === 'budget ok', elements.budget.className);
-  verifie('boucle de la mire : « jouées 4 fois », reprise marquée (pas du remplissage)', String(elements.budgetTexte.textContent) === '2,05 s (64 images) jouées 4 fois = 8,19 s'
+  verifie('boucle de la mire : « jouées 4 fois », reprise marquée (pas du remplissage)', String(elements.budgetTexte.textContent) === '4,10 s (64 images) jouées 4 fois = 16,38 s'
     && elements.budgetRemplissage.className === 'reprise' && elements.budgetRemplissage.style.left === '25%', String(elements.budgetTexte.textContent));
-  verifie('survol d\'une reprise : numéro de lecture', app.infoBudget(200) === 'Image 200 à 6,40 s : 4e lecture, scène 1 (Mire)', app.infoBudget(200));
+  verifie('survol d\'une reprise : numéro de lecture', app.infoBudget(200) === 'Image 200 à 12,80 s : 4e lecture, scène 1 (Mire)', app.infoBudget(200));
   confirmations = 0;
   app.chargerExemple(exemples[0]);
   verifie('remplacer un exemple non modifié ne demande pas de confirmation', confirmations === 0, `${confirmations}`);
 
-  console.log('Fin du scénario (161 images = 5,15 s)');
+  console.log('Fin du scénario (161 images = 10,30 s)');
   etat.scenario.scenes = [motif(161, 'apparition')]; etat.scenario.fin = 'noir'; app.choisirFin('tenir');
   const phrase = () => String(elements.finExplication.textContent);
-  verifie('« Garder la dernière image » : phrase avec les vrais chiffres', phrase() === '3,04 s restantes : la dernière image reste affichée.', phrase());
+  verifie('« Garder la dernière image » : phrase avec les vrais chiffres', phrase() === '6,08 s restantes : la dernière image reste affichée.', phrase());
   verifie('aperçu et export sur 256 images ; remplissage hachuré', P.deroulerScenario(etat.scenario).images.length === 256 && elements.budgetRemplissage.className === 'remplissage'
-    && String(elements.budgetTexte.textContent) === '5,15 s (161 images), puis 3,04 s de remplissage : dernière image tenue (hachuré)', String(elements.budgetTexte.textContent));
+    && String(elements.budgetTexte.textContent) === '10,30 s (161 images), puis 6,08 s de remplissage : dernière image tenue (hachuré)', String(elements.budgetTexte.textContent));
   app.choisirFin('boucler');
-  verifie('« Boucler » sans diviser 256 : avertissement et proposition d\'ajuster', /^Boucler : la 2e lecture sera coupée après 3,04 s\./.test(phrase()) && /attention/.test(elements.finExplication.className) && elements.passerAjuster.hidden === false, phrase());
-  verifie('budget avec « Boucler » : « puis rejoué, coupé après 3,04 s »', String(elements.budgetTexte.textContent) === '5,15 s (161 images), puis rejoué, coupé après 3,04 s', String(elements.budgetTexte.textContent));
+  verifie('« Boucler » sans diviser 256 : avertissement et proposition d\'ajuster', /^Boucler : la 2e lecture sera coupée après 6,08 s\./.test(phrase()) && /attention/.test(elements.finExplication.className) && elements.passerAjuster.hidden === false, phrase());
+  verifie('budget avec « Boucler » : « puis rejoué, coupé après 6,08 s »', String(elements.budgetTexte.textContent) === '10,30 s (161 images), puis rejoué, coupé après 6,08 s', String(elements.budgetTexte.textContent));
   elements.passerAjuster.onclick();
   verifie('« Passer à Ajuster pour boucler » : 128 images rejouées 2 fois, sans coupure', etat.scenario.fin === 'ajuster' && P.deroulerScenario(etat.scenario).longueur === 128 && /128 images\), rejoué 2 fois/.test(phrase()) && elements.passerAjuster.hidden === true, phrase());
-  verifie('budget avec « Ajuster » : « 4,10 s (128 images) jouées 2 fois = 8,19 s »', String(elements.budgetTexte.textContent) === '4,10 s (128 images) jouées 2 fois = 8,19 s', String(elements.budgetTexte.textContent));
+  verifie('budget avec « Ajuster » : « 8,19 s (128 images) jouées 2 fois = 16,38 s »', String(elements.budgetTexte.textContent) === '8,19 s (128 images) jouées 2 fois = 16,38 s', String(elements.budgetTexte.textContent));
   verifie('la durée choisie de la scène n\'est pas modifiée', etat.scenario.scenes[0].images === 161);
   app.choisirFin('etirer');
   verifie('« Étirer pour remplir » : 256 images d\'animation, aucun remplissage', P.deroulerScenario(etat.scenario).longueur === 256 && elements.budgetRemplissage.hidden === true, phrase());
   app.choisirFin('noir');
-  verifie('« Écran noir » : phrase et remplissage noir', phrase() === '3,04 s restantes : l\'écran reste noir jusqu\'à la reprise.' && app.infoBudget(200) === 'Image 200 à 6,40 s : remplissage, écran noir', app.infoBudget(200));
+  verifie('« Écran noir » : phrase et remplissage noir', phrase() === '6,08 s restantes : l\'écran reste noir jusqu\'à la reprise.' && app.infoBudget(200) === 'Image 200 à 12,80 s : remplissage, écran noir', app.infoBudget(200));
   app.annuler();
   verifie('Ctrl+Z annule le changement de fin', etat.scenario.fin === 'etirer', etat.scenario.fin);
 
   console.log('Fichiers');
   confirmations = 0;
   await elements.fichierBin.onchange(fichier('feu_pharmacie_8192.bin', ref('feu_pharmacie_8192.bin')));
-  verifie('« Ouvrir un .bin » : message exact', message() === 'feu_pharmacie_8192.bin ouvert : 128 images répétées 2 fois (4,10 s)', message());
+  verifie('« Ouvrir un .bin » : message exact', message() === 'feu_pharmacie_8192.bin ouvert : 128 images répétées 2 fois (8,19 s)', message());
   verifie('« Ouvrir un .bin » : scène « images importées », aperçu lancé', etat.scenario.scenes[0].visuel.nom === 'Images importées' && location.hash === 'animation' && !!etat.lecture);
   verifie('« Ouvrir un .bin » puis exporter : fichier identique', Buffer.compare(exporter(), ref('feu_pharmacie_8192.bin')) === 0);
   elements.sauverProjet.onclick();
@@ -149,15 +149,15 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
 
   console.log('Galerie d\'effets (C3)');
   const cout = app.texteCout(64, 26);
-  verifie('coût d\'un effet : « 2,05 s · 64 images », « dépasse de 1,22 s » si le budget restant ne suffit pas', cout.cout === '2,05 s · 64 images' && cout.depasse === 'dépasse de 1,22 s', JSON.stringify(cout));
+  verifie('coût d\'un effet : « 4,10 s · 64 images », « dépasse de 2,43 s » si le budget restant ne suffit pas', cout.cout === '4,10 s · 64 images' && cout.depasse === 'dépasse de 2,43 s', JSON.stringify(cout));
   verifie('coût qui tient : pas de mention de dépassement', app.texteCout(32, 100).depasse === '');
   etat.resultat = { grille: exemples[0].scenes[0].visuel.grille, leds: 52, fidelite: null }; etat.image = { nom: 'Croix.png' };
   app.choisirEffetCreer('apparition');
-  verifie('Créer : un clic choisit l\'effet, l\'aperçu et son résumé le suivent', etat.effetCreer === 'apparition' && /^Apparition progressive : 32 images de 32 ms = 1,02 s/.test(String(elements.resumeAnim.textContent)), String(elements.resumeAnim.textContent));
+  verifie('Créer : un clic choisit l\'effet, l\'aperçu et son résumé le suivent', etat.effetCreer === 'apparition' && /^Apparition progressive : 32 images de 64 ms = 2,05 s/.test(String(elements.resumeAnim.textContent)), String(elements.resumeAnim.textContent));
   const avantAjout = etat.scenario.scenes.length;
   elements.genererAnim.onclick();
   const ajoutee = etat.scenario.scenes[etat.scenario.scenes.length - 1];
-  verifie('« Ajouter au scénario » ajoute la scène avec l\'effet choisi', etat.scenario.scenes.length === avantAjout + 1 && ajoutee.effet === 'apparition' && /Ajouté au scénario : Croix, Apparition progressive, 1,02 s/.test(message()), message());
+  verifie('« Ajouter au scénario » ajoute la scène avec l\'effet choisi', etat.scenario.scenes.length === avantAjout + 1 && ajoutee.effet === 'apparition' && /Ajouté au scénario : Croix, Apparition progressive, 2,05 s/.test(message()), message());
   app.choisirEffetCreer('clignotement', { fois: 5 });
   elements.genererAnim.onclick();
   const cligne = etat.scenario.scenes[etat.scenario.scenes.length - 1];
@@ -166,7 +166,7 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   app.ouvrirEffetsScene(derniere);
   verifie('liste des scènes : la galerie s\'ouvre pour la scène choisie', String(elements.dialogueEffetsTitre.textContent) === `Entrée de la scène ${derniere + 1} : Croix`, String(elements.dialogueEffetsTitre.textContent));
   app.choisirEffetScene('trace');
-  verifie('changer l\'effet d\'une scène garde sa durée', etat.scenario.scenes[derniere].effet === 'trace' && etat.scenario.scenes[derniere].images === 48 && /Scène \d+ : entrée Tracé point par point, 1,54 s/.test(message()), message());
+  verifie('changer l\'effet d\'une scène garde sa durée', etat.scenario.scenes[derniere].effet === 'trace' && etat.scenario.scenes[derniere].images === 48 && /Scène \d+ : entrée Tracé point par point, 3,07 s/.test(message()), message());
   const sourceApp = fs.readFileSync(path.join(RACINE, 'src', 'app.js'), 'utf8'), sourceHtml = fs.readFileSync(path.join(RACINE, 'src', 'index.html'), 'utf8');
   const affiches = [...sourceApp.matchAll(/[`'"][^`'"\n]*(?<![A-Za-z.])frames?(?![A-Za-z])[^`'"\n]*[`'"]/g)].map(m => m[0]).concat((sourceHtml.match(/>[^<]*\bframes?\b[^<]*</g) || []));
   verifie('vocabulaire : plus de « frames » dans les textes affichés', affiches.length === 0, affiches.join(' | '));
@@ -187,7 +187,7 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   verifie('la galerie de sortie s\'ouvre pour la scène choisie', String(elements.dialogueEffetsTitre.textContent) === 'Sortie de la scène 1 : Croix', String(elements.dialogueEffetsTitre.textContent));
   app.choisirEffetScene('eclosion');
   const sortie = etat.scenario.scenes[0];
-  verifie('sortie « Éclosion » : durée conservée, entrée 1,02 s, tenue 1,15 s, sortie 1,02 s', sortie.images === 100 && sortie.sortie && sortie.sortie.effet === 'eclosion'
+  verifie('sortie « Éclosion » : durée conservée, entrée 2,05 s, tenue 2,30 s, sortie 2,05 s', sortie.images === 100 && sortie.sortie && sortie.sortie.effet === 'eclosion'
     && JSON.stringify(P.partiesScene(sortie)) === JSON.stringify({ entree: 32, tenue: 36, sortie: 32 }) && /Scène 1 : sortie Éclosion/.test(message()), message());
   const imgsSortie = P.imagesDeScene(sortie);
   verifie('la sortie joue l\'éclosion à l\'envers : la scène finit éteinte', imgsSortie[99].every(v => !v) && imgsSortie[50].some(v => v));
@@ -199,7 +199,7 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   app.definirCalque(0, { texte: 'PHARMACIE', mode: 'decoupe', hauteur: 'milieu', vitesse: 'normale', motif: 'etirer' });
   const avecCalque = etat.scenario.scenes[0];
   verifie('calque : la durée de la scène est celle du texte (140 images)', P.dureeScene(avecCalque) === 140 && P.imagesDeScene(avecCalque).length === 140, `${P.dureeScene(avecCalque)}`);
-  verifie('calque : le message annonce la durée et l\'économie', /^Scène 1 : texte en calque « PHARMACIE », 4,48 s\. Le calque économise /.test(message()), message());
+  verifie('calque : le message annonce la durée et l\'économie', /^Scène 1 : texte en calque « PHARMACIE », 8,96 s\. Le calque économise /.test(message()), message());
   verifie('« Ajuster au budget » ne raccourcit pas une scène à calque', P.ajustable(avecCalque) === false);
   app.definirCalque(0, null);
   verifie('« Retirer le calque » : la scène reprend sa durée', etat.scenario.scenes[0].calque === null && P.dureeScene(etat.scenario.scenes[0]) === 100 && message() === 'Scène 1 : calque retiré', message());
@@ -213,11 +213,11 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
   verifie('« Croix et texte » : budget plein (256 images)', longueur() === 256);
   app.ouvrirEffetsScene(1, 'sortie');
   const avecConstruction = Object.assign({}, etat.scenario.scenes[1], { sortie: { effet: 'construction', parametres: {} }, images: 33 });
-  verifie('carte « Construction » : 17 images de trop (« dépasse de 0,54 s »)', app.tropScene(1, avecConstruction) === 17, `${app.tropScene(1, avecConstruction)}`);
+  verifie('carte « Construction » : 17 images de trop (« dépasse de 1,09 s »)', app.tropScene(1, avecConstruction) === 17, `${app.tropScene(1, avecConstruction)}`);
   app.choisirEffetScene('construction');
   verifie('sortie « Construction » sur budget plein : rien ne change sans avertissement', etat.scenario.scenes[1].sortie === null && etat.scenario.scenes[1].images === 16 && longueur() === 256
     && String(elements.dialogueAjoutTitre.textContent) === 'Ce changement ne tient pas dans le budget'
-    && /la scène 2 passerait de 0,51 s \(16 images\) à 1,06 s \(33 images\), soit 0,54 s \(17 images\) de trop/.test(texteDialogue()), texteDialogue());
+    && /la scène 2 passerait de 1,02 s \(16 images\) à 2,11 s \(33 images\), soit 1,09 s \(17 images\) de trop/.test(texteDialogue()), texteDialogue());
   verifie('impossible même en ajustant (texte à durée fixe) : « Ajuster » désactivé et expliqué, « Remplacer » caché', elements.ajoutAjuster.disabled === true && elements.ajoutRemplacer.hidden === true && /choisissez un effet plus court/.test(texteDialogue()));
   elements.ajoutAnnuler.onclick();
   verifie('« Annuler » : scénario inchangé, message', etat.scenario.scenes[1].sortie === null && longueur() === 256 && message() === 'Changement annulé : le scénario n\'a pas changé', message());
@@ -434,13 +434,13 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
 
     etat.scenario.scenes = [motif(256)]; app.rafraichir();
     verifie('scénario plein : un seul bandeau au-dessus de la galerie de Créer', elements.pleinCreer.hidden === false
-      && /^Le scénario est plein \(8,19 s\)\. Cette scène ne tiendra pas : à l'ajout, « Ajuster au budget »/.test(String(elements.pleinCreer.textContent)), String(elements.pleinCreer.textContent));
+      && /^Le scénario est plein \(16,38 s\)\. Cette scène ne tiendra pas : à l'ajout, « Ajuster au budget »/.test(String(elements.pleinCreer.textContent)), String(elements.pleinCreer.textContent));
     etat.scenario.scenes = [motif(250), motif(6)]; app.rafraichir();
     app.ouvrirEffetsScene(1, 'entree');
     verifie('fenêtre d\'une scène, budget plein : bandeau au-dessus de la galerie', elements.pleinScene.hidden === false
-      && /^Le scénario est plein \(8,19 s\)\. Un effet plus long que l'actuel ne tiendra pas/.test(String(elements.pleinScene.textContent)), String(elements.pleinScene.textContent));
+      && /^Le scénario est plein \(16,38 s\)\. Un effet plus long que l'actuel ne tiendra pas/.test(String(elements.pleinScene.textContent)), String(elements.pleinScene.textContent));
     etat.scenario.scenes = [motif(200)]; app.rafraichir();
-    verifie('il reste 1,79 s : le bandeau le dit (des effets sont plus longs)', elements.pleinCreer.hidden === false && /^Il reste 1,79 s dans le budget\./.test(String(elements.pleinCreer.textContent)), String(elements.pleinCreer.textContent));
+    verifie('il reste 3,58 s : le bandeau le dit (des effets sont plus longs)', elements.pleinCreer.hidden === false && /^Il reste 3,58 s dans le budget\./.test(String(elements.pleinCreer.textContent)), String(elements.pleinCreer.textContent));
     const srcApp = fs.readFileSync(path.join(RACINE, 'src', 'app.js'), 'utf8');
     verifie('les cartes ne portent plus « dépasse de … » en rouge', !/class="depasse"/.test(srcApp) && !/\.carte-effet \.depasse/.test(fs.readFileSync(path.join(RACINE, 'src', 'style.css'), 'utf8')));
     verifie('bulle d\'aide de la carte : les deux modes en une phrase', /Retournement : \$\{P\.AIDE_RETOURNEMENT\}/.test(srcApp) && /Sur lui-même/.test(P.AIDE_RETOURNEMENT));

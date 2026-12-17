@@ -15,7 +15,7 @@ Cette fiche sert à reconstruire **à l'identique** le montage de l'équipe dans
 
 | Réf. | Composant (bibliothèque) | Rôle | Origine (pas) |
 |---|---|---|---|
-| — | Générateur **DCLOCK** | Horloge 1000 Hz | (−48, 32) |
+| — | Composant **CLOCK** | Horloge 1000 Hz | (−50, 31) |
 | U1 | 74HC4040 | Compteur bas : numéro de ligne, puis horloge de U4 | (−39, 33) |
 | U4 | 74HC4040 | Compteur haut : numéro d'image | (−34, 18) |
 | U5 | 74HC138 | Décodeur de lignes (sorties actives à 0) | (−22, 33) |
@@ -36,11 +36,8 @@ Aucun composant n'est tourné ni retourné : le champ d'orientation est nul pour
 
 | Composant | Propriété | Valeur d'origine |
 |---|---|---|
-| DCLOCK | Frequency (Hz) | **1000** |
-| DCLOCK | Initial state | LOW (`INIT=LOW`) |
-| DCLOCK | Premier front / départ | `START=0` |
-| DCLOCK | Autres champs bruts du fichier | `COUNT=-1`, `MANUALEDITS=FALSE`, `HIDDENPROPS=TRUE` |
-| DCLOCK | Nom affiché | `U1(CLK)` (nom automatique quand le générateur est sur la broche CLK de U1) |
+| CLOCK | Clock Frequency | **1kHz** (`CLOCK=1kHz`) |
+| CLOCK | Initial state | `INIT=0` |
 | U7, U2, U6, U8 | **Image File** | **`..\0\feu_pharmacie_8192.bin`** (identique pour les 4) |
 | U7, U2, U6, U8 | File Base Address / Shift | `0x0000` / `0` |
 | U7, U2, U6, U8 | Temps d'accès | `TACC=150ns`, `TCE=150ns`, `TOE=50ns`, `TDF=45ns` (valeurs par défaut du modèle 2764) |
@@ -57,20 +54,21 @@ Les broches d'alimentation des circuits (VDD/VSS, VCC/GND) sont **cachées** dan
 
 | Élément | Branchement |
 |---|---|
-| Sortie du DCLOCK | fil direct vers **U1 CLK** (sans étiquette) |
+| Sortie du composant CLOCK | fil direct vers **U1 CLK** (sans étiquette) |
 
 ### U1 — 74HC4040 (compteur bas)
 
 | Broche | N° | Branchement |
 |---|---|---|
-| CLK | 10 | générateur DCLOCK |
+| CLK | 10 | composant CLOCK |
 | MR | 11 | GND |
 | Q0 | 9 | étiquette **AD0** |
 | Q1 | 7 | étiquette **AD1** |
 | Q2 | 6 | étiquette **AD2** |
 | Q3 | 5 | non relié |
-| Q4 | 3 | étiquette **CLK2** |
-| Q5 à Q11 | 2, 4, 13, 12, 14, 15, 1 | non reliés |
+| Q4 | 3 | non relié |
+| Q5 | 2 | étiquette **CLK2** |
+| Q6 à Q11 | 4, 13, 12, 14, 15, 1 | non reliés |
 
 ### U4 — 74HC4040 (compteur haut)
 
@@ -88,7 +86,7 @@ Les broches d'alimentation des circuits (VDD/VSS, VCC/GND) sont **cachées** dan
 | Q7 | 13 | étiquette **AD10** |
 | Q8 à Q11 | 12, 14, 15, 1 | non reliés |
 
-Conséquence : U4 avance d'un pas toutes les 32 périodes d'horloge (front descendant de Q4). Une image dure donc 32 ms et 256 images durent 8,19 s.
+Conséquence : U4 avance d'un pas toutes les 64 périodes d'horloge (front descendant de Q5). Une image dure donc 64 ms et 256 images durent 16,38 s.
 
 ### U5 — 74HC138 (lignes)
 
@@ -169,14 +167,14 @@ Pour les colonnes : broche 1 → étiquette n° 1, …, broche 8 → étiquette 
 **Étape 1 — Placer les composants.** Placer 2 × 74HC4040, 1 × 74HC138, 4 × 27C64 et 4 × MATRIX-8X8-GREEN, puis renommer les références : U1, U4, U5, **U7, U2, U6, U8**.
 *Vérification :* la nomenclature (*Bill of Materials*) liste exactement ces 11 composants.
 
-**Étape 2 — Horloge.** Mode *Generator* → **DCLOCK**. Le poser à gauche de U1 et le relier par un fil à **U1 CLK**. Régler Frequency = **1000 Hz** et l'état initial à **Low**.
-*Vérification :* le générateur s'appelle `U1(CLK)` et affiche 1000 Hz dans ses propriétés.
+**Étape 2 — Horloge.** Bibliothèque de composants → **CLOCK**. Le poser à gauche de U1 et le relier par un fil à **U1 CLK**. Régler sa fréquence à **1kHz**.
+*Vérification :* l'horloge affiche 1kHz dans ses propriétés.
 
-**Étape 3 — U1.** Relier MR à GND. Poser les étiquettes AD0, AD1, AD2 sur Q0, Q1, Q2, et l'étiquette **CLK2 sur Q4** (broche 3, **pas** Q3).
-*Vérification :* Q3 et Q5..Q11 restent libres.
+**Étape 3 — U1.** Relier MR à GND. Poser les étiquettes AD0, AD1, AD2 sur Q0, Q1, Q2, et l'étiquette **CLK2 sur Q5** (broche 2, **pas** Q4).
+*Vérification :* Q3, Q4 et Q6..Q11 restent libres.
 
 **Étape 4 — U4.** Poser l'étiquette **CLK2** sur CLK et relier MR à GND. Poser AD3..AD10 sur Q0..Q7.
-*Vérification :* en lançant la simulation quelques secondes, les sondes logiques montrent que AD3 change toutes les 32 ms et AD0 toutes les 1 ms.
+*Vérification :* en lançant la simulation quelques secondes, les sondes logiques montrent que AD3 change toutes les 64 ms et AD0 toutes les 1 ms.
 
 **Étape 5 — U5.** Étiquettes AD0..AD2 sur A, B, C. E1 → +5V, E2 et E3 → GND. Étiquettes L0..L7 sur Y0..Y7.
 *Vérification :* une seule sortie Y est à 0 à la fois, et elle tourne de Y0 à Y7.
@@ -194,7 +192,6 @@ Pour les colonnes : broche 1 → étiquette n° 1, …, broche 8 → étiquette 
 ## 5. À vérifier
 
 - **Chemin `..\0\feu_pharmacie_8192.bin`.** Il est relatif. Je ne sais pas avec certitude par rapport à quoi Proteus le résout (le dossier du `.pdsprj` est le plus probable). Il faut donc créer un dossier `0` au bon endroit, ou tester d'abord avec un chemin absolu, puis remettre la valeur d'origine.
-- **Champ `COUNT=-1` du DCLOCK.** Sa correspondance exacte dans la boîte de dialogue de la 8.13 n'est pas établie. A priori, il signifie « nombre de cycles illimité ». À comparer avec les valeurs par défaut du DCLOCK de la 8.13.
 - **Références des matrices.** Le fichier ne m'a pas livré de référence lisible pour les 4 matrices ; elles sont probablement masquées. Cela n'a pas d'effet électrique.
 - **Correspondance physique des broches de matrice.** On sait que A..H reçoivent L0..L7 et que 1..8 reçoivent les colonnes. On **ne sait pas** quelle rangée de LED est pilotée par A, ni quelle colonne par 1, dans le modèle LEDMPX. C'est exactement ce que `test_orientation_8192.bin` doit établir.
 - **Méthode de lecture.** Le décodage de `ROOT.DSN` est une rétro-lecture du format binaire, non documentée par Labcenter. Les 209 fils, les 161 étiquettes et les 13 symboles ont été lus sans erreur et recoupés avec la photo. Une erreur de lecture sur un détail non visible sur la photo reste possible ; la comparaison des netlists de l'étape 8 la détecterait.

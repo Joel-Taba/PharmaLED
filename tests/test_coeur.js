@@ -113,11 +113,11 @@ test('la vérification détecte un octet modifié', () => {
   assert.strictEqual(P.verifierFichierUnique(bin, images, SANS_MIROIR), 1);
 });
 
-test('cadence : 32 horloges à 1000 Hz = 32 ms par image, 256 images = 8,192 s', () => {
-  assert.strictEqual(P.DUREE_IMAGE_MS, 32);
+test('cadence : 64 horloges à 1000 Hz = 64 ms par image, 256 images = 16,384 s', () => {
+  assert.strictEqual(P.DUREE_IMAGE_MS, 64);
   assert.strictEqual(P.IMAGES_MAX, 256);
-  assert.strictEqual(P.BUDGET_MS, 8192);
-  assert.strictEqual(P.IMAGES_MAX * P.HORLOGES_PAR_IMAGE, 8192);   // 8192 horloges par cycle complet
+  assert.strictEqual(P.BUDGET_MS, 16384);
+  assert.strictEqual(P.IMAGES_MAX * P.HORLOGES_PAR_IMAGE, 16384);   // 16384 horloges par cycle complet
 });
 
 console.log('Fichiers de test pour Proteus');
@@ -128,11 +128,11 @@ for (const [nom, fabrique] of [['test_orientation_8192.bin', P.fichierTestOrient
 
 console.log('Durées et effets');
 
-test('conversions : secondes <-> images de 32 ms', () => {
-  assert.strictEqual(P.imagesDepuisSecondes(1.5), 47);        // 1500 / 32 = 46,9
+test('conversions : secondes <-> images de 64 ms', () => {
+  assert.strictEqual(P.imagesDepuisSecondes(1.5), 23);        // 1500 / 64 = 23,4
   assert.strictEqual(P.imagesDepuisSecondes(0), 1);           // jamais moins d'une image
-  assert.strictEqual(P.formaterSecondes(48), '1,54 s');
-  assert.strictEqual(P.formaterSecondes(256), '8,19 s');
+  assert.strictEqual(P.formaterSecondes(48), '3,07 s');
+  assert.strictEqual(P.formaterSecondes(256), '16,38 s');
 });
 
 test('chaque effet produit exactement la durée demandée, à toutes les durées utiles', () => {
@@ -162,13 +162,13 @@ test('clignotement × 3 sur 48 images : 6 demi-périodes de 8, éteint d\'abord,
   const etats = imgs.map(g => (P.compte(g) ? 1 : 0)).join('');
   assert.strictEqual(etats, '000000001111111100000000111111110000000011111111');
   assert.strictEqual(P.minimumEffet('clignotement', { fois: 3 }), 6);
-  assert.strictEqual(P.formaterSecondes(48), '1,54 s');
+  assert.strictEqual(P.formaterSecondes(48), '3,07 s');
 });
 
 test('texte : « PHARMACIE » en défilement = 70 positions ; lente / normale / rapide = 3 / 2 / 1 image par colonne', () => {
   const duree = v => P.dureeScene(P.nouvelleScene(P.visuelTexte('PHARMACIE'), 'defilement', { vitesse: v }));
   assert.strictEqual(duree('normale'), 140);
-  assert.strictEqual(P.formaterSecondes(140), '4,48 s');      // vision : ≈ 4,5 s
+  assert.strictEqual(P.formaterSecondes(140), '8,96 s');      // vision : ≈ 9 s
   assert.strictEqual(duree('lente'), 210);
   assert.strictEqual(duree('rapide'), 70);
 });
@@ -197,20 +197,20 @@ test('déroulé : boucler, garder la dernière image, écran noir ; scénario vi
   assert.ok(vide.images.every(g => P.compte(g) === 0) && vide.longueur === 0);
 });
 
-test('fin du scénario : phrase exacte pour 161 images (5,15 s), selon les 5 choix', () => {
+test('fin du scénario : phrase exacte pour 161 images (10,30 s), selon les 5 choix', () => {
   const sc = fin => scenario([sceneMotif(161, 'apparition')], fin);
-  assert.strictEqual(P.decrireFin(sc('tenir')).texte, '3,04 s restantes : la dernière image reste affichée.');
-  assert.strictEqual(P.decrireFin(sc('noir')).texte, '3,04 s restantes : l\'écran reste noir jusqu\'à la reprise.');
+  assert.strictEqual(P.decrireFin(sc('tenir')).texte, '6,08 s restantes : la dernière image reste affichée.');
+  assert.strictEqual(P.decrireFin(sc('noir')).texte, '6,08 s restantes : l\'écran reste noir jusqu\'à la reprise.');
   const boucle = P.decrireFin(sc('boucler'));
-  assert.ok(boucle.texte.startsWith('Boucler : la 2e lecture sera coupée après 3,04 s.') && boucle.niveau === 'attention' && boucle.proposerAjuster, boucle.texte);
-  assert.strictEqual(P.decrireFin(sc('etirer')).texte, 'Étirer : les scènes de motif sont allongées, 5,15 s → 8,19 s, sans image de remplissage.');
-  assert.strictEqual(P.decrireFin(sc('ajuster')).texte, 'Ajuster pour boucler : 5,15 s → 4,10 s (128 images), rejoué 2 fois sans coupure.');
+  assert.ok(boucle.texte.startsWith('Boucler : la 2e lecture sera coupée après 6,08 s.') && boucle.niveau === 'attention' && boucle.proposerAjuster, boucle.texte);
+  assert.strictEqual(P.decrireFin(sc('etirer')).texte, 'Étirer : les scènes de motif sont allongées, 10,30 s → 16,38 s, sans image de remplissage.');
+  assert.strictEqual(P.decrireFin(sc('ajuster')).texte, 'Ajuster pour boucler : 10,30 s → 8,19 s (128 images), rejoué 2 fois sans coupure.');
   assert.ok(!P.decrireFin(scenario([sceneMotif(128)], 'boucler')).proposerAjuster, '128 divise 256 : pas d\'avertissement');
 });
 
 test('fin « Ajuster pour boucler » vers 256 images : « remplit le cycle », jamais « rejoué 1 fois »', () => {
-  assert.strictEqual(P.decrireFin(scenario([sceneMotif(192, 'apparition')], 'ajuster')).texte, 'Ajuster pour boucler : 6,14 s → 8,19 s (256 images) : remplit le cycle, sans coupure.');
-  assert.strictEqual(P.decrireFin(scenario([sceneMotif(256)], 'ajuster')).texte, 'Le scénario remplit déjà les 8,19 s : rien à ajuster.');
+  assert.strictEqual(P.decrireFin(scenario([sceneMotif(192, 'apparition')], 'ajuster')).texte, 'Ajuster pour boucler : 12,29 s → 16,38 s (256 images) : remplit le cycle, sans coupure.');
+  assert.strictEqual(P.decrireFin(scenario([sceneMotif(256)], 'ajuster')).texte, 'Le scénario remplit déjà les 16,38 s : rien à ajuster.');
   for (const L of [100, 192, 200, 256, 300]) for (const fin of ['ajuster', 'boucler', 'etirer']) {
     const sc = scenario([sceneMotif(L, 'apparition')], fin);
     assert.ok(!/1 fois/.test(P.decrireFin(sc).texte) && !/1 fois/.test(P.decrireBudget(sc).texte), `${L} ${fin} : ${P.decrireFin(sc).texte} / ${P.decrireBudget(sc).texte}`);
@@ -243,14 +243,14 @@ test('déroulé : un scénario trop long est coupé à 256 images et signalé', 
   assert.ok(d.depasse && d.images.length === 256);
 });
 
-test('description des déroulés pour les messages (« 128 images répétées 2 fois (4,10 s) »…)', () => {
+test('description des déroulés pour les messages (« 128 images répétées 2 fois (8,19 s) »…)', () => {
   const decrire = (scenes, fin) => P.decrireDeroule(P.deroulerScenario(scenario(scenes, fin)));
-  assert.strictEqual(P.decrireDeroule(P.deroulerScenario(scenarioCroixReference())), '128 images répétées 2 fois (4,10 s)');
-  assert.strictEqual(decrire([sceneMotif(256)]), '256 images (8,19 s)');
-  assert.strictEqual(decrire([sceneMotif(200)]), '200 images (6,40 s), répétées avec une coupure au bouclage');
-  assert.strictEqual(decrire([sceneMotif(200)], 'tenir'), '200 images (6,40 s), puis la dernière image est tenue');
-  assert.strictEqual(decrire([sceneMotif(200)], 'noir'), '200 images (6,40 s), puis écran noir');
-  assert.strictEqual(decrire([sceneMotif(300)]), '300 images (9,60 s), coupées à 256 (8,19 s)');
+  assert.strictEqual(P.decrireDeroule(P.deroulerScenario(scenarioCroixReference())), '128 images répétées 2 fois (8,19 s)');
+  assert.strictEqual(decrire([sceneMotif(256)]), '256 images (16,38 s)');
+  assert.strictEqual(decrire([sceneMotif(200)]), '200 images (12,80 s), répétées avec une coupure au bouclage');
+  assert.strictEqual(decrire([sceneMotif(200)], 'tenir'), '200 images (12,80 s), puis la dernière image est tenue');
+  assert.strictEqual(decrire([sceneMotif(200)], 'noir'), '200 images (12,80 s), puis écran noir');
+  assert.strictEqual(decrire([sceneMotif(300)]), '300 images (19,20 s), coupées à 256 (16,38 s)');
   assert.strictEqual(decrire([]), 'aucune image (écran noir)');
 });
 
@@ -260,19 +260,19 @@ test('budget : vert jusqu\'à 90 %, orange au-delà, vert « plein » à 256, ro
   assert.strictEqual(P.budget(scenario([sceneMotif(255)])).etat, 'attention');
   assert.strictEqual(P.budget(scenario([sceneMotif(256)])).etat, 'plein');
   assert.strictEqual(P.budget(scenario([sceneMotif(257)])).etat, 'depasse');
-  assert.strictEqual(P.budget(scenario([sceneMotif(163)])).texte, '5,22 s / 8,19 s (163 / 256 images)');
+  assert.strictEqual(P.budget(scenario([sceneMotif(163)])).texte, '10,43 s / 16,38 s (163 / 256 images)');
 });
 
 test('texte du budget selon la fin choisie (161 images) et partie coupée au-delà de 256', () => {
   const sc = fin => scenario([sceneMotif(161, 'apparition')], fin);
-  assert.strictEqual(P.decrireBudget(sc('ajuster')).texte, '4,10 s (128 images) jouées 2 fois = 8,19 s');
-  assert.strictEqual(P.decrireBudget(sc('boucler')).texte, '5,15 s (161 images), puis rejoué, coupé après 3,04 s');
-  assert.strictEqual(P.decrireBudget(sc('tenir')).texte, '5,15 s (161 images), puis 3,04 s de remplissage : dernière image tenue (hachuré)');
-  assert.strictEqual(P.decrireBudget(sc('noir')).texte, '5,15 s (161 images), puis 3,04 s de remplissage : écran noir (hachuré)');
-  assert.strictEqual(P.decrireBudget(sc('etirer')).texte, '5,15 s (161 images) étirées à 8,19 s (256 images) : plein');
-  assert.strictEqual(P.decrireBudget(scenario([sceneMotif(64)])).texte, '2,05 s (64 images) jouées 4 fois = 8,19 s');
+  assert.strictEqual(P.decrireBudget(sc('ajuster')).texte, '8,19 s (128 images) jouées 2 fois = 16,38 s');
+  assert.strictEqual(P.decrireBudget(sc('boucler')).texte, '10,30 s (161 images), puis rejoué, coupé après 6,08 s');
+  assert.strictEqual(P.decrireBudget(sc('tenir')).texte, '10,30 s (161 images), puis 6,08 s de remplissage : dernière image tenue (hachuré)');
+  assert.strictEqual(P.decrireBudget(sc('noir')).texte, '10,30 s (161 images), puis 6,08 s de remplissage : écran noir (hachuré)');
+  assert.strictEqual(P.decrireBudget(sc('etirer')).texte, '10,30 s (161 images) étirées à 16,38 s (256 images) : plein');
+  assert.strictEqual(P.decrireBudget(scenario([sceneMotif(64)])).texte, '4,10 s (64 images) jouées 4 fois = 16,38 s');
   const plein = P.decrireBudget(scenario([sceneMotif(256)]));
-  assert.ok(plein.etat === 'plein' && plein.texte === '8,19 s (256 images) : plein', plein.texte);
+  assert.ok(plein.etat === 'plein' && plein.texte === '16,38 s (256 images) : plein', plein.texte);
   const trop = P.decrireBudget(scenario([sceneMotif(200), sceneMotif(300), sceneMotif(236)], 'tenir'));
   assert.ok(trop.etat === 'depasse' && trop.coupees === 480, `${trop.coupees}`);
   assert.deepStrictEqual(trop.scenesCoupees, [2, 3]);
