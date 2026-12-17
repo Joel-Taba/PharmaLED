@@ -1,0 +1,181 @@
+\chapter{L'application PharmaLED Studio}
+\label{ch:appli}
+
+Ce chapitre décrit l'application qui produit le fichier des mémoires. Il justifie la technologie choisie, présente l'architecture, puis suit le parcours de l'utilisateur : créer un visuel, composer un scénario, exporter le fichier.
+
+\section{Choix technologique}
+
+\annonce Le sujet demande une application simple à installer, et l'exigence ENF4 la veut utilisable hors ligne. Le tableau~\ref{tab:solutions} compare les solutions envisageables.
+
+\begin{table}[H]
+  \caption{Solutions envisageables pour l'application}
+  \label{tab:solutions}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3.6cm}YY@{}}
+    \toprule
+    \tete{Solution} & \tete{Avantages} & \tete{Inconvénients} \\
+    \midrule
+    Programme Python & langage répandu & Python et ses bibliothèques à installer \\
+    Exécutable Windows & double-clic & un seul système ; alertes de sécurité possibles \\
+    Site web en ligne & toujours à jour & dépend d'une connexion et d'un hébergement \\
+    \textbf{Page HTML autonome} & \textbf{rien à installer, tous les systèmes, hors ligne} & accès limité aux fichiers de l'ordinateur \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\retenons La page HTML autonome est la seule solution qui ne demande rien à installer et qui fonctionne sur tous les systèmes. L'application tient dans un unique fichier, \texttt{PharmaLED\_Studio.html}, d'environ 370~Ko, qui s'ouvre d'un double-clic dans un navigateur. Il n'y a ni installation, ni serveur, ni accès à Internet, ni bibliothèque externe.
+
+Un navigateur suffit pour s'en servir. Seule sa réalisation demande d'autres outils : Python assemble les sources en un seul fichier, Node.js exécute les tests automatiques et Git suit les versions.
+
+\section{Architecture de l'application}
+
+\annonce Les sources sont séparées selon leur rôle. Le cœur, \texttt{core.js}, rassemble tous les calculs et n'accède jamais à l'écran. L'interface, \texttt{app.js}, affiche et réagit aux clics. Un petit script Python assemble le tout en un fichier unique. La figure~\ref{fig:architecture_appli} montre cette organisation.
+
+\fig[0.74]{architecture_appli}{Organisation de l'application}{architecture_appli}
+
+Cette séparation répond à l'exigence ENF7. Le cœur, d'environ 2300 lignes, s'exécute et se teste sans navigateur, avec Node.js, et une erreur de calcul est détectée sans ouvrir l'application.
+
+L'utilisateur suit trois étapes : créer, composer, exporter. Les mots propres à l'application, comme \emph{visuel}, \emph{scène} ou \emph{budget}, sont définis dans le glossaire.
+
+\section{Étape 1 : créer un visuel}
+
+\annonce Quelle que soit la source, le résultat est toujours le même : une grille de 16~×~16 cases valant 0 ou 1. Les cinq sources y parviennent différemment. La figure~\ref{fig:creer} montre les trois vues de la page correspondante.
+
+\fig[0.84]{app_creer_vues.png}{Page \og Créer \fg{} : les trois vues de l'analyse d'une image}{creer}
+
+On y voit, de gauche à droite, ce que l'application a compris de l'image, le rendu sur les quatre matrices et l'image réduite à 16~×~16 points.
+
+\subsection{À partir d'une image}
+
+Il s'agit de résumer des milliers de pixels en couleur avec 256 LED, chacune allumée ou éteinte. C'est le cas le plus difficile. L'application procède en quatre temps.
+
+\paragraph{Trouver le fond.} L'application examine la bordure de l'image et en déduit la couleur du fond. Si l'image possède un fond transparent, elle utilise directement cette information.
+
+\paragraph{Isoler l'objet.} Les points assez différents du fond sont attribués à l'objet. Le seuil de décision est calculé par la méthode d'Otsu \cite{otsu}, encadrée par des limites qui tiennent compte du bruit de l'image. Les ombres, plus sombres que le fond mais de même teinte, sont ignorées. Les petites taches sont supprimées et les petits trous bouchés.
+
+\paragraph{Cadrer.} L'objet est centré et mis à l'échelle de l'écran, avec une marge réglable. Plusieurs positions et plusieurs tailles proches sont essayées, et la meilleure est conservée. Un léger décalage suffit souvent à rendre un bord net.
+
+\paragraph{Choisir les LED.} Pour chaque cadrage, l'application cherche la combinaison de LED qui ressemble le plus à l'image, vue avec un léger flou comme le ferait l'œil à distance. Elle part d'une première grille, essaie de changer chaque LED et garde le changement s'il réduit l'écart. Elle recommence jusqu'à ce qu'aucun changement n'améliore le résultat. Ce principe, la \emph{recherche binaire directe}, vient de l'impression, où il sert à représenter des nuances avec des points d'encre \cite{dbs}.
+
+L'écart mesuré donne un pourcentage de ressemblance, affiché sous l'aperçu. La grandeur minimisée est l'erreur quadratique pondérée :
+\begin{equation}
+  E = \frac{\sum_i w_i \,\bigl(L_i - C_i\bigr)^2}{\sum_i w_i} ,
+\end{equation}
+où $C_i$ est la valeur floutée de l'image au point $i$, $L_i$ celle de la grille de LED floutée de la même façon, et $w_i$ un poids plus fort sur les contours. La ressemblance affichée vaut $1 - \sqrt{E}$.
+
+\annonce L'utilisateur garde la main grâce à trois réglages : le rendu, l'épaisseur et la marge. Les autres sont rangés dans un panneau replié, et chacun est accompagné d'une aide qui dit quand s'en servir. La figure~\ref{fig:rendus} compare les quatre rendus proposés.
+
+\fig[0.96]{rendus}{Une même image selon les quatre rendus}{rendus}
+
+\subsection{À partir d'un dessin}
+
+L'onglet Dessin offre une feuille blanche, un crayon, une gomme et des formes simples. On y dessine à main levée. Dès que le crayon se lève, le dessin passe par la même analyse que l'image et devient une grille. Ce choix rend le tracé plus naturel que l'allumage des cases une à une.
+
+\subsection{À partir d'un texte}
+
+Les lettres sont dessinées à l'avance dans trois polices : une petite de 5~×~7 points, une haute de 5~×~14 et une grasse de 10~×~14. L'alphabet, les chiffres, les accents et les symboles usuels sont disponibles. Les lettres sont placées côte à côte, séparées par une colonne vide, et forment une longue bande. \og PHARMACIE \fg{} occupe ainsi 53 colonnes, bien plus que les 16 de l'écran.
+
+Pour faire défiler le texte, l'application déplace une fenêtre de 16 colonnes sur cette bande, d'une colonne à chaque pas. D'autres animations sont proposées : lettre par lettre, machine à écrire, vague, chute, défilement vertical, deux lignes et texte en volume (section~\ref{sec:effets}).
+
+\subsection{Émojis et pictogrammes}
+
+\annonce À cette taille, un motif dessiné pour la grille se lit en général mieux qu'une image réduite. L'application contient donc 16 visages expressifs et 18 pictogrammes (figure~\ref{fig:pictogrammes}), dessinés LED par LED et répartis en quatre catégories : pharmacie, urgences, informations et divers.
+
+\fig[0.66]{pictogrammes}{Les 18 pictogrammes de l'application}{pictogrammes}
+
+Chaque grille est enregistrée sous la forme de 64 caractères hexadécimaux, soit quatre par ligne. La première ligne de la croix s'écrit \texttt{07e0}, c'est-à-dire 0000 0111 1110 0000 : les colonnes 5 à 10 sont allumées. Cette écriture interne se lit de gauche à droite, à l'inverse de l'ordre des bits dans le fichier des EPROM.
+
+\section{Étape 2 : composer le scénario}
+\label{sec:effets}
+
+\subsection{Les effets}
+
+\annonce Un effet reçoit une grille et calcule la suite d'images qui la met en mouvement. L'application en compte 23, classés par famille dans le tableau~\ref{tab:effets}.
+
+\begin{table}[H]
+  \caption{Les effets par famille}
+  \label{tab:effets}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3.6cm}Y@{}}
+    \toprule
+    \tete{Famille} & \tete{Effets} \\
+    \midrule
+    Faire apparaître & apparition, éclosion, balayage, tracé, contour, construction, spirale, dissolution, pluie, rideau, zoom \\
+    Animer sur place & image fixe, clignotement, battement, négatif, rotation, retournement, quarts \\
+    Déplacer & défilement, saut, rassemblement \\
+    Enchaîner ou effacer & disparition, retournement vers un autre visuel \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les effets se choisissent dans une galerie, où chaque carte joue l'effet sur le visuel de l'utilisateur.
+
+\annonce La figure~\ref{fig:effets} montre cinq de ces effets, image par image.
+
+\fig[0.7]{effets}{Cinq effets appliqués à la croix, avec le numéro de l'image dans l'effet}{effets}
+
+Deux effets appellent une explication :
+
+\begin{itemize}
+  \item \textbf{Quarts} allume l'écran quart par quart. Comme chaque quart est une matrice, et donc une EPROM, cet effet rend visible l'organisation du montage ;
+  \item \textbf{Dissolution} allume les LED dans un ordre désordonné. Ce désordre vient d'un générateur pseudo-aléatoire dont le départ est fixe : le même scénario donne toujours le même fichier, à l'octet près.
+\end{itemize}
+
+\subsection{Le texte en volume}
+
+\annonce Le texte peut être posé sur une forme qui tourne : cube, prisme, pavé, cylindre, ou bloc qui pivote sur lui-même. Pour une face inclinée d'un angle $\theta$, la largeur visible est proportionnelle à $\cos\theta$. Sur une grille aussi grossière, une projection ordinaire ferait disparaître certaines barres verticales. Chaque colonne de la face est donc projetée sur la colonne de LED où tombe son milieu, et aucun trait n'est perdu pendant la rotation. La figure~\ref{fig:volumes} montre trois de ces volumes.
+
+\fig[0.7]{volumes}{\og PHARMACIE \fg{} sur des volumes en rotation}{volumes}
+
+\subsection{Le texte superposé à un motif}
+
+Un texte peut défiler par-dessus un motif. Les deux grilles sont alors combinées point par point :
+
+\begin{itemize}
+  \item avec le \textbf{OU}, une LED s'allume si elle appartient au motif ou au texte. Le texte disparaît quand il passe sur une zone déjà allumée ;
+  \item avec la \textbf{découpe}, qui est un OU exclusif, la LED s'éteint là où le texte croise le motif. Le texte se lit en creux dans la croix, et en clair à côté.
+\end{itemize}
+
+\annonce La figure~\ref{fig:calque} compare les deux résultats.
+
+\fig[0.72]{calque}{Superposition d'un texte et de la croix : OU et découpe}{calque}
+
+\subsection{Le budget de 256 images}
+
+Le compteur U4 ne s'arrête jamais et ne compte que jusqu'à 255. Tenir une image coûte donc autant que la changer : garder la croix fixe pendant deux secondes demande d'écrire environ 31 fois la même grille.
+
+Une barre, toujours visible, montre les 256 images et la part de chaque scène. Quand le scénario est trop long, la partie coupée apparaît en rouge et un bouton propose de raccourcir les scènes en gardant leurs proportions. Quand il est trop court, l'utilisateur choisit la suite : rejouer depuis le début, garder la dernière image, laisser l'écran noir, étirer les scènes, ou ajuster leur durée pour que la boucle tombe juste.
+
+\annonce La figure~\ref{fig:scenario} montre la page correspondante.
+
+\fig[0.74]{app_scenario.png}{Page \og Scénario \fg{} : liste des scènes et aperçu}{scenario}
+
+L'aperçu y joue l'animation avec la cadence du montage, 64~ms par image.
+
+Quinze scénarios d'exemple sont fournis et peuvent être modifiés ; ils sont listés en annexe~\ref{an:exemples}.
+
+\section{Étape 3 : exporter}
+
+\subsection{Écrire et contrôler le fichier}
+
+\annonce La page d'export résume le scénario et propose le téléchargement. Avant de le livrer, l'application relit le fichier comme le fait le circuit : pour chaque image, elle parcourt les quatre zones et les huit lignes, et reconstitue la grille. Si l'une des 256 images diffère de celle du scénario, l'export est bloqué. La figure~\ref{fig:export} montre cette page.
+
+\fig[0.64]{app_export.png}{Page \og Exporter \fg{} : téléchargement et contrôle du fichier}{export}
+
+\retenons Ce contrôle prouve que le fichier contient bien ce que l'utilisateur a composé. Il ne prouve pas que le circuit l'affiche correctement, car l'écriture et la relecture utilisent la même convention : si elle est fausse, les deux se trompent de la même façon. Seul un essai dans Proteus peut le prouver, et c'est l'objet du chapitre~\ref{ch:resultats}.
+
+\subsection{Envoyer vers Proteus}
+
+Le fichier doit garder son nom exact et rejoindre un dossier précis. Avec Edge ou Chrome, l'application peut l'y écrire directement : l'utilisateur choisit le dossier une seule fois. Cette fonction repose sur une interface des navigateurs, \emph{File System Access}, que Firefox ne propose pas \cite{fsaccess}. Dans ce cas, le téléchargement classique reste disponible.
+
+\subsection{Le panneau \og Comment ça marche \fg}
+\label{sec:comment}
+
+\annonce La page d'export contient aussi un panneau explicatif. Il rappelle la chaîne du montage et la formule d'adresse, puis affiche une image relue dans le fichier. Un clic sur une LED donne tout son chemin : matrice, EPROM, zone, ligne, image, adresse, octet et bit. Ce panneau permet de vérifier à la main n'importe quel exemple du chapitre~\ref{ch:fichier}. La figure~\ref{fig:comment} en donne un exemple.
+
+\fig[0.78]{app_comment_vues.png}{Panneau \og Comment ça marche \fg{} : chemin d'une LED de l'image 14}{comment}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+L'application couvre le trajet complet, d'une photo ou d'un mot jusqu'au fichier des mémoires. Elle respecte la contrainte d'installation du sujet, et la barre de budget rend visible la limite du circuit. Le chapitre suivant vérifie que l'ensemble fonctionne.

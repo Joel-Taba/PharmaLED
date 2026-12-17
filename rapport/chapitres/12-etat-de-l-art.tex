@@ -1,0 +1,127 @@
+\chapter{État de l'art}
+\label{ch:etat}
+
+Ce chapitre regarde ce qui existe déjà. Il présente les croix de pharmacie actuelles, puis les principales façons de commander une matrice à LED, en disant à chaque fois ce que nous en gardons. Il décrit ensuite trois réalisations proches de la nôtre et les confronte au besoin. C'est de là que se dégage la place de ce travail.
+
+\section{Les croix de pharmacie}
+
+\subsection{Du symbole à l'enseigne lumineuse}
+
+La croix est d'abord rouge. En 1913, la législation française interdit l'usage commercial de la croix rouge sur fond blanc, emblème protégé par les conventions de Genève. Les pharmaciens se tournent alors progressivement vers la croix verte, dont l'adoption officielle en France ne date que de 1984. L'origine de la couleur reste incertaine : on l'attribue à l'origine végétale de nombreux médicaments, ou au revers vert de l'uniforme des pharmaciens militaires \cite{icrc}.
+
+\subsection{Les enseignes actuelles}
+
+Les enseignes vendues aujourd'hui sont des écrans à LED en forme de croix. Les fabricants proposent des modèles monochromes verts ou en couleur, à simple ou double face. À titre d'exemple, un modèle double face d'un mètre de côté est annoncé avec 2560 LED \cite{hellopro}. Ces croix affichent des animations, un texte, l'heure, la date ou la température, et leur contenu se prépare sur un ordinateur à l'aide d'un logiciel fourni \cite{quotidien}.
+
+\retenons Un feu de pharmacie réunit toujours deux éléments : un afficheur, et un outil qui prépare ce qu'il montre. Nous gardons ce couple. L'heure et la température supposent en revanche un calcul pendant le fonctionnement, donc un processeur. Elles sont hors de portée d'un montage qui ne fait que relire une mémoire, et nous les écartons.
+
+\section{Les façons de commander une matrice à LED}
+
+\annonce Quelle que soit la technique, le problème est le même : balayer les lignes, fournir les bonnes colonnes au bon moment et changer d'image à un rythme donné. Les solutions se distinguent par l'endroit où se fait ce travail (figure~\ref{fig:architectures}).
+
+\fig[0.84]{architectures}{Quatre façons de commander une matrice à LED}{architectures}
+
+\subsection{Le microcontrôleur et les registres à décalage}
+
+Le microcontrôleur garde les images dans sa mémoire et exécute une boucle : il envoie en série les colonnes d'une ligne dans des registres à décalage comme le 74HC595, active la ligne, attend, puis passe à la suivante. Le fabricant de ce circuit cite d'ailleurs les afficheurs à LED parmi ses applications \cite{ti595}.
+
+Cette solution économise les broches et reste souple. Changer d'animation revient à changer de programme, et l'on peut ajouter un capteur, une horloge ou une liaison sans fil. En contrepartie, le rythme du balayage dépend du programme : une interruption trop longue se voit à l'écran.
+
+\subsection{Les circuits spécialisés et programmables}
+
+Des circuits intégrés prennent en charge tout le balayage. Le MAX7219 commande une matrice 8~×~8 : il contient une mémoire de 64 bits, le balayage et la régulation du courant, et se pilote par une liaison série. Sa fréquence de balayage typique est de 800~Hz avec huit lignes \cite{max7219}. Cette solution est la plus simple à câbler, mais elle enferme le multiplexage dans une puce.
+
+Pour de grands panneaux en couleur, un FPGA lit la mémoire et module la lumière avec des circuits qui fonctionnent en parallèle. Un projet ouvert commande ainsi des panneaux de 64~×~32 points \cite{hub75}. C'est la solution la plus puissante, et aussi la plus lourde à développer.
+
+\subsection{Les compteurs et les mémoires}
+
+La dernière famille n'utilise aucun processeur. Les images sont écrites à l'avance dans une mémoire morte, et des compteurs en parcourent les adresses. Le rythme est fixé par l'horloge et ne dépend d'aucun programme. Le contenu, lui, est figé : le circuit répète toujours la même séquence.
+
+\subsection{Comparaison des quatre approches}
+
+\annonce Le tableau~\ref{tab:comparaison} compare ces approches, de façon qualitative et pour un écran de petite taille.
+
+\begin{table}[H]
+  \caption{Comparaison des façons de commander une matrice à LED}
+  \label{tab:comparaison}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3cm}YYYY@{}}
+    \toprule
+    \tete{Critère} & \tete{Microcontrôleur et 74HC595} & \tete{Pilote spécialisé} & \tete{FPGA} & \tete{Compteurs et mémoire} \\
+    \midrule
+    Programme à écrire & oui & oui, court & description matérielle & aucun \\
+    Précision du rythme & dépend du programme & assurée par le pilote & excellente & excellente \\
+    Nuances de lumière & possibles & luminosité globale & oui & non \\
+    Contenu calculé en direct & oui & oui & oui & non \\
+    Changer d'animation & programme ou données & programme ou données & données & fichier de la mémoire \\
+    Balayage visible dans le schéma & en partie & non & non & oui \\
+    Conforme au sujet & non & non & non & \textbf{oui} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\retenons Le sujet impose des compteurs et des mémoires, et c'est donc la dernière famille que nous suivons. Ce ne serait pas le choix d'un produit commercial. Elle a pourtant une qualité que les autres n'ont pas : rien n'y est caché dans un programme, et chaque LED allumée se retrouve sous la forme d'un bit, à une adresse que l'on sait calculer.
+
+\section{Les réalisations comparables}
+
+Trois réalisations affichent un contenu sur des matrices à LED avec des compteurs et une EPROM, sans processeur. Nous les décrivons d'abord telles que leurs auteurs les présentent, puis nous les confrontons au besoin.
+
+\subsection{Un journal défilant à EPROM}
+
+T.~Surtell décrit un journal lumineux de 60 colonnes sur 7 lignes, formé de douze modules de 5~×~7 LED \cite{surtell}. Le texte est rangé dans une EPROM 2764, à raison d'un octet par colonne de LED. Le système n'utilise qu'une horloge, que chaque bloc divise à son tour. Un compteur 4040 fournit l'adresse de départ, qui avance à chaque balayage et produit le défilement.
+
+Un programme en BASIC convertit le message en une liste d'octets, à transférer ensuite vers un programmateur d'EPROM. L'auteur reconnaît qu'un microcontrôleur serait une meilleure solution. Il signale aussi un manque de luminosité.
+
+\subsection{Une matrice animée sans microcontrôleur}
+
+M.~Szczys présente une matrice de 8~×~8 LED animée par une EPROM 27C256, des compteurs et une horloge de 32~kHz \cite{hackaday}. La mémoire contient 32~Ko, soit jusqu'à 4096 images. Les lignes et les colonnes passent par des étages de puissance, un circuit ULN et des transistors, car les LED sont réelles. L'article ne dit pas comment le contenu de la mémoire est préparé.
+
+\subsection{Un feu de pharmacie d'une promotion précédente}
+
+Un groupe d'une promotion précédente de l'ENSPY réalise un feu de pharmacie de 16~×~16 LED simulé sous Proteus, avec un compteur 74HC4040, un décodeur 74HC138 et quatre EPROM 27C64 \cite{ancien}. L'application associée permet de dessiner des images, de les enchaîner, de visualiser l'animation et d'exporter quatre fichiers binaires, un par mémoire.
+
+\subsection{Limites au regard du besoin}
+
+Aucune de ces réalisations ne couvre entièrement le besoin. Trois limites les en séparent.
+
+\textbf{La préparation du contenu est peu outillée.} La première traite du texte, la deuxième ne décrit aucun outil, la troisième part d'un dessin fait image par image. Aucune ne dit savoir partir d'une photographie, ni proposer des effets tout prêts. Or une animation de 256 images ne se dessine pas raisonnablement une image à la fois.
+
+\textbf{Le fichier n'est pas contrôlé.} Aucune des trois descriptions ne mentionne de relecture du fichier produit. Une erreur de rangement ne se découvre alors qu'à l'écran.
+
+\textbf{Le chargement multiplie les fichiers.} Avec quatre mémoires et quatre fichiers, il faut associer chaque fichier à la bonne puce, et recommencer à chaque nouvelle animation.
+
+\section{Positionnement du présent travail}
+
+\annonce Le principe du sujet est confirmé : des compteurs et une EPROM suffisent à animer un écran, et nous le gardons. La difficulté se trouve moins dans le circuit que dans le contenu de la mémoire, et l'application mérite autant de soin que le montage. Le tableau~\ref{tab:positionnement} situe ce travail par rapport aux réalisations examinées.
+
+\begin{table}[H]
+  \caption{Positionnement au regard des réalisations examinées}
+  \label{tab:positionnement}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{5cm}YYYY@{}}
+    \toprule
+    \tete{Critère} & \cite{surtell} & \cite{hackaday} & \cite{ancien} & \tete{Ce travail} \\
+    \midrule
+    Sans processeur & oui & oui & oui & \textbf{oui} \\
+    Taille de l'écran & 60~×~7 & 8~×~8 & 16~×~16 & \textbf{16~×~16} \\
+    Contenu affiché & texte défilant & animation & animation & \textbf{animation et texte} \\
+    Fichiers à charger & 1 & 1 & 4 & \textbf{1} \\
+    Image importée & non précisé & non précisé & non précisé & \textbf{oui} \\
+    Effets prêts à l'emploi & défilement & non précisé & non précisé & \textbf{oui} \\
+    Fichier relu avant livraison & non précisé & non précisé & non précisé & \textbf{oui} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+La mention \og non précisé \fg{} indique une information absente de la description publiée. Elle ne signifie pas que la fonction n'existe pas.
+
+Deux apports le distinguent. Ils répondent aux limites relevées :
+\begin{itemize}
+  \item un \textbf{fichier unique} sert aux quatre mémoires, et chacune n'en lit que sa part grâce à deux broches câblées à des niveaux fixes ;
+  \item une \textbf{application complète} accepte une image, un dessin, un texte ou un pictogramme, propose des effets, montre l'animation à la vitesse du montage et relit le fichier avant de le livrer.
+\end{itemize}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Les enseignes du commerce et les montages à microcontrôleur confient le balayage à un processeur ou à un circuit spécialisé. Le sujet écarte ces solutions et demande de revenir aux briques de base. Les réalisations qui suivent cette voie montrent qu'elle est praticable, et que la préparation du contenu en est le point faible. Le chapitre suivant traduit ce constat en exigences.

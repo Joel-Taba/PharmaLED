@@ -1,0 +1,159 @@
+\chapter{Analyse des besoins}
+\label{ch:besoins}
+
+Ce chapitre analyse le besoin. Il part des demandes du sujet, dit qui se sert du système et pour quoi faire, énonce les exigences que le montage et l'application doivent satisfaire, et fixe les critères qui servent à évaluer le résultat au chapitre~\ref{ch:resultats}.
+
+\section{Le cahier des charges}
+
+\subsection{Les demandes du sujet}
+
+\annonce Le tableau~\ref{tab:sujet} regroupe les demandes de l'énoncé \cite{cours} et ce que chacune implique pour la conception.
+
+\begin{table}[H]
+  \caption{Demandes du sujet et conséquences pour la conception}
+  \label{tab:sujet}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{0.9cm}YY@{}}
+    \toprule
+    \tete{Réf.} & \tete{Demande} & \tete{Conséquence} \\
+    \midrule
+    S1 & utiliser des matrices à LED, des mémoires et des compteurs & logique câblée, sans microcontrôleur \\
+    S2 & le compteur désigne la case de la mémoire à lire & les sorties des compteurs sont reliées aux broches d'adresse \\
+    S3 & les données de la mémoire vont vers les matrices & les broches de données commandent directement les colonnes \\
+    S4 & quatre matrices de 8~×~8 & écran de 16~×~16, soit 256 LED \\
+    S5 & une seule horloge & tous les rythmes sont obtenus en divisant le même signal \\
+    S6 & une image dynamique & plusieurs images en mémoire, parcourues dans l'ordre \\
+    S7 & une application définit les séquences d'images à partir d'un symbole dessiné & outil de dessin et d'animation \\
+    S8 & l'application génère un fichier binaire chargé dans la mémoire & format de fichier calqué sur le câblage \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Les contraintes de réalisation}
+
+Trois contraintes s'ajoutent à ces demandes. Le montage est simulé sous Proteus, et chaque composant doit y posséder un modèle de simulation. L'application s'installe facilement sur la machine de l'enseignant. Le circuit validé, enfin, n'est plus modifié, pour que les essais déjà réalisés restent valables.
+
+\section{Les acteurs et les cas d'utilisation}
+
+\subsection{Les acteurs}
+
+Un acteur est extérieur au système. L'application en compte deux.
+
+\textbf{L'utilisateur} est l'acteur principal. Il prépare une animation, la visualise et l'exporte. Il peut s'agir de l'enseignant, d'un membre du groupe ou de toute personne qui veut changer le contenu de l'écran. Aucune connaissance du circuit n'est attendue de lui.
+
+\textbf{Le montage Proteus} est l'acteur secondaire. Il reçoit le fichier binaire et le lit au démarrage de la simulation. Il ne renvoie aucune information à l'application.
+
+\subsection{Le diagramme de cas d'utilisation}
+
+\annonce La figure~\ref{fig:cas_utilisation} présente, en notation UML, les services rendus par l'application.
+
+\fig[0.66]{cas_utilisation}{Diagramme de cas d'utilisation de l'application}{cas_utilisation}
+
+Le contrôle du fichier est inclus dans l'export : il a lieu à chaque fois, sans que l'utilisateur le demande. L'ajustement au budget et le suivi d'une LED sont facultatifs.
+
+\subsection{La description des cas principaux}
+
+\annonce Trois cas forment le parcours de l'utilisateur : créer un visuel, composer un scénario, puis exporter le fichier. Le tableau~\ref{tab:cas} décrit leur déroulement.
+
+\begin{table}[H]
+  \caption{Les trois cas d'utilisation principaux}
+  \label{tab:cas}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{2.1cm}YY@{}}
+    \toprule
+    \tete{Cas} & \tete{Scénario nominal} & \tete{Scénarios alternatifs} \\
+    \midrule
+    Créer un visuel & l'utilisateur choisit une source : image, dessin, texte, émoji ou pictogramme. Le système calcule la grille et la montre. L'utilisateur choisit un effet, puis ajoute le visuel au scénario. & le résultat ne convient pas : l'utilisateur règle le rendu, l'épaisseur ou la marge. L'ajout dépasse les 256 images : le système propose de raccourcir les scènes, de remplacer le scénario ou d'annuler. \\
+    \midrule
+    Composer un scénario & l'utilisateur ordonne les scènes, règle leurs effets et leurs durées. Le système met à jour la barre de budget et l'aperçu, joué à la vitesse du montage. & le scénario est trop court : l'utilisateur choisit ce qui suit la dernière scène. Il est trop long : le système montre la partie coupée et propose de l'ajuster. \\
+    \midrule
+    Exporter le fichier & l'utilisateur demande le fichier. Le système l'écrit, le relit, compare les 256 images à celles du scénario, puis le livre. & une image relue diffère : l'export est bloqué. Le navigateur sait écrire dans un dossier : le système y dépose directement le fichier. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Le déroulement d'un export}
+
+\annonce La figure~\ref{fig:sequence_export} montre l'ordre des échanges pendant un export.
+
+\fig[0.64]{sequence_export}{Diagramme de séquence de l'export}{sequence_export}
+
+Le point important est la place du contrôle : il précède la livraison. Un fichier incohérent ne quitte donc pas l'application.
+
+\section{Les exigences fonctionnelles}
+
+\annonce Le tableau~\ref{tab:fonctionnels} énonce ce que le système doit permettre, d'abord pour le montage (EF1 à EF3), puis pour l'application.
+
+\begin{table}[H]
+  \caption{Exigences fonctionnelles}
+  \label{tab:fonctionnels}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{1.1cm}YP{3cm}@{}}
+    \toprule
+    \tete{Réf.} & \tete{Le système doit permettre} & \tete{Origine} \\
+    \midrule
+    EF1 & d'afficher une image de 16~×~16 LED, complète et stable & S1, S3, S4 \\
+    EF2 & d'enchaîner les images d'une animation, puis de recommencer & S2, S5, S6 \\
+    EF3 & de lire l'animation dans des mémoires chargées d'un fichier binaire & S1, S8 \\
+    \midrule
+    EF4 & de créer un motif de 16~×~16 points en le dessinant & S7 \\
+    EF5 & de partir d'une image, d'un texte ou d'un pictogramme & au-delà du sujet \\
+    EF6 & de composer une séquence, avec des effets et des durées & S6, S7 \\
+    EF7 & de visualiser l'animation à la vitesse réelle du montage & S7 \\
+    EF8 & de générer le fichier binaire destiné aux mémoires & S8 \\
+    EF9 & d'enregistrer un travail et de le reprendre plus tard & au-delà du sujet \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Les exigences non fonctionnelles}
+
+\annonce Le tableau~\ref{tab:nonfonctionnels} précise les qualités attendues et la raison de chacune.
+
+\begin{table}[H]
+  \caption{Exigences non fonctionnelles}
+  \label{tab:nonfonctionnels}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{1.2cm}YY@{}}
+    \toprule
+    \tete{Réf.} & \tete{Exigence} & \tete{Justification} \\
+    \midrule
+    ENF1 & la ligne allumée et les colonnes appartiennent toujours à la même image & un décalage déforme le motif \\
+    ENF2 & l'écran complet est rafraîchi plus de 60 fois par seconde & en dessous, l'œil peut percevoir un scintillement \cite{broadcom} \\
+    ENF3 & le montage emploie le moins de composants possible & un câblage court se vérifie plus facilement \\
+    ENF4 & l'application fonctionne sans installation ni accès à Internet & elle doit s'ouvrir sur la machine de l'enseignant \\
+    ENF5 & le fichier est contrôlé avant d'être livré & Proteus ne signale pas une erreur de rangement \\
+    ENF6 & un utilisateur qui ne connaît pas le circuit produit une animation & la règle d'adressage reste interne à l'application \\
+    ENF7 & les calculs sont séparés de l'interface et couverts par des tests & une modification ne doit pas altérer le fichier sans que cela se voie \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Les critères d'évaluation}
+
+\annonce Chaque critère prend la forme d'une question à laquelle on répond par oui ou par non, et précise la preuve attendue. Un critère n'est rempli que si cette preuve existe. Le tableau~\ref{tab:criteres} énumère les huit critères.
+
+\begin{table}[H]
+  \caption{Critères d'évaluation}
+  \label{tab:criteres}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{0.7cm}YP{2.7cm}P{3.7cm}@{}}
+    \toprule
+    \tete{Réf.} & \tete{Question} & \tete{Exigence} & \tete{Preuve attendue} \\
+    \midrule
+    C1 & Une image de 16~×~16 s'affiche-t-elle correctement ? & EF1, ENF1 & essai d'orientation \\
+    C2 & L'animation suit-elle l'ordre et le rythme prévus ? & EF2 & essai du compteur \\
+    C3 & Une seule horloge suffit-elle ? & EF2, ENF3 & examen du schéma \\
+    C4 & L'écran est-il redessiné plus de 60 fois par seconde ? & ENF2 & calcul de la cadence \\
+    C5 & Peut-on créer un motif et l'animer ? & EF4 à EF7 & usage de l'application \\
+    C6 & Le montage lit-il correctement le fichier produit ? & EF3, EF8 & essai de la croix \\
+    C7 & Le fichier est-il conforme à la composition ? & EF9, ENF5, ENF7 & relecture et tests \\
+    C8 & L'application s'utilise-t-elle sans installation ni connaissance du circuit ? & ENF4, ENF6 & ouverture hors ligne, parcours en trois étapes \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Le besoin se résume à deux réalisations liées par un fichier : un montage qui le lit et une application qui l'écrit. Les exigences disent ce que chacune doit faire, et les huit critères disent comment le vérifier. Le chapitre suivant conçoit le circuit.

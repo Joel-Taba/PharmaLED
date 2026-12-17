@@ -1,0 +1,20 @@
+\chapitresansnumero{Conclusion générale}
+
+Un feu de pharmacie est un écran, et un écran demande de commander beaucoup de LED avec peu de fils, au bon rythme, à partir d'un contenu rangé à l'avance. Ce travail visait à le faire sans processeur, avec des compteurs, des mémoires et une seule horloge, et à fournir l'outil qui prépare le contenu de ces mémoires.
+
+Le système conçu répond à cette demande en simulation. Le montage affiche une animation de 256 images sur 16~×~16 LED, redessinée 125 fois par seconde. L'application transforme une image, un dessin, un texte ou un pictogramme en fichier binaire, le contrôle et le livre. Le lien entre les deux tient en une formule, $\text{adresse} = \text{zone} \times 2048 + \text{image} \times 8 + \text{ligne}$, qui donne à chaque LED de chaque image un bit et un seul. Le calcul n'a pas disparu : il est déplacé dans l'application, qui l'effectue une fois, avant le fonctionnement.
+
+Afin de répondre à la question posée, la démarche suit ces étapes clés :
+\begin{itemize}
+  \item la traduction du sujet en exigences et en critères vérifiables ;
+  \item la conception d'un montage de onze composants, dont deux compteurs binaires en cascade et quatre EPROM lues en parallèle ;
+  \item le relevé du câblage, dont se déduit la règle de rangement des octets ;
+  \item le développement itératif d'une application autonome, accompagnée de 237 tests automatiques ;
+  \item la validation dans Proteus par trois fichiers d'essai, qui portent sur l'orientation, la cadence et la chaîne complète.
+\end{itemize}
+
+Deux apports distinguent ce travail des réalisations examinées. Un seul fichier sert aux quatre mémoires, chacune n'en lisant que sa part grâce à deux broches câblées à des niveaux fixes. L'application couvre toute la préparation du contenu, de l'image importée jusqu'au fichier relu. Au-delà du résultat, ce projet relie des notions souvent vues séparément : la lecture d'une fiche technique, le raisonnement en signaux et en adresses, et la conception d'un essai capable de révéler une erreur.
+
+Les limites sont énoncées au chapitre~\ref{ch:resultats} : deux niveaux par LED, une animation de 16,38~s au plus, aucune interaction, et une validation faite en simulation seulement.
+
+Les perspectives visent à lever ces limites. La première est la réalisation d'une carte, avec ses étages de puissance et son circuit imprimé. Des mémoires de plus grande capacité allongeraient l'animation, et des interrupteurs permettraient d'en choisir une parmi plusieurs. Une version à microcontrôleur ouvrirait enfin la voie à l'affichage de l'heure et à la commande par capteur, et permettrait de mesurer ce que chaque approche apporte.

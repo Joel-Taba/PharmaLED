@@ -1,0 +1,56 @@
+\chapitresansnumero{Introduction générale}
+
+La pharmacie est souvent le premier lieu où l'on se rend pour se soigner, et il faut la trouver vite, y compris la nuit et dans un quartier que l'on ne connaît pas. La croix lumineuse placée au-dessus de la porte répond à ce besoin. C'est un signe que l'on reconnaît de loin, sans lire et quelle que soit la langue.
+
+Ce signe a évolué avec les techniques. La croix est d'abord rouge. En France, une loi de 1913 réserve cette couleur au mouvement humanitaire, et les pharmacies adoptent peu à peu le vert \cite{icrc}. L'enseigne est aujourd'hui un écran. Un modèle du commerce d'un mètre de côté réunit 2560 LED \cite{hellopro}, et ces croix affichent des animations, un texte, l'heure ou la température, préparés sur un ordinateur \cite{quotidien}.
+
+Un tel écran pose un problème d'électronique numérique. Il faut commander un grand nombre de LED avec peu de fils, changer d'image au bon rythme et conserver l'animation dans une mémoire. La plupart des réalisations confient ce travail à un processeur. Il est pourtant possible de s'en passer : des compteurs savent parcourir une mémoire, et une mémoire sait contenir des images. Le système obtenu est plus modeste, mais chacun de ses mécanismes est visible.
+
+C'est cette voie que retient le projet du cours de systèmes temps réel et embarqués de l'École nationale supérieure polytechnique de Yaoundé. Il demande de réaliser un feu de pharmacie \og à partir des matrices à LED, des mémoires et des compteurs \fg{}, avec quatre matrices de 8~×~8 et une seule horloge, et de développer une application qui génère le fichier binaire chargé dans la mémoire \cite{cours}. Le présent rapport décrit cette réalisation.
+
+\section*{Problématique}
+
+Un écran de 16~×~16 points compte 256 LED. Les relier une à une demanderait autant de fils, ce qu'aucun des circuits étudiés ne peut fournir. Les LED doivent donc partager leurs connexions, et ce partage interdit de les allumer toutes en même temps. L'écran s'affiche par morceaux, assez vite pour que l'œil ne le voie pas.
+
+Le rythme est une deuxième difficulté. Deux mouvements se superposent : celui des lignes, rapide, et celui des images, lent. Or le montage ne dispose que d'une horloge. Si ces deux mouvements se décalent, les colonnes d'une ligne s'affichent sur une autre, et l'image se déforme.
+
+La troisième difficulté est le contenu de la mémoire. Aucun programme ne calcule d'image pendant le fonctionnement : tout doit être écrit à l'avance, à raison d'un bit par LED et par image. Une animation complète représente 8192 octets. Les saisir à la main n'est pas envisageable, et chaque octet doit en outre se trouver à une adresse précise, imposée par le câblage.
+
+Enfin, une erreur ne se signale pas. Un fichier mal rangé se charge sans message, et l'écran affiche simplement autre chose que prévu. Sur un motif symétrique comme une croix, une matrice montée à l'envers peut même passer inaperçue. Il faut donc un moyen de prouver que l'image affichée est bien l'image voulue.
+
+De là découle la question à laquelle répond ce rapport.
+
+\question{Comment afficher une animation de 16~×~16 points avec des compteurs, des mémoires et une seule horloge, et comment produire, à partir d'un simple dessin, le contenu exact de ces mémoires ?}
+
+\section*{Objectifs}
+
+L'objectif principal de ce travail est de concevoir et de valider en simulation un feu de pharmacie animé, en logique câblée, accompagné de l'application qui prépare ses animations.
+
+Pour atteindre cet objectif, le travail s'articule autour des axes suivants :
+\begin{itemize}
+  \item concevoir un montage sans processeur qui respecte les contraintes du sujet, et justifier chacun de ses composants ;
+  \item définir une règle de rangement des octets qui découle directement du câblage ;
+  \item développer une application sans installation, qui permet de dessiner, d'animer, de visualiser et d'exporter ;
+  \item contrôler le fichier produit avant de le livrer ;
+  \item éprouver l'ensemble dans Proteus avec des fichiers d'essai, chacun conçu pour révéler une erreur précise.
+\end{itemize}
+
+\section*{Méthodologie}
+
+Pour ce projet, nous combinons conception de circuits numériques, simulation et développement logiciel. Nous partons des exigences du sujet, traduites en critères vérifiables, puis nous choisissons les composants à partir de leurs fiches techniques. Le montage est construit et simulé sous Proteus. Son câblage fixe la règle de rangement des octets, et c'est l'application qui s'adapte au circuit, jamais l'inverse.
+
+L'application est développée par itérations. Chaque version est exécutable et s'accompagne de tests automatiques, qui contrôlent le contenu du fichier produit. Ces tests ne suffisent pas à prouver que le circuit affiche la bonne image. La validation finale se fait donc dans Proteus, avec trois fichiers d'essai : l'un porte sur l'orientation des matrices, l'autre sur la cadence, le dernier sur la chaîne complète.
+
+\section*{Organisation du rapport}
+
+La suite de ce rapport est structurée en sept chapitres et une conclusion générale. Leur disposition est la suivante :
+
+\begin{description}[style=unboxed,leftmargin=1.4em,itemsep=0.45em]
+  \entreeplan{ch:generalites}{Généralités}{Ce chapitre pose les notions nécessaires à la lecture du rapport : bascules, registres, compteurs, mémoires mortes, décodeurs, matrices à LED et image numérique.}
+  \entreeplan{ch:etat}{État de l'art}{Ce chapitre examine les enseignes actuelles, les façons de commander une matrice à LED et trois réalisations comparables. Il se termine par le positionnement de notre travail.}
+  \entreeplan{ch:besoins}{Analyse des besoins}{Cette partie expose le cahier des charges, les acteurs, les cas d'utilisation, les exigences et les critères qui servent à évaluer le résultat.}
+  \entreeplan{ch:circuit}{Conception du circuit}{Ce chapitre décrit le montage, justifie ses composants, établit sa cadence et suit une impulsion de l'horloge jusqu'aux LED.}
+  \entreeplan{ch:fichier}{Le fichier binaire}{Ce chapitre établit la règle qui relie chaque LED de chaque image à un bit du fichier.}
+  \entreeplan{ch:appli}{L'application PharmaLED Studio}{Ce chapitre décrit le choix technologique, l'architecture et les trois étapes du parcours : créer, composer, exporter.}
+  \entreeplan{ch:resultats}{Tests, résultats et discussion}{Ce chapitre présente les essais et les animations obtenues. Une discussion dit si le système répond à la question posée, puis nomme ses limites.}
+\end{description}

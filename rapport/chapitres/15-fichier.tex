@@ -1,0 +1,132 @@
+\chapter{Le fichier binaire}
+\label{ch:fichier}
+
+Le fichier \fichierbin{} est le seul lien entre l'application et le circuit. L'une l'écrit, l'autre le lit, et les deux doivent s'accorder sur la place de chaque bit. Ce chapitre établit cette convention à partir du câblage, l'applique à deux exemples, puis donne l'algorithme qui écrit le fichier et la façon de le charger dans Proteus.
+
+\section{Structure du fichier}
+
+Le fichier compte 8192 octets, la capacité exacte d'une 27C64. Il ne contient que les données de l'animation : pas d'en-tête, pas de date, pas de nom. Le premier octet du fichier est celui que la mémoire range à l'adresse 0, le deuxième à l'adresse 1, et ainsi de suite.
+
+\annonce Sa taille se retrouve par le calcul : 4 matrices $\times$ 256 images $\times$ 8 lignes = 8192 octets. Il est organisé en trois niveaux emboîtés (figure~\ref{fig:fichier}) : quatre zones de 2048 octets, une par matrice ; dans chaque zone, 256 images de 8 octets ; dans chaque image, un octet par ligne.
+
+\fig[0.68]{fichier}{Organisation du fichier : zones, images et lignes}{fichier}
+
+\section{La formule d'adresse}
+
+\subsection{Du câblage au calcul}
+
+Les treize broches d'adresse d'une EPROM se répartissent en trois groupes : deux broches fixes donnent la zone, huit viennent de U4 et donnent l'image, trois viennent de U1 et donnent la ligne. Lire ces treize bits comme un seul nombre binaire revient à écrire :
+
+\begin{equation}
+  \boxed{\;\text{adresse} = \text{zone} \times 2048 + \text{image} \times 8 + \text{ligne}\;}
+  \label{eq:adresse}
+\end{equation}
+\annonce avec une zone de 0 à 3, une image de 0 à 255 et une ligne de 0 à 7. Les coefficients sont les poids des bits : la ligne occupe les bits 0 à 2, donc l'image commence au bit 3, de poids $2^3 = 8$, et la zone au bit 11, de poids $2^{11} = 2048$. La figure~\ref{fig:adresse} le montre sur un exemple.
+
+\fig[0.78]{adresse}{Découpage des treize bits d'une adresse : zone 1, image 14, ligne 6}{adresse}
+
+\retenons La formule~\eqref{eq:adresse} n'est pas un choix de l'application : c'est le câblage des broches d'adresse, écrit sous forme de calcul.
+
+\subsection{La part lue par chaque mémoire}
+
+Les quatre EPROM contiennent le même fichier et reçoivent les mêmes numéros de ligne et d'image. Pourtant, chacune affiche un quart différent de l'écran. La différence vient de A12 et A11, qui ajoutent $4096 \times \text{A12} + 2048 \times \text{A11}$ à l'adresse. Câblées à des niveaux fixes, elles enferment chaque puce dans une plage de 2048 adresses : U2 ne peut lire que les octets 2048 à 4095.
+
+\section{De la grille à l'octet}
+
+\subsection{Le rangement des bits}
+
+Un octet décrit les huit LED d'une ligne d'une matrice. Le bit D0 correspond à la colonne 1, la plus à gauche, et D7 à la colonne 8. Un bit à 1 allume la LED.
+
+Un octet s'écrit avec D7 à gauche et D0 à droite, alors que D0 commande la LED de gauche. Le dessin apparaît donc \textbf{inversé} dans l'écriture binaire, ce qui n'est pas une erreur.
+
+\subsection{Exemple : la première ligne de la croix}
+
+Sur la croix pleine, la ligne 0 de l'écran allume les colonnes 5 à 10. Elle est à cheval sur deux matrices.
+
+\textbf{En haut à gauche} (zone 0) : les colonnes 5, 6 et 7 de l'écran sont les colonnes 6, 7 et 8 de la matrice, donc les bits D5, D6 et D7. L'octet vaut 1110 0000, soit \hexa{E0}.
+
+\textbf{En haut à droite} (zone 1) : les colonnes 8, 9 et 10 de l'écran sont les colonnes 1, 2 et 3 de la matrice, donc les bits D0, D1 et D2. L'octet vaut 0000 0111, soit \hexa{07}.
+
+\annonce La figure~\ref{fig:octet} montre cette conversion.
+
+\fig[0.68]{octet}{Conversion de la ligne 0 de la croix en deux octets}{octet}
+
+\subsection{Exemple : l'image complète}
+
+\annonce Le tableau~\ref{tab:image14} donne les 32 octets de l'image 14 du fichier de référence, où la croix est entière.
+
+\begin{table}[H]
+  \centering
+  \caption{Les 32 octets de la croix entière (image 14)}
+  \label{tab:image14}
+  \small\renewcommand{\arraystretch}{1.0}
+  \begin{tabular}{@{}C{2cm}C{2.5cm}C{2.5cm}C{2.5cm}C{2.5cm}@{}}
+    \toprule
+    \tete{Ligne} & \tete{U7, zone 0} & \tete{U2, zone 1} & \tete{U6, zone 2} & \tete{U8, zone 3} \\
+    \midrule
+    0 & \hexa{E0} & \hexa{07} & \hexa{FF} & \hexa{FF} \\
+    1 & \hexa{E0} & \hexa{07} & \hexa{FF} & \hexa{FF} \\
+    2 & \hexa{E0} & \hexa{07} & \hexa{FF} & \hexa{FF} \\
+    3 & \hexa{E0} & \hexa{07} & \hexa{E0} & \hexa{07} \\
+    4 & \hexa{E0} & \hexa{07} & \hexa{E0} & \hexa{07} \\
+    5 & \hexa{FF} & \hexa{FF} & \hexa{E0} & \hexa{07} \\
+    6 & \hexa{FF} & \hexa{FF} & \hexa{E0} & \hexa{07} \\
+    7 & \hexa{FF} & \hexa{FF} & \hexa{E0} & \hexa{07} \\
+    \midrule
+    \tete{Adresses} & 112 à 119 & 2160 à 2167 & 4208 à 4215 & 6256 à 6263 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+On y reconnaît la forme : les valeurs \hexa{FF} sont les lignes de la barre horizontale, les \hexa{E0} et \hexa{07} les deux moitiés de la barre verticale.
+
+\subsection{Le chemin inverse : d'une LED à son bit}
+
+La même règle permet de partir d'une LED et de retrouver son bit. L'exemple porte sur la LED de la ligne 3 et de la colonne 10 de l'écran (numérotées à partir de 0), sur l'image 42 :
+
+\begin{enumerate}
+  \item la ligne est inférieure à 8 et la colonne au moins égale à 8 : c'est la matrice en haut à droite, zone 1, EPROM U2 ;
+  \item dans la matrice, la ligne est 3 et la colonne $10 - 8 = 2$, ce qui correspond au bit D2 ;
+  \item l'adresse vaut $1 \times 2048 + 42 \times 8 + 3 = 2387$, soit \hexa{0953}.
+\end{enumerate}
+
+La LED est allumée si le bit D2 de l'octet rangé à l'adresse \hexa{0953} vaut 1. L'application refait ce calcul pour n'importe quelle LED (section~\ref{sec:comment}).
+
+\section{Algorithme d'écriture}
+
+L'écriture du fichier se déduit de la formule. Il suffit de parcourir les matrices, les images et les lignes, de former chaque octet et de le déposer à son adresse. Les deux fonctions suivantes s'en chargent :
+
+\begin{code}
+/* L'octet d'une ligne d'une matrice : bit k (Dk) = LED de la colonne C(k+1). */
+function octetDeLigne(grille, matrice, ligne, s) {
+  let octet = 0;
+  for (let bit = 0; bit < 8; bit++) {
+    const [r, c] = orienter(ligne, bit, matrice.nom, s);
+    if (grille[(matrice.ligne0 + r) * N + matrice.colonne0 + c]) octet |= 1 << bit;
+  }
+  return s.colsActiveBas ? octet ^ 0xFF : octet;
+}
+
+/* Le fichier complet : pour chaque matrice, chaque image, chaque ligne, un octet. */
+function construireFichierUnique(images, s) {
+  const bin = new Uint8Array(TAILLE_FICHIER);
+  for (const m of MATRICES)
+    for (let image = 0; image < IMAGES_MAX; image++)
+      for (let ligne = 0; ligne < 8; ligne++)
+        bin[adresse(m.zone, image, ligne)] = octetDeLigne(images[image], m, ligne, s);
+  return bin;
+}
+\end{code}
+
+La fonction \texttt{orienter} permet de corriger une matrice montée à l'envers. L'essai d'orientation du chapitre~\ref{ch:resultats} montre qu'aucune correction n'est nécessaire ici.
+
+\section{Chargement dans Proteus}
+
+La propriété \emph{Image File} de chaque EPROM contient le chemin du fichier chargé au démarrage. Le chemin \dossierzero\fichierbin{} est le même pour les quatre mémoires. Le nom du fichier fait donc partie de la convention : sous un autre nom, par exemple avec le suffixe \og (1) \fg{} qu'ajoutent les navigateurs, il ne serait pas lu.
+
+Pour changer d'animation, on remplace ce fichier et on relance la simulation (annexe~\ref{an:guide}). Le schéma n'est jamais modifié.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Une seule formule relie chaque LED à un bit du fichier, et cette formule n'est que la traduction du câblage. Le circuit et l'application peuvent donc être développés séparément, tant que tous deux la respectent. Le chapitre suivant présente l'application.

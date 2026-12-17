@@ -1,0 +1,145 @@
+% ------------------------------------------------------------------
+% Langue et polices
+% ------------------------------------------------------------------
+\usepackage[english,french]{babel}
+\frenchsetup{og=«,fg=»,StandardLists=true,SmallCapsFigTabCaptions=false}
+\addto\captionsfrench{\renewcommand{\tablename}{Tableau}}
+\usepackage{amsmath}
+\usepackage{fontspec}
+\setmainfont{texgyrepagella}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Scale=0.92]
+\setmonofont{lmmono10-regular.otf}[Scale=0.95]
+\usepackage{microtype}
+
+% ------------------------------------------------------------------
+% Mise en page
+% ------------------------------------------------------------------
+\usepackage[a4paper,left=2.8cm,right=2.3cm,top=2.4cm,bottom=2.2cm,headheight=15pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.08}
+\setlength{\parindent}{1.4em}
+\setlength{\parskip}{0.3em plus 0.1em minus 0.05em}
+\usepackage{xcolor}
+\definecolor{vert}{HTML}{0E7A3C}
+\definecolor{vertclair}{HTML}{E3F0E8}
+\definecolor{gris}{HTML}{55605A}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{enumitem}
+\setlist{itemsep=0.25em,topsep=0.3em,parsep=0pt}
+\setlist[itemize]{label=\textcolor{vert}{---}}
+\usepackage{float}
+\emergencystretch=2.5em
+\widowpenalty=10000 \clubpenalty=10000     % pas de ligne isolée en haut ou en bas de page
+
+% ------------------------------------------------------------------
+% Titres, en-têtes et pieds de page
+% ------------------------------------------------------------------
+\usepackage{titlesec}
+% Chapitre numéroté : le numéro dans un cadre vert, puis le titre
+\newcommand{\numerochapitre}{{\large\chaptertitlename}\quad\setlength{\fboxsep}{6pt}\colorbox{vert}{\color{white}\LARGE\thechapter}}
+\titleformat{\chapter}[display]{\sffamily\bfseries\color{vert}}{\numerochapitre}{0.5em}{\huge}[\vspace{0.3em}{\titlerule[1.2pt]}]
+\titleformat{name=\chapter,numberless}[block]{\sffamily\bfseries\color{vert}}{}{0pt}{\huge}[\vspace{0.4em}{\titlerule[1.2pt]}]
+\titlespacing*{\chapter}{0pt}{-30pt}{1.3em}
+\titleformat{\section}{\sffamily\bfseries\Large\color{vert}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\sffamily\bfseries\large}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\sffamily\bfseries\normalsize}{\thesubsubsection}{0.7em}{}
+\titlespacing*{\paragraph}{\parindent}{0.3em}{0.5em}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{1}
+% Sommaire et listes : lignes plus serrées
+\newcommand{\listeserree}[2][1.08]{{\setlength{\parskip}{0pt}\setstretch{#1}#2}}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{gris}\nouppercase{\leftmark}}
+\fancyfoot[L]{\small\sffamily\color{gris}Feu de pharmacie animé}
+\fancyfoot[R]{\small\sffamily\color{gris}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[L]{\small\sffamily\color{gris}Feu de pharmacie animé}\fancyfoot[R]{\small\sffamily\color{gris}\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% Chapitre sans numéro, présent dans le sommaire
+\newcommand{\chapitresansnumero}[1]{\chapter*{#1}\addcontentsline{toc}{chapter}{#1}\markboth{#1}{#1}}
+
+% ------------------------------------------------------------------
+% Tableaux (titre au-dessus) et figures (titre en dessous)
+% ------------------------------------------------------------------
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\renewcommand{\arraystretch}{1.14}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcommand{\tete}[1]{\textsf{\textbf{\small #1}}}
+\usepackage{caption}
+\captionsetup{font=small,labelfont={bf,sf,color=vert},labelsep=colon,justification=centering}
+\captionsetup[table]{position=top,skip=6pt}
+\captionsetup[figure]{position=bottom,skip=8pt}
+
+% Placement : tableaux et figures sont fixés ([H]) juste après le paragraphe qui les annonce.
+% Les réglages suivants ne servent qu'à un flottant [htbp] ajouté plus tard.
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.88}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
+\makeatletter\setlength{\@fptop}{0pt}
+% Pas de saut de page entre l'annonce et le tableau, la figure, la liste ou le code qui suit
+% \annonce : le paragraphe d'annonce lui-même n'est pas coupé entre deux pages
+\newcommand{\annonce}{\global\interlinepenalty=10000\relax}
+\let\tableorigine\table   \renewcommand{\table}{\par\global\interlinepenalty=0\relax\nopagebreak\tableorigine}
+\let\figureorigine\figure \renewcommand{\figure}{\par\global\interlinepenalty=0\relax\nopagebreak\figureorigine}
+\@beginparpenalty=10000
+\setlength{\intextsep}{9pt plus 3pt minus 3pt}
+\makeatother
+
+% \fig[largeur]{fichier}{titre}{étiquette}
+\newcommand{\fig}[4][0.95]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=#1\linewidth]{#2}
+    \caption{#3}
+    \label{fig:#4}
+  \end{figure}}
+
+% Image si le fichier existe, sinon un cadre qui dit quoi fournir : \imageouvide{largeur}{fichier}
+\newcommand{\imageouvide}[2]{%
+  \IfFileExists{figures/#2}{\includegraphics[width=#1]{#2}}{%
+    \fbox{\parbox[c][0.8\dimexpr#1\relax][c]{0.92\dimexpr#1\relax}{\centering\small\sffamily\color{gris}
+      Capture Proteus à insérer\\[0.4em]\texttt{\scriptsize figures/\detokenize{#2}}}}}}
+
+% ------------------------------------------------------------------
+% Code source
+% ------------------------------------------------------------------
+\usepackage{fancyvrb}
+\DefineVerbatimEnvironment{codeannexe}{Verbatim}{fontsize=\scriptsize,samepage=true,frame=leftline,framerule=2pt,framesep=8pt,rulecolor=\color{vert}}
+\DefineVerbatimEnvironment{code}{Verbatim}{fontsize=\footnotesize,samepage=true,frame=leftline,framerule=2pt,framesep=8pt,rulecolor=\color{vert}}
+
+% ------------------------------------------------------------------
+% Raccourcis du projet
+% ------------------------------------------------------------------
+\newcommand{\fichierbin}{\texttt{feu\_pharmacie\_8192.bin}}
+\newcommand{\dossierzero}{\texttt{..\textbackslash 0\textbackslash}}
+\newcommand{\barre}[1]{\ensuremath{\overline{\text{#1}}}}
+\newcommand{\hexa}[1]{\texttt{0x#1}}
+% Paragraphe de bilan qui ferme un thème
+\newcommand{\retenons}{\par\smallskip\textbf{Ce que nous retenons.} }
+% La question du rapport, encadrée
+\newcommand{\question}[1]{\par\medskip\begingroup\setlength{\fboxsep}{9pt}\setlength{\fboxrule}{1pt}\noindent
+  \fcolorbox{vert}{vertclair}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\setlength{\parindent}{0pt}\textsf{\textbf{\color{vert}Question}}\\[0.3em]#1}}\par\endgroup\medskip}
+% Une entrée du plan : \entreeplan{étiquette}{titre}{texte}
+\newcommand{\entreeplan}[3]{\item[\normalfont\textbf{\textcolor{vert}{Chapitre~\ref{#1}} : #2}]\hfill\\#3}
+
+% ------------------------------------------------------------------
+% Liens (à charger en dernier)
+% ------------------------------------------------------------------
+\usepackage[hidelinks,unicode]{hyperref}
+\hypersetup{pdftitle={Conception d'un feu de pharmacie animé en logique câblée},pdfsubject={Systèmes temps réel et embarqués, ENSPY, 5GI},pdflang={fr}}
+\usepackage{xurl}
+\def\UrlBigBreaks{}                 % pas de coupure après « https: »

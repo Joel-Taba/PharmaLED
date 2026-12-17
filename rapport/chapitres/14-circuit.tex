@@ -1,0 +1,273 @@
+\chapter{Conception du circuit}
+\label{ch:circuit}
+
+Ce chapitre décrit le montage, du principe jusqu'au câblage. Il donne le rôle de chaque composant, justifie les choix de conception et établit la cadence. Il se termine par le suivi d'une impulsion, de l'horloge jusqu'aux LED qu'elle allume.
+
+\section{Principe général}
+
+\subsection{Le fonctionnement d'ensemble}
+
+Le montage répète sans arrêt les quatre opérations suivantes :
+\begin{enumerate}
+  \item Une horloge envoie 1000 impulsions par seconde à un premier compteur.
+  \item Les trois bits rapides de ce compteur numérotent les huit lignes ; un décodeur allume la ligne correspondante dans les quatre matrices.
+  \item Toutes les 64 impulsions, ce compteur fait avancer un second compteur, qui donne le numéro de l'image.
+  \item Les numéros de ligne et d'image forment l'adresse des quatre mémoires, qui fournissent les colonnes à allumer.
+\end{enumerate}
+
+\annonce La figure~\ref{fig:principe} montre les liaisons entre ces éléments.
+
+\fig[0.74]{principe}{Schéma de principe du montage}{principe}
+
+Tout part d'une seule horloge. Les trois mêmes fils, Q0 à Q2, vont à la fois au décodeur et aux mémoires, et ce partage garantit que la ligne allumée et les colonnes affichées se correspondent. L'exigence ENF1 est ainsi satisfaite par le câblage lui-même.
+
+\subsection{Le schéma sous Proteus}
+
+\annonce La figure~\ref{fig:schema} présente le schéma réalisé dans Proteus \cite{proteus}.
+
+\fig[0.92]{proteus_schema.png}{Schéma du montage dans Proteus}{schema}
+
+Les liaisons longues sont remplacées par des \emph{étiquettes} : deux fils qui portent le même nom sont reliés, même s'ils ne se touchent pas. Le schéma reste ainsi lisible malgré le nombre de connexions.
+
+\annonce L'annexe~\ref{an:branchements} contient la table complète des branchements. Le tableau~\ref{tab:nomenclature} donne la liste des composants.
+
+\begin{table}[H]
+  \caption{Nomenclature du montage}
+  \label{tab:nomenclature}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{2.9cm}P{4.2cm}C{1.4cm}Y@{}}
+    \toprule
+    \tete{Référence} & \tete{Composant} & \tete{Nombre} & \tete{Rôle} \\
+    \midrule
+    --- & CLOCK & 1 & horloge de 1 kHz \\
+    U1 & 74HC4040 & 1 & compteur de lignes et base de temps \\
+    U4 & 74HC4040 & 1 & compteur d'images \\
+    U5 & 74HC138 & 1 & sélection de la ligne \\
+    U7, U2, U6, U8 & 27C64 & 4 & mémoires, une par matrice \\
+    --- & MATRIX-8X8-GREEN & 4 & écran de 16~×~16 LED \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Rôle de chaque composant}
+
+\subsection{L'horloge}
+
+Le signal vient d'un composant CLOCK réglé à 1000~Hz. Il n'est relié qu'à une broche, l'entrée d'horloge de U1. Tous les autres rythmes du montage en découlent, ce qui répond à l'exigence d'une seule horloge.
+
+\subsection{Le compteur U1 : la ligne et la base de temps}
+
+U1 est un compteur binaire de 12 bits, dont quatre sorties sont utilisées. Les sorties Q0 à Q2 comptent de 0 à 7 : c'est le numéro de la ligne. La sortie Q5 sert d'horloge au second compteur. L'entrée MR, reliée à la masse, ne remet jamais le compteur à zéro : il tourne sans arrêt.
+
+\subsection{Le compteur U4 : le numéro d'image}
+
+U4 est un second 74HC4040. Il avance à chaque front descendant de Q5, donc une fois toutes les 64 impulsions. Ses huit premières sorties donnent le numéro d'image, de 0 à 255. Après 255, elles reviennent à 0 et l'animation recommence d'elle-même.
+
+\subsection{Le décodeur U5 : une ligne à la fois}
+
+U5 reçoit le numéro de ligne sur ses trois entrées A, B et C, et met à 0 la sortie correspondante, sans inverseur puisque les lignes des matrices sont elles aussi actives à 0. Ses sorties Y0 à Y7 portent les étiquettes L0 à L7, reliées aux lignes A à H des \emph{quatre} matrices. Quand la ligne 3 est choisie, elle s'allume donc dans les quatre matrices en même temps : c'est la ligne 3 de l'écran en haut, et la ligne 11 en bas.
+
+Le 74HC138 possède trois entrées de validation. Leur nom varie d'un fabricant à l'autre, et il est plus sûr de les désigner par leur numéro : les broches 4 et 5, actives à 0, sont à la masse ; la broche 6, active à 1, est à +5~V. Le décodeur est ainsi toujours actif.
+
+\subsection{Les mémoires U7, U2, U6 et U8 : les colonnes}
+
+\annonce Chaque EPROM est associée à une matrice. Ses huit sorties D0 à D7 commandent les huit colonnes : D0 la colonne 1, à gauche, et D7 la colonne 8, à droite. Un bit à 1 allume la LED si la ligne est active. Le tableau~\ref{tab:eprom} donne le câblage commun aux quatre mémoires.
+
+\begin{table}[H]
+  \centering
+  \caption{Branchements communs aux quatre EPROM}
+  \label{tab:eprom}
+  \small
+  \begin{tabular}{@{}P{2cm}P{4.9cm}P{7.4cm}@{}}
+    \toprule
+    \tete{Broches} & \tete{Liaison} & \tete{Raison} \\
+    \midrule
+    A0 à A2 & AD0 à AD2 (U1) & numéro de ligne \\
+    A3 à A10 & AD3 à AD10 (U4) & numéro d'image \\
+    A11, A12 & masse ou +5 V & zone du fichier (tableau~\ref{tab:zones}) \\
+    \barre{CE}, \barre{OE} & masse & puce et sorties toujours actives \\
+    \barre{PGM}, VPP & +5 V & mode lecture \\
+    D0 à D7 & colonnes 1 à 8 de la matrice & une colonne par bit \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\annonce Les quatre mémoires reçoivent les mêmes signaux sur A0 à A10. Seules A11 et A12 les distinguent : elles sont câblées différemment sur chaque puce et ne changent jamais (tableau~\ref{tab:zones}).
+
+\begin{table}[H]
+  \centering
+  \caption{Zone lue par chaque EPROM}
+  \label{tab:zones}
+  \small
+  \begin{tabular}{@{}C{1.8cm}P{3.2cm}C{1.4cm}C{1.4cm}C{1.4cm}P{3.6cm}@{}}
+    \toprule
+    \tete{EPROM} & \tete{Matrice} & \tete{A12} & \tete{A11} & \tete{Zone} & \tete{Octets lus} \\
+    \midrule
+    U7 & haut gauche & 0 & 0 & 0 & 0 à 2047 \\
+    U2 & haut droite & 0 & 1 & 1 & 2048 à 4095 \\
+    U6 & bas gauche & 1 & 0 & 2 & 4096 à 6143 \\
+    U8 & bas droite & 1 & 1 & 3 & 6144 à 8191 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Les matrices}
+
+Les quatre matrices sont disposées en carré et forment l'écran. Elles partagent leurs lignes, mais chacune possède ses propres colonnes. À chaque instant, deux lignes de l'écran sont donc allumées : la ligne $r$ dans les matrices du haut et la ligne $r+8$ dans celles du bas, soit au plus 32 LED.
+
+\section{Justification des choix}
+
+Chaque choix est présenté de la même façon : les solutions possibles, ce qui les sépare, puis celle que nous retenons.
+
+\subsection{Compteur binaire ou compteur décimal}
+
+Le cours présente deux compteurs décimaux, le 7490 et le 74190, dont les sorties sont codées en BCD. Or les adresses d'une mémoire sont des nombres binaires. Un compteur binaire relié aux broches d'adresse parcourt toutes les cases dans l'ordre, alors qu'un compteur BCD pose trois problèmes :
+
+\begin{itemize}
+  \item \textbf{des images perdues} : chaque groupe de quatre bits s'arrête à 9. Avec huit bits d'image, on n'atteint que $10 \times 10 = 100$ valeurs sur 256 ;
+  \item \textbf{une ligne mal comptée} : il faut compter de 0 à 7. Un compteur décimal continue jusqu'à 9, et il faut lui ajouter une remise à zéro ;
+  \item \textbf{un fichier discontinu} : les adresses jamais lues restent vides, et l'application doit les sauter.
+\end{itemize}
+
+\annonce La figure~\ref{fig:bcd} compare les images atteintes dans les deux cas.
+
+\fig[0.72]{bcd}{Images atteintes avec un compteur binaire et avec un compteur BCD}{bcd}
+
+\retenons Le BCD convient à l'affichage de chiffres. Pour parcourir une mémoire, nous retenons un compteur binaire, le 74HC4040.
+
+\subsection{Un ou deux compteurs}
+
+Un 74HC4040 compte sur 12 bits, et un seul suffit à une animation plus courte. Le nombre de bits nécessaires pour obtenir 256 images de 64~ms est le suivant :
+\begin{equation}
+  \underbrace{6}_{\text{64 impulsions par image}} + \underbrace{8}_{\text{256 images}} = 14 \text{ bits} > 12 .
+\end{equation}
+
+\annonce Il manque deux bits. Un seul compteur oblige à réduire soit la durée d'une image, soit le nombre d'images. Dans les deux cas, l'animation est quatre fois plus courte (tableau~\ref{tab:uncompteur}).
+
+\begin{table}[H]
+  \centering
+  \caption{Un ou deux compteurs 74HC4040, à 1 kHz}
+  \label{tab:uncompteur}
+  \small
+  \begin{tabular}{@{}P{4.6cm}P{2.7cm}C{1.3cm}C{2.9cm}C{2.1cm}@{}}
+    \toprule
+    \tete{Compteurs} & \tete{Bits de l'image} & \tete{Images} & \tete{Par image} & \tete{Durée totale} \\
+    \midrule
+    Un seul, images courtes & Q4 à Q11 & 256 & 16 ms & 4,10 s \\
+    Un seul, moins d'images & Q6 à Q11 & 64 & 64 ms & 4,10 s \\
+    \textbf{Deux} & \textbf{Q0 à Q7 de U4} & \textbf{256} & \textbf{64 ms} & \textbf{16,38 s} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\retenons Le montage emploie deux compteurs. Le premier porte la ligne et la base de temps, le second le numéro d'image. Les deux rôles restent séparés, et la mémoire est utilisée en entier.
+
+\subsection{Une ou quatre mémoires}
+
+Une 27C64 ne fournit qu'un octet à la fois, soit huit colonnes. Or une même ligne doit s'allumer dans les quatre matrices en même temps : il faut $4 \times 8 = 32$ bits à chaque instant, donc quatre octets. Quatre mémoires lues en parallèle les donnent sans aucun circuit supplémentaire.
+
+Avec une seule mémoire, les quatre octets se lisent l'un après l'autre. Il faut alors les garder dans quatre registres de 8 bits, les présenter ensemble, accélérer l'horloge et ajouter une logique de séquencement.
+
+\retenons Quatre EPROM sont lues en parallèle, une par matrice. Le montage compte trois mémoires de plus, mais aucun registre ni aucune logique supplémentaire.
+
+\subsection{Quatre fichiers ou un fichier commun}
+
+Deux organisations sont possibles. Avec quatre fichiers de 2048 octets, un par matrice, chaque fichier doit rejoindre la bonne puce. Avec un fichier de 8192 octets qui contient les quatre parties, il n'y a qu'un fichier à produire, un nom à retenir et un chemin à saisir dans Proteus. La contrepartie est une place perdue : chaque mémoire contient 8~Ko et n'en lit que 2. Elle est sans conséquence, puisque la 27C64 a exactement la taille du fichier complet.
+
+\retenons Le fichier commun est préférable. Il supprime une erreur possible, celle de charger une partie dans la mauvaise puce. C'est l'un des deux apports annoncés au chapitre~\ref{ch:etat}.
+
+\subsection{Avec ou sans registre en sortie des mémoires}
+
+Un registre en sortie d'une mémoire sert à maintenir une donnée pendant que l'adresse change. Ici, l'adresse reste fixe pendant toute la milliseconde où la ligne est allumée. Une EPROM sans horloge garde sa donnée en sortie aussi longtemps que son adresse ne change pas.
+
+\retenons Aucun registre n'est ajouté : la mémoire maintient elle-même les colonnes.
+
+\section{Cadence du montage}
+
+\subsection{Les durées}
+
+\annonce Le tableau~\ref{tab:cadence} rassemble les durées qui découlent de l'horloge à 1~kHz.
+
+\begin{table}[H]
+  \centering
+  \caption{Durées obtenues à partir de l'horloge}
+  \label{tab:cadence}
+  \small
+  \begin{tabular}{@{}P{5cm}P{4.4cm}P{4.6cm}@{}}
+    \toprule
+    \tete{Événement} & \tete{Durée} & \tete{Origine} \\
+    \midrule
+    Une ligne reste allumée & 1 ms & une impulsion d'horloge \\
+    Les 8 lignes sont parcourues & 8 ms & Q0 à Q2 de U1 \\
+    Une image reste affichée & 64 ms, soit 8 balayages & Q5 de U1 \\
+    L'animation complète & 16,38 s & 256 images de U4 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+La durée d'une image vient de la relation~\eqref{eq:division} appliquée à Q5 : $f/2^6 = 1000/64 = 15{,}625$~Hz, soit une période de 64~ms.
+
+\annonce L'écran est donc redessiné $1000/8 = 125$ fois par seconde, au-dessus des 60 rafraîchissements recommandés \cite{broadcom}. La figure~\ref{fig:balayage} montre ce qui est réellement allumé pendant ces 8 millisecondes.
+
+\fig[1]{balayage}{Un balayage de la croix, ligne par ligne, et l'image perçue}{balayage}
+
+Ce balayage se répète huit fois avant le passage à l'image suivante. Ce nombre est entier, et U4 n'avance que lorsque la ligne revient à 0. Une image ne change donc jamais au milieu d'un balayage : l'écran ne mélange pas deux images.
+
+\subsection{Le choix de la durée d'une image}
+
+\annonce Pour changer la durée d'une image, il suffit de déplacer un seul fil, CLK2, vers une autre sortie de U1. Les liaisons d'adresse ne bougent pas, et le fichier reste valable. Le tableau~\ref{tab:vitesses} donne l'effet de chaque choix.
+
+\begin{table}[H]
+  \centering
+  \caption{Effet de la sortie de U1 reliée à CLK2}
+  \label{tab:vitesses}
+  \small
+  \begin{tabular}{@{}C{1.8cm}C{3.4cm}C{2.8cm}P{5cm}@{}}
+    \toprule
+    \tete{Sortie} & \tete{Durée d'une image} & \tete{Durée totale} & \tete{Remarque} \\
+    \midrule
+    Q3 & 16 ms & 4,10 s & deux balayages par image \\
+    Q4 & 32 ms & 8,19 s & texte défilant vite \\
+    \textbf{Q5} & \textbf{64 ms} & \textbf{16,38 s} & \textbf{choix retenu} \\
+    Q6 & 128 ms & 32,77 s & mouvement saccadé \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+La sortie Q5 donne deux fois plus de temps que Q4. Dans un texte qui avance d'une colonne toutes les deux images, chaque colonne reste alors à l'écran $16 \times 2 \times 64 = 2048$~ms, soit environ 2~s, contre 1~s avec Q4.
+
+\subsection{Les délais des composants}
+
+\annonce Les circuits ne réagissent pas instantanément. Dans un compteur asynchrone, les retards s'ajoutent d'une bascule à la suivante, et nos deux compteurs sont en cascade. Le pire cas se produit quand toutes les sorties changent, au passage d'une image à l'autre. Les valeurs maximales du fabricant, sous 4,5~V et à 25~°C, sont de 28~ns entre l'horloge et la première sortie, et de 15~ns d'une sortie à la suivante \cite{ti4040}. Le temps d'accès des EPROM est réglé à 150~ns dans la simulation. La figure~\ref{fig:delais} cumule ces délais.
+
+\fig[0.6]{delais}{Cumul des délais dans le pire cas, au changement d'image}{delais}
+
+La donnée est stable environ 386~ns après l'impulsion. C'est moins de 0,04~\% de la milliseconde pendant laquelle la ligne reste allumée. Pendant ce court instant, une adresse intermédiaire peut être lue, mais l'effet est beaucoup trop bref pour être vu. Un compteur synchrone n'apporte donc rien de visible ici.
+
+\section{Parcours d'une impulsion, de l'horloge aux LED}
+
+Cette section suit une seule impulsion à travers le montage. L'animation est celle de référence, une croix qui se construit, et l'impulsion porte le n°~902, soit 902~ms après le départ. Comme
+\begin{equation}
+  902 = 14 \times 64 + 6 ,
+\end{equation}
+il s'agit de la ligne 6 de l'image 14, où la croix est entière. L'impulsion traverse le montage en six étapes :
+
+\begin{enumerate}
+  \item L'horloge passe de 1 à 0. Ce front descendant arrive sur l'entrée CLK de U1.
+  \item U1 passe de 901 à 902. Ses sorties Q2, Q1 et Q0 valent 1, 1 et 0 : c'est la ligne 6. La sortie Q5 n'a pas eu de front descendant.
+  \item U5 reçoit 110 sur C, B et A. Sa sortie Y6 passe à 0 : la ligne L6 devient active dans les quatre matrices.
+  \item U4 n'a pas bougé. Il vaut 14 depuis l'impulsion 896, puisque $896 = 14 \times 64$.
+  \item Les quatre mémoires reçoivent la même adresse sur A0 à A10 : $14 \times 8 + 6 = 118$. Chacune y ajoute sa zone et lit son octet.
+  \item Dans chaque matrice, les colonnes à 1 allument leur LED sur la ligne L6.
+\end{enumerate}
+
+\annonce La figure~\ref{fig:impulsion} résume ce parcours.
+
+\fig[0.62]{impulsion}{Parcours de l'impulsion n° 902, avec les octets réels du fichier de référence}{impulsion}
+
+En haut, la ligne 6 de l'écran est entièrement allumée : c'est la barre horizontale de la croix. En bas, sur la ligne 14, seules les colonnes 5 à 10 le sont : c'est la barre verticale. Une milliseconde plus tard, l'impulsion 903 sélectionne la ligne 7 et tout recommence avec l'adresse 119.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Le montage compte onze composants et une horloge. Les bits d'un compteur jouent trois rôles à la fois : choisir la ligne, choisir l'image et fixer le rythme. Le circuit n'a rien à calculer, à condition que les bons octets se trouvent aux bonnes adresses. Le chapitre suivant explique comment ils y sont rangés.

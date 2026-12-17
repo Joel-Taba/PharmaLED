@@ -1,0 +1,214 @@
+\chapter{Tests, résultats et discussion}
+\label{ch:resultats}
+
+Ce chapitre présente les essais du montage et de l'application, puis les animations obtenues. Il reprend les critères fixés au chapitre~\ref{ch:besoins}, discute la réponse apportée à la question posée en introduction, et nomme les limites du système.
+
+\section{Démarche de validation}
+
+Une croix qui s'affiche ne suffit pas à valider un montage. Une matrice inversée ne se remarque pas sur un motif symétrique, et une cadence deux fois trop rapide peut passer inaperçue. Chaque essai est donc conçu pour révéler une erreur précise.
+
+La validation se fait à deux niveaux, qui ne prouvent pas la même chose :
+
+\begin{itemize}
+  \item les \textbf{essais dans Proteus} vérifient que le circuit affiche ce que le fichier demande. Ils portent sur le câblage, l'orientation et la cadence ;
+  \item les \textbf{tests automatiques} de l'application vérifient que le fichier contient ce que l'utilisateur a composé. Ils sont relancés à chaque modification.
+\end{itemize}
+
+\section{Essais dans Proteus}
+
+\annonce Les essais portent sur trois fichiers, chargés tour à tour dans les EPROM. Ils datent des 13 et 14 décembre 2026 et utilisent Proteus 8.13. La figure~\ref{fig:tests_proteus} montre ce que chacun doit afficher.
+
+\fig[0.8]{tests_proteus}{Affichage attendu pour chacun des trois essais}{tests_proteus}
+
+\annonce La figure~\ref{fig:captures_proteus} donne l'affichage obtenu dans la simulation.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.32\linewidth}\centering\imageouvide{\linewidth}{proteus_orientation.png}\\[0.3em]\small (a) orientation\end{minipage}\hfill
+  \begin{minipage}[t]{0.32\linewidth}\centering\imageouvide{\linewidth}{proteus_compteur.png}\\[0.3em]\small (b) compteur\end{minipage}\hfill
+  \begin{minipage}[t]{0.32\linewidth}\centering\imageouvide{\linewidth}{proteus_croix.png}\\[0.3em]\small (c) croix\end{minipage}
+  \caption{Les trois essais dans la simulation Proteus}
+  \label{fig:captures_proteus}
+\end{figure}
+
+\subsection{Essai 1 : orientation}
+
+Le fichier affiche dans chaque matrice une barre verticale dans le coin supérieur gauche et, sur la première ligne, un nombre de LED égal au numéro de la matrice, de 1 à 4. Ce motif n'est pas symétrique. Un miroir, une rotation, une inversion des lignes ou deux matrices échangées s'y voient immédiatement.
+
+\textbf{Résultat.} L'affichage est conforme dans les quatre matrices. La ligne L0 est bien en haut, la donnée D0 commande bien la colonne de gauche, et chaque EPROM alimente la bonne matrice. Aucune correction n'est nécessaire.
+
+\subsection{Essai 2 : compteur et cadence}
+
+Chaque image affiche son propre numéro en binaire, sur les deux premières lignes, avec le bit de poids fort à gauche. La dernière ligne de l'écran, entièrement allumée, sert de repère. En arrêtant la simulation à un instant quelconque, on lit le numéro de l'image en cours et on le compare au calcul.
+
+\textbf{Résultat.} L'essai est mené avec CLK2 sur Q4, soit 32~ms par image. À $t = 62{,}05$~s de simulation, l'écran affiche 1001 0011, soit l'image 147. Le calcul donne :
+\begin{equation}
+  \left\lfloor \frac{62\,050}{32} \right\rfloor = 1939
+  \qquad\text{et}\qquad
+  1939 = 7 \times 256 + 147 .
+\end{equation}
+L'animation en est à son huitième passage, à l'image 147 exactement. Le comptage suit donc le calcul, et aucun bit d'image n'est sauté. Sur une durée d'une minute, une erreur de cadence, même faible, décale l'affichage de plusieurs images.
+
+Le montage final place CLK2 sur Q5, ce qui ajoute une division par deux. Au même instant, l'image attendue devient $\lfloor 62\,050 / 64 \rfloor = 969 = 3 \times 256 + 201$, soit l'image 201.
+
+\subsection{Essai 3 : la croix}
+
+Le dernier fichier contient une animation complète : une croix qui grandit, clignote, puis se redessine. Il met en jeu toute la chaîne, de l'application aux LED.
+
+\textbf{Résultat.} La croix s'affiche entière, centrée et dans le bon sens. Ce fichier sert de \textbf{référence} pour la suite. Son empreinte SHA-256 \cite{sha} commence par \texttt{27975fd9}. À chaque nouvelle version, un test vérifie que l'application produit toujours ce même fichier, octet pour octet. Tant que l'empreinte ne change pas, la validation faite dans Proteus reste valable.
+
+\subsection{Synthèse des trois essais}
+
+\annonce Le tableau~\ref{tab:essais} rassemble les erreurs recherchées et les observations.
+
+\begin{table}[H]
+  \caption{Synthèse des essais dans Proteus}
+  \label{tab:essais}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{2.2cm}YYC{1.9cm}@{}}
+    \toprule
+    \tete{Essai} & \tete{Erreur recherchée} & \tete{Observation} & \tete{Résultat} \\
+    \midrule
+    Orientation & miroir, rotation, matrices échangées & repères de 1 à 4 LED à leur place & conforme \\
+    Compteur & mauvaise durée, image sautée, bits d'adresse croisés & image 147 à 62,05 s (CLK2 sur Q4), comme prévu & conforme \\
+    Croix & défaut de la chaîne complète & croix entière, centrée, animée & conforme \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Tests de l'application}
+
+\annonce L'application est contrôlée par 237 tests automatiques, exécutés avec Node.js sans bibliothèque externe : 81 portent sur le cœur et 156 sur l'interface. Tous réussissent. Le tableau~\ref{tab:tests} en donne les principaux thèmes.
+
+\begin{table}[H]
+  \caption{Principaux thèmes des tests automatiques}
+  \label{tab:tests}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3.4cm}Y@{}}
+    \toprule
+    \tete{Thème} & \tete{Exemples de vérifications} \\
+    \midrule
+    Fichier binaire & les quatre coins de l'écran tombent dans la bonne zone, sur la bonne ligne et le bon bit ; 256 images aléatoires écrites puis relues à l'identique ; un octet modifié est détecté \\
+    Cadence & 64 ms par image, 256 images pour 16,384 s \\
+    Effets & durée exacte ; la dernière image est le motif attendu ; même résultat à chaque calcul \\
+    Budget & un scénario trop long est coupé et signalé ; l'ajustement donne exactement 256 images \\
+    Projets & un travail enregistré puis rouvert redonne les mêmes images \\
+    Non-régression & les fichiers des scénarios d'exemple gardent la même empreinte d'une version à l'autre \\
+    Interface & messages, boutons désactivés au bon moment, export bloqué si le fichier est incohérent \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Un outil complémentaire ouvre l'application dans un navigateur et mesure sa mise en page à quatre largeurs d'écran, de 390 à 1280 pixels. Il vérifie qu'aucun texte n'est coupé, qu'aucun élément ne déborde et qu'aucun caractère n'est trop petit.
+
+\section{Résultats obtenus}
+
+\subsection{Les animations}
+
+\annonce La figure~\ref{fig:scenarios} montre six des quinze scénarios fournis, tels qu'ils sont écrits dans le fichier.
+
+\fig[0.72]{scenarios}{Six scénarios d'exemple, relevés à sept instants (numéro d'image)}{scenarios}
+
+Chacun dure un cycle complet de 16,38~s, sauf la croix de référence, dont les 128 images sont jouées deux fois.
+
+Ces scénarios utilisent le même format que les trois fichiers d'essai et passent le contrôle de relecture. Seuls les trois essais décrits plus haut ont toutefois fait l'objet d'un relevé dans Proteus.
+
+\subsection{Réponse aux critères}
+
+\annonce Le tableau~\ref{tab:reponses} reprend les critères fixés au chapitre~\ref{ch:besoins}.
+
+\begin{table}[H]
+  \caption{Réponse aux critères d'évaluation}
+  \label{tab:reponses}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{0.9cm}YC{1.5cm}P{5.6cm}@{}}
+    \toprule
+    \tete{Réf.} & \tete{Critère} & \tete{Réponse} & \tete{Preuve} \\
+    \midrule
+    C1 & image de 16~×~16 correcte & \textbf{oui} & essai d'orientation \\
+    C2 & images dans l'ordre et au bon rythme & \textbf{oui} & essai du compteur, image 147 à 62,05 s \\
+    C3 & une seule horloge & \textbf{oui} & un seul composant CLOCK ; U4 est cadencé par U1 \\
+    C4 & plus de 60 rafraîchissements par seconde & \textbf{oui} & 125 par seconde, par le calcul \\
+    C5 & création et animation d'un motif & \textbf{oui} & onglet Dessin et 23 effets \\
+    C6 & fichier lu correctement par le montage & \textbf{oui} & essai de la croix \\
+    C7 & fichier conforme à la composition & \textbf{oui} & relecture des 256 images, 237 tests \\
+    C8 & utilisation sans installation ni connaissance du circuit & \textbf{oui} & un fichier HTML hors ligne, parcours en trois étapes \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Discussion}
+
+\subsection{Réponse à la question posée}
+
+La question posée en introduction comporte deux parties. La première porte sur l'affichage. Le montage anime un écran de 16~×~16 points avec deux compteurs, un décodeur, quatre mémoires et une horloge. La ligne et l'image sont deux parties d'un même comptage, et le partage des fils entre le décodeur et les mémoires écarte tout décalage entre la ligne allumée et ses colonnes. L'écran est redessiné 125 fois par seconde, soit environ deux fois le seuil retenu.
+
+La seconde partie porte sur le contenu des mémoires. L'application part d'un dessin, d'une image ou d'un mot et livre un fichier de 8192 octets. La règle d'adresse, déduite du câblage, donne sa place à chaque bit. Elle rend aussi chaque panne explicable : une LED fausse correspond à un bit précis, à une adresse que l'on sait calculer.
+
+\subsection{Apports au regard des réalisations examinées}
+
+Les deux apports annoncés au chapitre~\ref{ch:etat} se vérifient. Les quatre EPROM pointent vers le même fichier, et l'essai d'orientation montre que chacune en lit la bonne part. L'application réunit l'import d'une image, 23 effets, l'aperçu à la vitesse du montage et la relecture du fichier, là où les outils décrits par les réalisations examinées partent d'un texte saisi ou d'images dessinées une à une.
+
+\subsection{Portée des vérifications}
+
+Les essais et les tests n'ont pas la même portée, et il convient de dire ce qu'ils ne prouvent pas. Les 237 tests portent sur le fichier et sur l'interface. Ils ne disent rien du câblage. Les trois essais portent sur le câblage, mais sur trois fichiers seulement. La conformité des autres animations à l'écran se déduit du format commun et de la relecture : elle n'est pas observée une à une.
+
+La cadence de 125 rafraîchissements par seconde est calculée à partir de l'horloge et cohérente avec la durée des images relevée à l'essai 2. L'absence de scintillement pour l'œil n'est en revanche pas mesurée, car la simulation ne s'exécute pas toujours en temps réel.
+
+\subsection{Limites}
+
+\annonce Les limites du tableau~\ref{tab:limites} viennent du montage et non de l'application.
+
+\begin{table}[H]
+  \caption{Limites du montage}
+  \label{tab:limites}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{3.8cm}YY@{}}
+    \toprule
+    \tete{Limite} & \tete{Cause} & \tete{Ce qu'il faudrait} \\
+    \midrule
+    Animation de 16,38 s au plus & U4 compte 256 images de 64 ms & plus de bits d'image et une mémoire plus grande \\
+    LED allumée ou éteinte & un seul bit par LED & plusieurs bits et une modulation de la lumière \\
+    Peu de détails & 16~×~16 points & davantage de matrices et de mémoires \\
+    Aucune interaction, pas d'heure & le circuit ne fait que relire & un microcontrôleur \\
+    Tenir une image coûte des images & U4 avance sans arrêt & une logique pour suspendre le compteur \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+La lisibilité est la limite la plus visible. Sur 16 colonnes, un mot de plus de trois lettres ne tient pas à l'écran : les textes doivent défiler, et les motifs doivent être dessinés pour cette taille.
+
+Enfin, le montage n'est validé qu'en simulation. Proteus ne reproduit ni la luminosité réelle des LED, ni la limite de courant des circuits.
+
+\subsection{De la simulation à la carte réelle}
+\label{sec:carte}
+
+Passer du schéma à une carte demande de traiter trois points.
+
+\textbf{Le courant.} Une ligne active alimente jusqu'à 32 LED à la fois. Avec 10~mA par LED, la sortie du décodeur devrait absorber $32 \times 10 = 320$~mA, alors qu'un circuit 74HC ne fournit que quelques milliampères par sortie. Il faut un transistor de puissance par ligne. Les sorties de l'EPROM sont elles aussi trop faibles, puisque le fabricant garantit leurs niveaux pour 2,1~mA \cite{st27c64} : les colonnes demandent un étage d'amplification.
+
+\textbf{Les résistances.} Chaque colonne doit avoir sa résistance de limitation. Pour une LED dont la tension directe est d'environ 2~V, un courant de 10~mA sous 5~V donne :
+\begin{equation}
+  R = \frac{5 - 2}{0{,}010} = 300~\Omega .
+\end{equation}
+Il faudrait en outre tenir compte du multiplexage : chaque LED n'étant allumée qu'un huitième du temps, son courant moyen n'est que de 1,25~mA. Une bonne luminosité demanderait un courant de crête plus élevé, dans les limites du fabricant.
+
+\textbf{L'horloge et les mémoires.} Le composant CLOCK n'existe que dans Proteus. Il serait remplacé par un oscillateur, par exemple à NE555. Les quatre EPROM devraient être écrites avec un programmateur.
+
+\section{Perspectives}
+
+Plusieurs améliorations sont envisageables :
+
+\begin{itemize}
+  \item \textbf{réaliser la carte}, avec les étages de puissance décrits ci-dessus, le routage du circuit imprimé et une alimentation adaptée ;
+  \item \textbf{allonger l'animation} : avec des mémoires de 32~Ko et deux bits de plus pour le compteur d'images, on passerait à 1024 images, soit un peu plus d'une minute ;
+  \item \textbf{choisir la vitesse} avec un multiplexeur 74HC151 placé entre U1 et U4, qui sélectionnerait la sortie servant d'horloge ;
+  \item \textbf{choisir l'animation} avec des interrupteurs reliés à des broches d'adresse supplémentaires ;
+  \item \textbf{ajouter des nuances}, en affichant chaque image plusieurs fois avec des contenus légèrement différents, ce qui demande un balayage plus rapide ;
+  \item \textbf{passer à une version programmée}, avec un microcontrôleur, pour afficher l'heure ou réagir à un capteur, et la comparer à la version câblée.
+\end{itemize}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Les essais dans Proteus, les tests automatiques et l'examen du schéma donnent une réponse favorable aux huit critères. Les limites sont connues et tiennent à une architecture qui relit une mémoire sans jamais calculer.

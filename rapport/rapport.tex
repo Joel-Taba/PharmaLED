@@ -1,0 +1,31 @@
+% Rapport du projet « Feu de pharmacie », ENSPY, 5GI.
+% Compilation : XeLaTeX (ou Tectonic), trois passes. Sur Overleaf : Menu > Compiler > XeLaTeX.
+\documentclass[12pt,a4paper,oneside]{report}
+\input{preambule}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\input{chapitres/00-garde}
+\hypersetup{pageanchor=true}
+
+\pagenumbering{roman}
+\setcounter{page}{2}
+\input{chapitres/01-liminaires}
+
+\clearpage
+\pagenumbering{arabic}
+\input{chapitres/10-introduction}
+\input{chapitres/11-generalites}
+\input{chapitres/12-etat-de-l-art}
+\input{chapitres/13-besoins}
+\input{chapitres/14-circuit}
+\input{chapitres/15-fichier}
+\input{chapitres/16-application}
+\input{chapitres/17-resultats}
+\input{chapitres/18-conclusion}
+
+\input{bibliographie}
+
+\appendix
+\input{chapitres/20-annexes}
+\end{document}

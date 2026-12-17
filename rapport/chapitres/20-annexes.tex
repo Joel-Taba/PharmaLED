@@ -1,0 +1,197 @@
+\chapter{Table complète des branchements}
+\label{an:branchements}
+
+Cette annexe donne les branchements qui permettent de reconstruire le montage de la figure~\ref{fig:schema}.
+
+Deux propriétés sont à régler dans Proteus :
+\begin{itemize}
+  \item EPROM, propriété \emph{Image File} : \dossierzero\fichierbin{} pour les quatre ;
+  \item matrices, propriété INVERT : \texttt{A,B,C,D,E,F,G,H}, ce qui rend les lignes actives à 0.
+\end{itemize}
+
+\enlargethispage{2\baselineskip}
+Dans le tableau~\ref{tab:branchements}, deux broches qui portent la même étiquette sont reliées.
+
+{\small\renewcommand{\arraystretch}{0.93}
+\begin{longtable}{@{}P{2.9cm}P{4.1cm}P{2.7cm}P{4.8cm}@{}}
+\caption{Branchements, composant par composant}\label{tab:branchements}\\
+\toprule
+\tete{Composant} & \tete{Broche} & \tete{Numéro} & \tete{Liaison} \\
+\midrule
+\endfirsthead
+\toprule
+\tete{Composant} & \tete{Broche} & \tete{Numéro} & \tete{Liaison} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+CLOCK & sortie & --- & CLK de U1, à 1000 Hz \\
+\midrule
+U1, 74HC4040 & CLK & 10 & CLOCK \\
+ & MR & 11 & masse \\
+ & Q0, Q1, Q2 & 9, 7, 6 & AD0, AD1, AD2 \\
+ & Q5 & 2 & CLK2 \\
+\midrule
+U4, 74HC4040 & CLK & 10 & CLK2 \\
+ & MR & 11 & masse \\
+ & Q0 à Q3 & 9, 7, 6, 5 & AD3 à AD6 \\
+ & Q4 à Q7 & 3, 2, 4, 13 & AD7 à AD10 \\
+\midrule
+U5, 74HC138 & A, B, C & 1, 2, 3 & AD0, AD1, AD2 \\
+ & validations actives à 0 & 4, 5 & masse \\
+ & validation active à 1 & 6 & +5 V \\
+ & Y0 à Y7 & 15 à 9, puis 7 & L0 à L7 \\
+\midrule
+U7, U2, U6, U8, & A0 à A2 & 10, 9, 8 & AD0 à AD2 \\
+27C64 & A3 à A7 & 7, 6, 5, 4, 3 & AD3 à AD7 \\
+ & A8, A9, A10 & 25, 24, 21 & AD8, AD9, AD10 \\
+ & \barre{CE}, \barre{OE} & 20, 22 & masse \\
+ & \barre{PGM}, VPP & 27, 1 & +5 V \\
+\midrule
+U7 & A11, A12 & 23, 2 & masse, masse \\
+ & D0 à D7 & 11 à 13, 15 à 19 & N1 à N8 (haut gauche) \\
+U2 & A11, A12 & 23, 2 & +5 V, masse \\
+ & D0 à D7 & 11 à 13, 15 à 19 & M1 à M8 (haut droite) \\
+U6 & A11, A12 & 23, 2 & masse, +5 V \\
+ & D0 à D7 & 11 à 13, 15 à 19 & P1 à P8 (bas gauche) \\
+U8 & A11, A12 & 23, 2 & +5 V, +5 V \\
+ & D0 à D7 & 11 à 13, 15 à 19 & O1 à O8 (bas droite) \\
+\midrule
+Matrices & A à H & --- & L0 à L7, partagées \\
+ & 1 à 8 & --- & D0 à D7 de sa mémoire \\
+\end{longtable}}
+
+\chapter{Extraits du code}
+\label{an:code}
+
+Ces extraits de \texttt{core.js} complètent les fonctions d'écriture du chapitre~\ref{ch:fichier}.
+
+\subsection*{La table des matrices et la formule d'adresse}
+
+\begin{codeannexe}
+const TAILLE_ZONE = 2048;                       // 256 images × 8 lignes
+const TAILLE_FICHIER = 4 * TAILLE_ZONE;         // 8192 octets = une 27C64
+const MATRICES = [              // ligne0 / colonne0 : coin de la matrice sur l'écran
+  { nom: 'TL', position: 'haut gauche', zone: 0, ligne0: 0, colonne0: 0, eprom: 'U7' },
+  { nom: 'TR', position: 'haut droite', zone: 1, ligne0: 0, colonne0: 8, eprom: 'U2' },
+  { nom: 'BL', position: 'bas gauche',  zone: 2, ligne0: 8, colonne0: 0, eprom: 'U6' },
+  { nom: 'BR', position: 'bas droite',  zone: 3, ligne0: 8, colonne0: 8, eprom: 'U8' },
+];
+
+/* Adresse, dans le fichier, de l'octet (zone, image, ligne). */
+function adresse(zone, image, ligne) {
+  return zone * TAILLE_ZONE + image * 8 + ligne;
+}
+\end{codeannexe}
+
+\subsection*{La relecture du fichier}
+
+Cette fonction rejoue le travail du circuit pour une image.
+
+\begin{codeannexe}
+function decoderFichierUnique(bin, image, s) {
+  const vu = vide(), allume = s.colsActiveBas ? 0 : 1;
+  for (const m of MATRICES)
+    for (let ligne = 0; ligne < 8; ligne++) {
+      const octet = bin[adresse(m.zone, image, ligne)];
+      for (let bit = 0; bit < 8; bit++) {
+        if (((octet >> bit) & 1) !== allume) continue;
+        const [r, c] = orienter(ligne, bit, m.nom, s);
+        vu[(m.ligne0 + r) * N + m.colonne0 + c] = 1;
+      }
+    }
+  return vu;
+}
+\end{codeannexe}
+
+Le contrôle avant export compte les images qui ne se relisent pas à l'identique.
+
+\begin{codeannexe}
+function verifierFichierUnique(bin, images, s) {
+  let erreurs = 0;
+  for (let image = 0; image < IMAGES_MAX; image++)
+    if (!egal(decoderFichierUnique(bin, image, s), images[image])) erreurs++;
+  return erreurs;
+}
+\end{codeannexe}
+
+\chapter{Guide d'utilisation}
+\label{an:guide}
+
+\subsection*{Installation}
+
+Copier \texttt{PharmaLED\_Studio.html} sur l'ordinateur et l'ouvrir d'un double-clic dans Edge, Chrome ou Firefox. Aucune connexion n'est nécessaire.
+
+\subsection*{Créer une animation}
+
+\begin{enumerate}
+  \item Dans \textbf{Créer}, choisir une source : image, dessin, texte, émoji ou pictogramme.
+  \item Choisir un effet dans la galerie, puis cliquer sur \og Ajouter au scénario \fg{}.
+  \item Dans \textbf{Scénario}, ajouter d'autres scènes, les réordonner et régler leur durée. La barre du haut montre les images utilisées sur 256.
+  \item Choisir la fin du scénario s'il dure moins de 16,38~s, puis cliquer sur \og Lire \fg{} pour voir l'animation.
+\end{enumerate}
+
+On peut aussi partir d'un des quinze exemples et le modifier.
+
+\subsection*{Afficher l'animation dans Proteus}
+
+\begin{enumerate}
+  \item Dans \textbf{Exporter}, cliquer sur \og Télécharger \fg{}.
+  \item Enregistrer \fichierbin{} dans le dossier \texttt{0} du projet Proteus, en remplaçant l'ancien fichier. Le nom doit rester exactement le même.
+  \item Lancer la simulation, ou la relancer si elle tournait déjà : les mémoires ne lisent le fichier qu'au démarrage.
+\end{enumerate}
+
+\enlargethispage{3\baselineskip}
+\subsection*{En cas de problème}
+
+Le tableau~\ref{tab:problemes} rassemble les cas les plus fréquents.
+
+\begin{table}[H]
+  \caption{Problèmes courants}
+  \label{tab:problemes}
+  \footnotesize\renewcommand{\arraystretch}{1.05}
+  \begin{tabularx}{\linewidth}{@{}P{4cm}P{6.2cm}Y@{}}
+    \toprule
+    \tete{Constat} & \tete{Cause probable} & \tete{Solution} \\
+    \midrule
+    L'ancienne animation s'affiche & fichier renommé, par exemple \og (1) \fg{}, ou simulation non relancée & rétablir le nom exact, relancer \\
+    L'écran reste noir & fichier absent du dossier, ou scénario vide & vérifier le chemin \emph{Image File} \\
+    L'animation paraît trop lente & simulation plus lente que le temps réel & comparer avec le temps affiché par Proteus \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\chapter{Les quinze scénarios d'exemple}
+\label{an:exemples}
+
+Le tableau~\ref{tab:exemples} décrit les scénarios fournis. Chacun se charge d'un clic et peut servir de point de départ.
+
+{\small\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}P{3.4cm}C{1.4cm}C{1.4cm}P{8.2cm}@{}}
+\caption{Scénarios fournis avec l'application}\label{tab:exemples}\\
+\toprule
+\tete{Scénario} & \tete{Images} & \tete{Durée} & \tete{Contenu} \\
+\midrule
+\endfirsthead
+\toprule
+\tete{Scénario} & \tete{Images} & \tete{Durée} & \tete{Contenu} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Croix de pharmacie & 256 & 16,38 s & apparition, trois clignotements, puis croix fixe \\
+Pharmacie de garde & 256 & 16,38 s & croix montée quart par quart, puis texte défilant en découpe \\
+Ouvert 24h/24 & 256 & 16,38 s & rideau sur la croix, texte en découpe, puis négatif \\
+Nuit & 256 & 16,38 s & croix en spirale, \og DE NUIT \fg{}, puis la lune \\
+Démonstration & 256 & 16,38 s & enchaînement des principaux effets \\
+Texte puis croix & 256 & 16,38 s & texte défilant, puis la croix s'allume \\
+Serpent et bâton & 256 & 16,38 s & le serpent s'enroule autour du bâton, puis clignote \\
+Croix et texte & 256 & 16,38 s & texte en découpe sur une croix qui éclot \\
+Croix de référence & 128 & 8,19 s & animation validée dans Proteus ; jouée deux fois par cycle \\
+Mire de calibration & 64 & 4,10 s & écran plein, quarts et moitiés ; jouée quatre fois par cycle \\
+La croix voyageuse & 256 & 16,38 s & la croix saute d'un coin à l'autre, puis quatre petites croix se rejoignent \\
+Ambulance & 256 & 16,38 s & ambulance qui traverse l'écran, gyrophare, \og URGENCES \fg{} sur une étoile \\
+Battement de cœur & 256 & 16,38 s & électrocardiogramme défilant, puis cœur qui bat \\
+Recto verso & 256 & 16,38 s & la croix se retourne sur le caducée, puis sur \og PHARMACIE \fg{} \\
+Volume & 256 & 16,38 s & \og PHARMACIE \fg{} sur un cube, \og DE GARDE \fg{} sur un cylindre, puis la croix \\
+\end{longtable}}

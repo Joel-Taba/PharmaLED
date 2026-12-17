@@ -1,0 +1,175 @@
+\chapter{Généralités}
+\label{ch:generalites}
+
+Ce chapitre rassemble les notions nécessaires pour lire la suite. Il part du système embarqué, puis présente les briques du montage : bascules, compteurs, mémoires, décodeurs et matrices à LED. Il se termine par l'image numérique, que l'application manipule.
+
+\section{Systèmes embarqués et temps réel}
+
+Un \textbf{système embarqué} est un système électronique autonome sur lequel est déployé un programme spécialisé dans une tâche précise. Ce programme tourne localement, sur une carte équipée d'un microcontrôleur ou d'un microprocesseur \cite{cours}. Un distributeur de billets ou le calculateur d'un moteur en sont des exemples.
+
+Un \textbf{système temps réel} contrôle un procédé physique à une vitesse adaptée à l'évolution de ce procédé \cite{cours}. Un résultat juste mais trop tardif y est un mauvais résultat. Ce qui compte n'est pas la rapidité mais la prévisibilité, c'est-à-dire la garantie que chaque action se produit à l'instant voulu \cite{stankovic}.
+
+\retenons Le feu de pharmacie étudié ne contient ni microcontrôleur ni programme : son comportement est inscrit dans les liaisons entre ses composants, ce que l'on appelle la \textbf{logique câblée}. Il garde l'exigence centrale du temps réel, car chaque ligne doit s'allumer à la milliseconde prévue. Cette exigence est tenue par construction, puisque tous les signaux viennent de la même horloge.
+
+\section{Représentation de l'information}
+
+Un circuit numérique ne manipule que deux valeurs, 0 et 1. Un chiffre binaire s'appelle un \textbf{bit}, et huit bits forment un \textbf{octet}. Avec $n$ bits, on écrit $2^n$ valeurs différentes : 8 avec 3 bits, 256 avec 8 bits, 8192 avec 13 bits. Ces trois nombres se retrouvent dans tout le rapport : 8 lignes, 256 images, 8192 octets. Le bit de droite est le bit de poids faible, celui de gauche le bit de poids fort :
+\begin{equation}
+  (1110)_2 = 1\times 2^3 + 1\times 2^2 + 1\times 2^1 + 0\times 2^0 = 14 .
+\end{equation}
+L'écriture hexadécimale résume quatre bits en un caractère, de 0 à 9 puis de A à F. On la reconnaît au préfixe \texttt{0x}. L'octet 1110 0000 s'écrit ainsi \hexa{E0}.
+
+Dans un circuit, un 0 et un 1 sont des tensions. Sous 5~V, un circuit 74HC lit un 0 en dessous de 1,5~V et un 1 au-dessus de 3,5~V \cite{ti4040}. Entre les deux, le résultat n'est pas garanti.
+
+Certaines broches agissent à 1, d'autres à 0. Les secondes sont dites \textbf{actives à l'état bas} et se notent avec une barre, comme \barre{CE}. Une sortie peut aussi prendre un troisième état, la \textbf{haute impédance} : elle se comporte alors comme si elle était débranchée, ce qui permet à plusieurs composants de partager les mêmes fils. Une entrée inutilisée, enfin, ne reste jamais en l'air : elle est reliée à la masse ou à l'alimentation.
+
+\section{Bascules et registres}
+
+\subsection{De la porte logique à la bascule}
+
+\annonce Une porte logique n'a pas de mémoire : sa sortie dépend uniquement de ses entrées du moment. Pour retenir une information, il faut ramener la sortie vers l'entrée. C'est le principe de la \textbf{bascule}, l'élément qui mémorise un bit \cite{tocci}. Le montage le plus simple est le latch SR, formé de deux portes NOR dont chaque sortie revient sur l'entrée de l'autre (figure~\ref{fig:latch_sr}).
+
+\fig[0.36]{latch_sr}{Latch SR à portes NOR}{latch_sr}
+
+L'entrée S (\emph{Set}) met la sortie Q à 1, l'entrée R (\emph{Reset}) la remet à 0. Quand les deux sont à 0, Q garde sa dernière valeur : le bit est mémorisé. Les deux à 1 forment une combinaison interdite.
+
+\subsection{La bascule D}
+
+\annonce Le \textbf{latch D} supprime ce cas interdit. Il n'a qu'une entrée de donnée, D, que la sortie recopie tant que l'entrée de validation est à 1. La \textbf{bascule D} est plus précise : elle ne recopie D qu'au \textbf{front} de l'horloge, c'est-à-dire au passage d'un niveau à l'autre. Entre deux fronts, sa sortie ne bouge pas. La figure~\ref{fig:chrono_bascule} soumet les deux circuits aux mêmes signaux.
+
+\fig[0.74]{chrono_bascule}{Latch D et bascule D soumis aux mêmes signaux}{chrono_bascule}
+
+Une bascule réagit au front montant, de 0 à 1, ou au front descendant, de 1 à 0. Les compteurs du montage avancent sur le front \emph{descendant}.
+
+\subsection{Le registre}
+
+\annonce Un \textbf{registre} est un groupe de bascules D qui partagent la même horloge. Huit bascules mémorisent ainsi un octet en une seule fois. Dans un \textbf{registre à décalage}, la sortie de chaque bascule alimente l'entrée de la suivante, et les bits avancent d'un cran à chaque front. Le 74HC595 en est l'exemple classique : il reçoit 8 bits en série et les présente en parallèle \cite{ti595}. La figure~\ref{fig:registres} montre les deux montages.
+
+\fig[0.76]{registres}{Registre parallèle et registre à décalage de 4 bits}{registres}
+
+\retenons Le montage ne contient aucun registre séparé, mais il repose entièrement sur des bascules : un compteur 74HC4040 en contient douze.
+
+\section{Horloge et compteurs}
+
+\subsection{De l'horloge au compteur}
+
+Une horloge est un signal carré qui alterne entre 0 et 1 à un rythme régulier. Sa période est l'inverse de sa fréquence : à 1~kHz, une impulsion arrive toutes les millisecondes. L'horloge ne porte aucune donnée, elle donne le rythme.
+
+\annonce Une bascule câblée pour changer d'état à chaque front descendant produit un signal deux fois plus lent que celui qu'elle reçoit. Si sa sortie sert d'horloge à une deuxième bascule, celle-ci divise encore par deux, et ainsi de suite (figure~\ref{fig:compteur_bascules}).
+
+\fig[0.76]{compteur_bascules}{Compteur asynchrone de 4 bits}{compteur_bascules}
+
+\annonce Lues ensemble, les sorties forment un nombre binaire qui augmente de 1 à chaque impulsion : c'est un \textbf{compteur}. La fréquence de la sortie Q$_n$ vaut :
+\begin{equation}
+  f_{Q_n} = \frac{f}{2^{\,n+1}} .
+  \label{eq:division}
+\end{equation}
+\annonce La figure~\ref{fig:chrono_compteur} le montre sur six sorties.
+
+\fig[0.74]{chrono_compteur}{Sorties Q0 à Q5 d'un compteur binaire}{chrono_compteur}
+
+Les trois premières, Q0 à Q2, comptent de 0 à 7 et recommencent toutes les 8 impulsions. La sortie Q5 produit un seul front descendant toutes les 64 impulsions.
+
+\subsection{Les types de compteurs}
+
+\annonce Dans un compteur \emph{asynchrone}, chaque bascule est déclenchée par la précédente, et les retards s'ajoutent. Dans un compteur \emph{synchrone}, toutes les bascules reçoivent la même horloge et changent ensemble \cite{tocci}. Un compteur \emph{binaire} de $n$ bits parcourt toutes les valeurs de 0 à $2^n-1$, alors qu'un compteur \emph{BCD}, ou décimal, revient à 0 après 9. Le tableau~\ref{tab:compteurs} compare les deux compteurs étudiés en cours et celui du montage.
+
+\begin{table}[H]
+  \caption{Compteurs étudiés en cours et compteur du montage}
+  \label{tab:compteurs}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{1.8cm}P{4.9cm}Y@{}}
+    \toprule
+    \tete{Circuit} & \tete{Type} & \tete{Particularités} \\
+    \midrule
+    7490 & décimal, asynchrone & compte de 0 à 9 ; remise à 0 et mise à 9 \cite{ti90} \\
+    74190 & décimal, synchrone & compte ou décompte ; départ programmable \cite{ti190} \\
+    74HC4040 & binaire, asynchrone, 12 bits & front descendant ; remis à 0 par MR \cite{ti4040} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\retenons Un même compteur fournit des signaux rapides, sur ses bits de poids faible, et lents, sur ses bits de poids fort. Le montage exploite cette propriété : les bits rapides désignent la ligne, les bits lents l'image.
+
+\section{Mémoires mortes}
+
+\subsection{Principe et familles}
+
+Une mémoire se comporte comme un tableau de cases numérotées. On lui présente le numéro d'une case, l'\emph{adresse}, et elle répond par son contenu, la \emph{donnée}, en général un octet. Avec $n$ lignes d'adresse, on atteint $2^n$ cases. Deux broches de commande complètent l'ensemble : \barre{CE} (\emph{Chip Enable}) sélectionne la puce et \barre{OE} (\emph{Output Enable}) autorise ses sorties. Les deux doivent être à 0 pour que la donnée apparaisse.
+
+\annonce Une mémoire morte garde son contenu sans alimentation. Les familles diffèrent par la manière d'écrire et d'effacer (tableau~\ref{tab:rom}).
+
+\begin{table}[H]
+  \caption{Familles de mémoires mortes, d'après \cite{cours}}
+  \label{tab:rom}
+  \small
+  \begin{tabularx}{\linewidth}{@{}P{2cm}YY@{}}
+    \toprule
+    \tete{Famille} & \tete{Écriture} & \tete{Effacement} \\
+    \midrule
+    ROM & à la fabrication & impossible \\
+    PROM & une seule fois, par l'utilisateur & impossible \\
+    EPROM & avec un programmateur & aux ultraviolets, toute la puce à la fois \\
+    EEPROM & électrique & électrique, case par case \\
+    Flash & électrique & électrique, par blocs ou en une fois \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{L'EPROM 27C64}
+
+La 27C64 contient 8192 octets, soit 64~Kbit, d'où son nom. Elle possède donc 13 broches d'adresse, A0 à A12, et 8 broches de données, D0 à D7. En lecture, \barre{CE} et \barre{OE} sont à 0, \barre{PGM} est à 1 et VPP reste à 5~V. La programmation demande 12,5~V sur VPP, et l'effacement 15 à 20 minutes sous une lampe ultraviolette \cite{st27c64}. Dans Proteus, rien de cela n'est simulé : on indique un fichier binaire dans les propriétés du composant, et la simulation le charge au démarrage.
+
+\retenons Une mémoire morte convient à une animation calculée à l'avance. La capacité de la 27C64, 8192 octets, est aussi celle d'une animation complète sur quatre matrices.
+
+\section{Décodeurs}
+
+\annonce Un \textbf{décodeur} reçoit un nombre binaire et active la sortie qui porte ce numéro. Le 74HC138 est un décodeur \og 3 vers 8 \fg{} dont les sorties sont actives à 0 : la sortie choisie passe à 0, les sept autres restent à 1. Ses trois entrées de validation doivent être à leur niveau actif, sinon toutes les sorties restent à 1 \cite{ti138}. Le tableau~\ref{tab:138} donne sa table de vérité.
+
+\begin{table}[H]
+  \centering
+  \caption{Table de vérité du 74HC138 lorsqu'il est validé}
+  \label{tab:138}
+  \small\renewcommand{\arraystretch}{1.02}
+  \begin{tabular}{@{}ccc@{\hspace{1.2em}}cccccccc@{}}
+    \toprule
+    C & B & A & Y0 & Y1 & Y2 & Y3 & Y4 & Y5 & Y6 & Y7 \\
+    \midrule
+    0 & 0 & 0 & \textbf{0} & 1 & 1 & 1 & 1 & 1 & 1 & 1 \\
+    0 & 0 & 1 & 1 & \textbf{0} & 1 & 1 & 1 & 1 & 1 & 1 \\
+    0 & 1 & 0 & 1 & 1 & \textbf{0} & 1 & 1 & 1 & 1 & 1 \\
+    0 & 1 & 1 & 1 & 1 & 1 & \textbf{0} & 1 & 1 & 1 & 1 \\
+    1 & 0 & 0 & 1 & 1 & 1 & 1 & \textbf{0} & 1 & 1 & 1 \\
+    1 & 0 & 1 & 1 & 1 & 1 & 1 & 1 & \textbf{0} & 1 & 1 \\
+    1 & 1 & 0 & 1 & 1 & 1 & 1 & 1 & 1 & \textbf{0} & 1 \\
+    1 & 1 & 1 & 1 & 1 & 1 & 1 & 1 & 1 & 1 & \textbf{0} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Matrices à LED et multiplexage}
+
+Une LED ne s'allume que si le courant la traverse dans le bon sens. Commander séparément les 64 LED d'une matrice 8~×~8 demanderait un fil par LED. La matrice évite ce câblage : chaque LED se trouve au croisement d'une ligne et d'une colonne, et il ne reste que $8 + 8 = 16$ broches. Dans les matrices du montage, une LED s'allume quand sa ligne est à 0 et sa colonne à 1.
+
+\annonce Ce partage a une conséquence. Si deux lignes étaient actives en même temps, une colonne à 1 allumerait une LED dans chacune d'elles. On n'active donc qu'une ligne à la fois, avec ses propres colonnes, puis la suivante : c'est le \textbf{multiplexage}, ou balayage \cite{broadcom}. La figure~\ref{fig:matrice} montre un de ces instants.
+
+\fig[0.7]{matrice}{Multiplexage d'une matrice 8~×~8}{matrice}
+
+Si le balayage est assez rapide, l'œil ne s'en aperçoit pas : une image continue d'être perçue un court moment après sa disparition, et les lignes se fondent en une image complète. C'est la \textbf{persistance rétinienne}. Une note d'application de Broadcom recommande de dépasser 60 rafraîchissements par seconde \cite{broadcom}. Les études sur la vision situent le seuil de détection du scintillement entre 50 et 90~Hz, selon l'intensité et le contraste \cite{cff}. En contrepartie, chaque LED n'est allumée que pendant un huitième du temps et paraît moins lumineuse.
+
+\retenons Le multiplexage ramène 64 fils à 16, à condition de n'activer qu'une ligne à la fois et de les parcourir vite. Nous fixons le seuil à atteindre à 60 rafraîchissements par seconde.
+
+\section{Image numérique et pixelisation}
+
+\annonce Une image numérique est un tableau de points, les \emph{pixels}, dont la couleur occupe en général trois octets. La \textbf{pixelisation} réduit ce tableau à une grille plus grossière, où chaque point est ici allumé ou éteint. Une image de 240~×~200 pixels en couleur occupe 144\,000 octets, la grille de 16~×~16 en occupe 32 (figure~\ref{fig:pixelisation}).
+
+\fig[0.76]{pixelisation}{De l'image en couleur à la grille de 16~×~16 LED}{pixelisation}
+
+Pour décider si un point est allumé, la méthode la plus simple compare sa luminosité à un \textbf{seuil}, que la méthode d'Otsu calcule automatiquement à partir des niveaux de gris \cite{otsu}. Le \textbf{tramage}, lui, rend une nuance en dispersant des points allumés \cite{floyd}.
+
+Une animation est une suite d'images fixes montrées assez vite. Le sujet appelle chacune d'elles une \textbf{trame}, l'application une \textbf{image}. Les deux mots désignent la même chose, et ce rapport emploie \emph{image}.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Des bascules en chaîne forment un compteur, dont les bits rapides désignent une ligne et les bits lents une image. Un décodeur active cette ligne, une mémoire fournit les colonnes, et le multiplexage transforme ces lignes successives en une image. Le chapitre suivant examine la façon dont d'autres systèmes résolvent le même problème.

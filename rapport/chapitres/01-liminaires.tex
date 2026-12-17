@@ -1,0 +1,96 @@
+\chapitresansnumero{Remerciements}
+
+Nous remercions le Dr Ngounou, qui propose ce projet et dont le cours de systèmes temps réel et embarqués fournit les notions sur lesquelles il repose : compteurs, mémoires, horloge et simulation sous Proteus.
+
+Nos remerciements vont aussi au département de génie informatique de l'École nationale supérieure polytechnique de Yaoundé, pour la formation reçue et le cadre de travail.
+
+Nous remercions enfin toutes les personnes qui, de près ou de loin, ont contribué à ce travail.
+
+\chapitresansnumero{Résumé}
+
+Un feu de pharmacie est un écran à LED qui affiche des images en mouvement. Le commander demande d'allumer des centaines de points au bon moment, et de conserver l'animation quelque part. Ce travail conçoit un tel feu, de 16~×~16 LED, sans microcontrôleur : le montage ne contient que des compteurs, un décodeur, des mémoires et une seule horloge. Il développe aussi l'application qui prépare le contenu de ces mémoires. La démarche adoptée combine l'étude des fiches techniques, la simulation du circuit sous Proteus et le développement itératif d'un logiciel. Deux compteurs 74HC4040 désignent l'un la ligne à allumer, l'autre l'image à montrer ; un décodeur 74HC138 active les lignes l'une après l'autre ; quatre EPROM 27C64 fournissent les colonnes. Les quatre mémoires reçoivent le même fichier de 8192 octets, et deux broches d'adresse câblées à des niveaux fixes limitent chacune à sa part. L'application, PharmaLED Studio, tient dans un seul fichier HTML et fonctionne hors ligne. Elle transforme une image, un dessin, un texte ou un pictogramme en animation, puis écrit le fichier binaire et le relit avant de le livrer. Les résultats incluent une animation de 256 images de 64~ms, soit 16,38~s, un écran redessiné 125 fois par seconde, trois essais conformes dans Proteus et 237 tests automatiques réussis. Comparée aux réalisations du même type examinées, la solution se distingue par un fichier commun aux quatre mémoires et par une application complète de création. Elle reste bornée par le montage : deux niveaux par LED, une durée fixe et aucune interaction.
+
+\medskip
+\noindent\textbf{Mots-clés :} feu de pharmacie, logique câblée, matrice à LED, multiplexage, EPROM.
+
+\begin{otherlanguage}{english}
+\chapitresansnumero{Abstract}
+
+A pharmacy sign is an LED display that shows moving pictures. Driving it means lighting hundreds of dots at the right time, and keeping the animation somewhere. This work designs such a sign, with 16~×~16 LEDs and no microcontroller: the circuit contains only counters, a decoder, memories and a single clock. It also develops the application that prepares the content of these memories. The approach combines the study of datasheets, the simulation of the circuit in Proteus and the iterative development of a piece of software. Two 74HC4040 counters select the row to light and the frame to show; a 74HC138 decoder activates the rows one after the other; four 27C64 EPROMs supply the columns. All four memories hold the same 8192-byte file, and two address pins wired to fixed levels restrict each of them to its own part. The application, PharmaLED Studio, is a single HTML file that works offline. It turns an image, a drawing, a text or a pictogram into an animation, then writes the binary file and reads it back before delivering it. The results include an animation of 256 frames of 64~ms, that is 16.38~s, a display refreshed 125 times per second, three conclusive tests in Proteus and 237 successful automated tests. Compared with the similar designs examined, the solution stands out through a file shared by the four memories and a complete authoring application. It remains bounded by the circuit: two levels per LED, a fixed duration and no interaction.
+
+\medskip
+\noindent\textbf{Keywords:} pharmacy sign, hard-wired logic, LED matrix, multiplexing, EPROM.
+\end{otherlanguage}
+
+\clearpage
+\renewcommand{\contentsname}{Sommaire}
+\listeserree{\tableofcontents}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Table des figures}
+\listeserree[0.93]{\listoffigures}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Liste des tableaux}
+\listeserree[1.0]{\listoftables}
+
+\chapitresansnumero{Liste des abréviations}
+
+{\small\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}P{2.4cm}P{12.6cm}@{}}
+\toprule
+\tete{Sigle} & \tete{Signification} \\
+\midrule
+\endhead
+\multicolumn{2}{@{}l}{\textbf{\textcolor{vert}{Institution}}} \\
+ENSPY & École nationale supérieure polytechnique de Yaoundé \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{\textcolor{vert}{Composants et technologies}}} \\
+EEPROM & \emph{Electrically Erasable Programmable Read-Only Memory} \\
+EPROM & \emph{Erasable Programmable Read-Only Memory}, mémoire effaçable aux ultraviolets \\
+FPGA & \emph{Field-Programmable Gate Array}, circuit logique programmable \\
+LED & \emph{Light-Emitting Diode}, diode électroluminescente \\
+PROM & \emph{Programmable Read-Only Memory}, mémoire programmable une seule fois \\
+ROM & \emph{Read-Only Memory}, mémoire morte \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{\textcolor{vert}{Signaux et broches}}} \\
+BCD & \emph{Binary-Coded Decimal}, décimal codé en binaire \\
+CE, OE & \emph{Chip Enable}, \emph{Output Enable} : sélection d'une puce, validation de ses sorties \\
+CLK & \emph{Clock}, entrée d'horloge \\
+CLOCK & composant horloge de Proteus \\
+MR & \emph{Master Reset}, remise à zéro d'un compteur \\
+PGM, VPP & broches de programmation d'une EPROM \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{\textcolor{vert}{Logiciel et conception}}} \\
+EF, ENF & exigence fonctionnelle, exigence non fonctionnelle \\
+HTML & \emph{HyperText Markup Language} \\
+SHA-256 & fonction de hachage qui donne une empreinte de 256 bits d'un fichier \\
+UML & \emph{Unified Modeling Language}, langage de modélisation unifié \\
+\bottomrule
+\end{longtable}}
+
+\chapitresansnumero{Glossaire}
+
+\begin{description}[style=unboxed,leftmargin=1.4em,itemsep=0.35em]
+  \item[Adresse :] numéro qui désigne une case d'une mémoire. Une 27C64 possède 8192 adresses, de 0 à 8191.
+  \item[Balayage :] parcours des huit lignes d'une matrice, allumées l'une après l'autre. Il dure ici 8~ms.
+  \item[Bascule :] circuit qui mémorise un bit.
+  \item[Budget :] dans l'application, les 256 images disponibles pour une animation.
+  \item[Calque :] texte qui défile par-dessus un motif.
+  \item[Compteur :] suite de bascules dont les sorties forment un nombre qui augmente de 1 à chaque impulsion.
+  \item[Décodeur :] circuit qui reçoit un nombre et active la seule sortie portant ce numéro.
+  \item[Empreinte :] valeur courte calculée à partir d'un fichier. Deux fichiers différents ont, en pratique, des empreintes différentes.
+  \item[Front :] passage d'un signal d'un niveau à l'autre, montant de 0 à 1, descendant de 1 à 0.
+  \item[Haute impédance :] état d'une sortie qui se comporte comme si elle était débranchée.
+  \item[Image (ou trame) :] grille de 16~×~16 points affichée pendant 64~ms.
+  \item[Logique câblée :] logique dont le comportement est inscrit dans les liaisons entre composants, sans programme.
+  \item[Multiplexage :] partage des mêmes fils entre plusieurs éléments servis à tour de rôle.
+  \item[Niveau actif :] niveau, 0 ou 1, auquel une broche produit son effet.
+  \item[Registre :] groupe de bascules qui mémorisent plusieurs bits au même instant.
+  \item[Scénario :] dans l'application, suite de scènes qui compose une animation.
+  \item[Scène :] visuel accompagné d'un effet et d'une durée.
+  \item[Visuel :] ce que l'on veut montrer, motif de 16~×~16 points ou texte.
+  \item[Zone :] quart du fichier binaire, soit 2048 octets, lu par une seule mémoire.
+\end{description}
