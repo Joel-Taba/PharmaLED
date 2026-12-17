@@ -23,7 +23,7 @@ Ce chapitre décrit l'application qui produit le fichier des mémoires. Il justi
   \end{tabularx}
 \end{table}
 
-\retenons La page HTML autonome est la seule solution qui ne demande rien à installer et qui fonctionne sur tous les systèmes. L'application tient dans un unique fichier, \texttt{PharmaLED\_Studio.html}, d'environ 370~Ko, qui s'ouvre d'un double-clic dans un navigateur. Il n'y a ni installation, ni serveur, ni accès à Internet, ni bibliothèque externe.
+\retenons La page HTML autonome est la seule solution qui ne demande rien à installer et qui fonctionne sur tous les systèmes. L'application tient dans un unique fichier, \texttt{PharmaLED\_Studio.html}, d'environ 400~Ko, qui s'ouvre d'un double-clic dans un navigateur. Il n'y a ni installation, ni serveur, ni accès à Internet, ni bibliothèque externe.
 
 Un navigateur suffit pour s'en servir. Seule sa réalisation demande d'autres outils : Python assemble les sources en un seul fichier, Node.js exécute les tests automatiques et Git suit les versions.
 
@@ -33,7 +33,7 @@ Un navigateur suffit pour s'en servir. Seule sa réalisation demande d'autres ou
 
 \fig[0.74]{architecture_appli}{Organisation de l'application}{architecture_appli}
 
-Cette séparation répond à l'exigence ENF7. Le cœur, d'environ 2300 lignes, s'exécute et se teste sans navigateur, avec Node.js, et une erreur de calcul est détectée sans ouvrir l'application.
+Cette séparation répond à l'exigence ENF7. Le cœur, d'environ 3000 lignes, s'exécute et se teste sans navigateur, avec Node.js, et une erreur de calcul est détectée sans ouvrir l'application.
 
 L'utilisateur suit trois étapes : créer, composer, exporter. Les mots propres à l'application, comme \emph{visuel}, \emph{scène} ou \emph{budget}, sont définis dans le glossaire.
 
@@ -63,9 +63,9 @@ L'écart mesuré donne un pourcentage de ressemblance, affiché sous l'aperçu. 
 \end{equation}
 où $C_i$ est la valeur floutée de l'image au point $i$, $L_i$ celle de la grille de LED floutée de la même façon, et $w_i$ un poids plus fort sur les contours. La ressemblance affichée vaut $1 - \sqrt{E}$.
 
-\annonce L'utilisateur garde la main grâce à trois réglages : le rendu, l'épaisseur et la marge. Les autres sont rangés dans un panneau replié, et chacun est accompagné d'une aide qui dit quand s'en servir. La figure~\ref{fig:rendus} compare les quatre rendus proposés.
+\annonce L'utilisateur garde la main grâce à trois réglages : le rendu, l'épaisseur et la marge. Les autres sont rangés dans un panneau replié, et chacun est accompagné d'une aide qui dit quand s'en servir. La figure~\ref{fig:rendus} compare quatre des six rendus proposés.
 
-\fig[0.96]{rendus}{Une même image selon les quatre rendus}{rendus}
+\fig[0.96]{rendus}{Une même image selon quatre rendus}{rendus}
 
 \subsection{À partir d'un dessin}
 
@@ -90,35 +90,37 @@ Chaque grille est enregistrée sous la forme de 64 caractères hexadécimaux, so
 
 \subsection{Les effets}
 
-\annonce Un effet reçoit une grille et calcule la suite d'images qui la met en mouvement. L'application en compte 23, classés par famille dans le tableau~\ref{tab:effets}.
+\annonce Un effet reçoit une grille et calcule la suite d'images qui la met en mouvement. L'application en compte 47, classés par famille dans le tableau~\ref{tab:effets}.
 
 \begin{table}[H]
   \caption{Les effets par famille}
   \label{tab:effets}
   \small
-  \begin{tabularx}{\linewidth}{@{}P{3.6cm}Y@{}}
+  \begin{tabularx}{\linewidth}{@{}P{2.4cm}Y@{}}
     \toprule
     \tete{Famille} & \tete{Effets} \\
     \midrule
-    Faire apparaître & apparition, éclosion, balayage, tracé, contour, construction, spirale, dissolution, pluie, rideau, zoom \\
-    Animer sur place & image fixe, clignotement, battement, négatif, rotation, retournement, quarts \\
-    Déplacer & défilement, saut, rassemblement \\
-    Enchaîner ou effacer & disparition, retournement vers un autre visuel \\
+    Magie & feu d'artifice, tourbillon, métamorphose, baguette magique, averse, explosion, scintillement, radar, dissolution \\
+    3D & cube, fil de fer, pièce, globe, hyperespace, horizon, volets, tunnel \\
+    Jeux & gélule gloutonne, briques \\
+    Santé & gélule, comprimé, goutte, remplissage, tracé du cœur, ADN, battement \\
+    Mouvement & défilement, rotation, retournement, quarts, pluie, saut, rassemblement, zoom \\
+    Simples & image fixe, apparition, disparition, clignotement, construction, tracé, contour, balayage, éclosion, rideau, spirale, négatif \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Les effets se choisissent dans une galerie, où chaque carte joue l'effet sur le visuel de l'utilisateur.
+\annonce Dans la galerie, chaque carte joue son effet sur le visuel de l'utilisateur. La figure~\ref{fig:effets} en montre cinq, image par image.
 
-\annonce La figure~\ref{fig:effets} montre cinq de ces effets, image par image.
+\fig[0.56]{effets}{Cinq effets appliqués à la croix, avec le numéro de l'image dans l'effet}{effets}
 
-\fig[0.7]{effets}{Cinq effets appliqués à la croix, avec le numéro de l'image dans l'effet}{effets}
-
-Deux effets appellent une explication :
+Quatre effets appellent une explication :
 
 \begin{itemize}
   \item \textbf{Quarts} allume l'écran quart par quart. Comme chaque quart est une matrice, et donc une EPROM, cet effet rend visible l'organisation du montage ;
-  \item \textbf{Dissolution} allume les LED dans un ordre désordonné. Ce désordre vient d'un générateur pseudo-aléatoire dont le départ est fixe : le même scénario donne toujours le même fichier, à l'octet près.
+  \item \textbf{Métamorphose} associe chaque point d'un dessin à un point proche d'un autre, puis le fait glisser jusqu'à lui ;
+  \item \textbf{Cube} peint deux dessins sur un cube qui tourne. Le relief vient de la perspective : ce qui est loin est plus petit ;
+  \item \textbf{Dissolution} allume les LED dans le désordre. Le tirage pseudo-aléatoire a un départ fixe : le même scénario donne toujours le même fichier, à l'octet près.
 \end{itemize}
 
 \subsection{Le texte en volume}
@@ -152,7 +154,7 @@ Une barre, toujours visible, montre les 256 images et la part de chaque scène. 
 
 L'aperçu y joue l'animation avec la cadence du montage, 64~ms par image.
 
-Quinze scénarios d'exemple sont fournis et peuvent être modifiés ; ils sont listés en annexe~\ref{an:exemples}.
+Dix-neuf scénarios d'exemple sont fournis et peuvent être modifiés ; ils sont listés en annexe~\ref{an:exemples}.
 
 \section{Étape 3 : exporter}
 

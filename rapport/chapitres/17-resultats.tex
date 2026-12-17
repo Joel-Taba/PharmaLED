@@ -78,7 +78,7 @@ Le dernier fichier contient une animation complète : une croix qui grandit, cli
 
 \section{Tests de l'application}
 
-\annonce L'application est contrôlée par 237 tests automatiques, exécutés avec Node.js sans bibliothèque externe : 81 portent sur le cœur et 156 sur l'interface. Tous réussissent. Le tableau~\ref{tab:tests} en donne les principaux thèmes.
+\annonce L'application est contrôlée par 269 tests automatiques, exécutés avec Node.js sans bibliothèque externe : 92 portent sur le cœur et 177 sur l'interface. Tous réussissent. Le tableau~\ref{tab:tests} en donne les principaux thèmes.
 
 \begin{table}[H]
   \caption{Principaux thèmes des tests automatiques}
@@ -105,7 +105,7 @@ Un outil complémentaire contrôle la mise en page dans un navigateur, à quatre
 
 \subsection{Les animations}
 
-\annonce La figure~\ref{fig:scenarios} montre quatre des quinze scénarios fournis, tels qu'ils sont écrits dans le fichier.
+\annonce La figure~\ref{fig:scenarios} montre quatre des dix-neuf scénarios fournis, tels qu'ils sont écrits dans le fichier.
 
 \fig[0.64]{scenarios}{Quatre scénarios d'exemple, relevés à sept instants (numéro d'image)}{scenarios}
 
@@ -127,9 +127,9 @@ Chacun dure un cycle complet de 16,38~s. Ces scénarios utilisent le même forma
     C2 & images dans l'ordre et au bon rythme & \textbf{oui} & essai du compteur : 64 impulsions par image \\
     C3 & une seule horloge & \textbf{oui} & un seul composant CLOCK ; U4 est cadencé par U1 \\
     C4 & plus de 60 rafraîchissements par seconde & \textbf{oui} & 125 par seconde, par le calcul \\
-    C5 & création et animation d'un motif & \textbf{oui} & onglet Dessin et 23 effets \\
+    C5 & création et animation d'un motif & \textbf{oui} & onglet Dessin et 47 effets \\
     C6 & fichier lu correctement par le montage & \textbf{oui} & essai de la croix \\
-    C7 & fichier conforme à la composition & \textbf{oui} & relecture des 256 images, 237 tests \\
+    C7 & fichier conforme à la composition & \textbf{oui} & relecture des 256 images, 269 tests \\
     C8 & utilisation sans installation ni connaissance du circuit & \textbf{oui} & un fichier HTML hors ligne, parcours en trois étapes \\
     \bottomrule
   \end{tabularx}
@@ -145,11 +145,11 @@ La seconde partie porte sur le contenu des mémoires. L'application part d'un de
 
 \subsection{Apports au regard des réalisations examinées}
 
-Les deux apports annoncés au chapitre~\ref{ch:etat} se vérifient. Les quatre EPROM pointent vers le même fichier, et l'essai d'orientation montre que chacune en lit la bonne part. L'application réunit l'import d'une image, 23 effets, l'aperçu à la vitesse du montage et la relecture du fichier, là où les outils décrits par les réalisations examinées partent d'un texte saisi ou d'images dessinées une à une.
+Les deux apports annoncés au chapitre~\ref{ch:etat} se vérifient. Les quatre EPROM pointent vers le même fichier, et l'essai d'orientation montre que chacune en lit la bonne part. L'application réunit l'import d'une image, 47 effets, l'aperçu à la vitesse du montage et la relecture du fichier, là où les outils décrits par les réalisations examinées partent d'un texte saisi ou d'images dessinées une à une.
 
 \subsection{Portée des vérifications}
 
-Les essais et les tests n'ont pas la même portée, et il convient de dire ce qu'ils ne prouvent pas. Les 237 tests portent sur le fichier et sur l'interface. Ils ne disent rien du câblage. Les trois essais portent sur le câblage, mais sur trois fichiers seulement. La conformité des autres animations à l'écran se déduit du format commun et de la relecture : elle n'est pas observée une à une.
+Les essais et les tests n'ont pas la même portée, et il convient de dire ce qu'ils ne prouvent pas. Les 269 tests portent sur le fichier et sur l'interface. Ils ne disent rien du câblage. Les trois essais portent sur le câblage, mais sur trois fichiers seulement. La conformité des autres animations à l'écran se déduit du format commun et de la relecture : elle n'est pas observée une à une.
 
 La cadence de 125 rafraîchissements par seconde est calculée à partir de l'horloge et cohérente avec la durée des images relevée à l'essai 2. L'absence de scintillement pour l'œil n'est en revanche pas mesurée, car la simulation ne s'exécute pas toujours en temps réel.
 

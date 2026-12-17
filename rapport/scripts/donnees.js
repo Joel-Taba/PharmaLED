@@ -15,6 +15,8 @@ E('Apparition', croix, 'apparition', 32); E('Spirale', croix, 'spirale', 64); E(
 E('Pluie', croix, 'pluie', 64); E('Rotation', croix, 'rotation', 64, { mode: 'continu', tours: 1 });
 E('Zoom', croix, 'zoom', 32); E('Dissolution', croix, 'dissolution', 48); E('Rassemblement', croix, 'rassemblement', 48);
 E('Retournement', croix, 'retourner', 32, { sens: 'horizontal', verso: { nom: 'Lune', grille: hex(g('Lune')) } });
+E('Feu d\'artifice', croix, 'feuArtifice', 64); E('Averse', croix, 'averse', 64); E('ADN', croix, 'adn', 80); E('Cube', croix, 'cube', 64);
+effets['Métamorphose'] = P.imagesSortie(croix, 'metamorphose', 48, { verso: { nom: 'Lune', grille: hex(g('Lune')) } }).map(hex);
 const volumes = {};
 for (const forme of ['cube', 'prisme', 'pave', 'cylindre', 'soi'])
   volumes[forme] = P.deplier(P.etapesTexte('PHARMACIE', 'normal', 'volume', 'normale', null, { forme, sens: 'gauche' }).etapes || P.etapesTexte('PHARMACIE', 'normal', 'volume', 'normale', null, { forme, sens: 'gauche' })).map(hex);

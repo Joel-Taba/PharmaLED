@@ -475,9 +475,9 @@ def architecture_appli():
     boite(ax, 2.1, 1.65, 1.85, .85, 'app.js', 'interface : pages, aperçus,\ngaleries, export', B, BC)
     boite(ax, 4.25, 1.65, 1.85, .85, 'index.html, style.css', 'structure et présentation', G, GC)
     boite(ax, 2.1, .3, 1.85, .95, 'core.js', 'calculs, sans interface :\nimage, effets, fichier')
-    boite(ax, 4.25, .3, 1.85, .95, 'defauts.json', '15 exemples,\n18 pictogrammes', A, AC)
+    boite(ax, 4.25, .3, 1.85, .95, 'defauts.json', '19 exemples,\n18 pictogrammes', A, AC)
     boite(ax, .05, 1.65, 1.4, .85, 'construire.py', 'assemble les\nfichiers sources', G, GC)
-    boite(ax, .05, .3, 1.4, .95, 'Tests Node', '81 sur le cœur,\n156 sur l\'interface')
+    boite(ax, .05, .3, 1.4, .95, 'Tests Node', '92 sur le cœur,\n177 sur l\'interface')
     for p in ([(3.0, 1.65), (3.0, 1.25)], [(4.25, .77), (3.95, .77)], [(4.25, 2.07), (3.95, 2.07)], [(1.45, 2.07), (1.9, 2.07)], [(1.45, .77), (2.1, .77)]):
         fl(ax, p)
     return fig
@@ -613,9 +613,9 @@ def rendus():
 def effets():
     E = D['effets']
     fig, ax = page(6.4, 4.31)
-    for k, n in enumerate(('Apparition', 'Spirale', 'Pluie', 'Rotation', 'Retournement')):
+    for k, n in enumerate(('Feu d\'artifice', 'Averse', 'ADN', 'Cube', 'Métamorphose')):
         L = E[n]
-        bande(ax, 3.59 - k * .87, n + ('\nvers la lune' if n == 'Retournement' else ''), L, [round(f * (len(L) - 1)) for f in (.04, .18, .32, .46, .6, .78, 1)])
+        bande(ax, 3.59 - k * .87, n.replace('Feu d\'', 'Feu\nd\'') + ('\nvers la lune' if n == 'Métamorphose' else ''), L, [round(f * (len(L) - 1)) for f in (.04, .18, .32, .46, .6, .78, 1)])
     return fig
 
 
