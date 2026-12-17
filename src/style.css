@@ -494,7 +494,29 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 dialog p { margin: 8px 0 16px; }
 
 /* Galerie d'effets : un aperçu animé par effet, sur le visuel de l'utilisateur. */
-.galerie-effets { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }   /* 136 px : « Depuis le centre » tient dans la liste */
+.galerie-effets { border: 1px solid var(--filet); border-radius: var(--r-commande); }
+/* Une famille repliée tient sur une ligne : chevron, aperçu, noms des effets, effet choisi. */
+.famille + .famille, .carte-aucune + .famille { border-top: 1px solid var(--filet); }
+.famille h4 { margin: 0; font-size: 15px; font-weight: 400; }
+.famille-tete {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px; cursor: pointer;
+  border: 0; border-radius: calc(var(--r-commande) - 1px); background: none; text-align: left;
+}
+.famille-tete:hover { background: var(--surface-2); }
+.famille-tete > .icone { width: 20px; height: 20px; color: var(--encre-2); transition: transform .18s ease-out; }
+.famille.ouverte .famille-tete > .icone { transform: rotate(90deg); color: var(--vert); }
+.famille-tete canvas { flex: none; width: 42px; height: 42px; border-radius: 4px; background: #05090c; }
+.famille-texte { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.famille-texte b { font-weight: 650; }
+.famille-nombre, .famille-noms { font-size: 13px; color: var(--encre-2); }
+.famille-noms { flex-basis: 100%; line-height: 1.35; }
+.famille.ouverte .famille-noms { display: none; }   /* les cartes portent déjà les noms */
+.famille-choix { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 13px; font-weight: 600; color: var(--vert); }
+.famille-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 8px; padding: 4px 12px 12px; }   /* 142 px : « Depuis le centre » tient dans la liste */
+.famille-choix[hidden], .famille-cartes[hidden] { display: none; }
+.famille.deroule .famille-cartes { animation: derouler .22s ease-out; }
+@keyframes derouler { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@media (prefers-reduced-motion: reduce) { .famille-tete > .icone { transition: none; } .famille.deroule .famille-cartes { animation: none; } }
 .carte-effet {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 8px 10px;
   text-align: center; cursor: pointer; border: 1px solid var(--filet); border-radius: var(--r-commande); background: var(--surface);
@@ -504,10 +526,14 @@ dialog p { margin: 8px 0 16px; }
 .carte-effet canvas { width: 84px; height: 84px; border-radius: 4px; background: #05090c; }
 .carte-effet b { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
 .carte-effet .cout { font-size: 13px; color: var(--encre-2); }
+/* « Aucune sortie » : une ligne au-dessus des familles, alignée sur leurs aperçus */
+.carte-effet.carte-aucune { flex-flow: row wrap; gap: 0 12px; margin: 8px; padding: 8px 40px 8px 34px; text-align: left; }
+.carte-effet.carte-aucune canvas { width: 42px; height: 42px; }
 .reglage-carte { display: flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13px; color: var(--encre-2); white-space: nowrap; }
 .carte-effet .sens { font-size: 13px; font-style: italic; color: var(--encre-2); }
 .reglage-carte input { width: 56px; min-height: 30px; padding: 2px 6px; }
-.reglage-carte select { min-height: 30px; padding: 2px 6px; font-size: 13px; }
+.reglage-carte .btn { min-height: 30px; padding: 2px 8px; font-size: 13px; }
+.reglage-carte select { min-height: 30px; padding: 2px 5px; font-size: 13px; }
 .carte-effet .note { font-size: 13px; font-weight: 600; color: var(--ambre); }
 /* Scène de motif : entrée, tenue, sortie, et texte en calque */
 .scene-reglages .parties { flex-basis: 100%; color: var(--encre-2); }

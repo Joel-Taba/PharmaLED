@@ -500,7 +500,29 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 dialog p { margin: 8px 0 16px; }
 
 /* Galerie d'effets : un aperçu animé par effet, sur le visuel de l'utilisateur. */
-.galerie-effets { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }   /* 136 px : « Depuis le centre » tient dans la liste */
+.galerie-effets { border: 1px solid var(--filet); border-radius: var(--r-commande); }
+/* Une famille repliée tient sur une ligne : chevron, aperçu, noms des effets, effet choisi. */
+.famille + .famille, .carte-aucune + .famille { border-top: 1px solid var(--filet); }
+.famille h4 { margin: 0; font-size: 15px; font-weight: 400; }
+.famille-tete {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px; cursor: pointer;
+  border: 0; border-radius: calc(var(--r-commande) - 1px); background: none; text-align: left;
+}
+.famille-tete:hover { background: var(--surface-2); }
+.famille-tete > .icone { width: 20px; height: 20px; color: var(--encre-2); transition: transform .18s ease-out; }
+.famille.ouverte .famille-tete > .icone { transform: rotate(90deg); color: var(--vert); }
+.famille-tete canvas { flex: none; width: 42px; height: 42px; border-radius: 4px; background: #05090c; }
+.famille-texte { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.famille-texte b { font-weight: 650; }
+.famille-nombre, .famille-noms { font-size: 13px; color: var(--encre-2); }
+.famille-noms { flex-basis: 100%; line-height: 1.35; }
+.famille.ouverte .famille-noms { display: none; }   /* les cartes portent déjà les noms */
+.famille-choix { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 13px; font-weight: 600; color: var(--vert); }
+.famille-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 8px; padding: 4px 12px 12px; }   /* 142 px : « Depuis le centre » tient dans la liste */
+.famille-choix[hidden], .famille-cartes[hidden] { display: none; }
+.famille.deroule .famille-cartes { animation: derouler .22s ease-out; }
+@keyframes derouler { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@media (prefers-reduced-motion: reduce) { .famille-tete > .icone { transition: none; } .famille.deroule .famille-cartes { animation: none; } }
 .carte-effet {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 8px 10px;
   text-align: center; cursor: pointer; border: 1px solid var(--filet); border-radius: var(--r-commande); background: var(--surface);
@@ -510,10 +532,14 @@ dialog p { margin: 8px 0 16px; }
 .carte-effet canvas { width: 84px; height: 84px; border-radius: 4px; background: #05090c; }
 .carte-effet b { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
 .carte-effet .cout { font-size: 13px; color: var(--encre-2); }
+/* « Aucune sortie » : une ligne au-dessus des familles, alignée sur leurs aperçus */
+.carte-effet.carte-aucune { flex-flow: row wrap; gap: 0 12px; margin: 8px; padding: 8px 40px 8px 34px; text-align: left; }
+.carte-effet.carte-aucune canvas { width: 42px; height: 42px; }
 .reglage-carte { display: flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13px; color: var(--encre-2); white-space: nowrap; }
 .carte-effet .sens { font-size: 13px; font-style: italic; color: var(--encre-2); }
 .reglage-carte input { width: 56px; min-height: 30px; padding: 2px 6px; }
-.reglage-carte select { min-height: 30px; padding: 2px 6px; font-size: 13px; }
+.reglage-carte .btn { min-height: 30px; padding: 2px 8px; font-size: 13px; }
+.reglage-carte select { min-height: 30px; padding: 2px 5px; font-size: 13px; }
 .carte-effet .note { font-size: 13px; font-weight: 600; color: var(--ambre); }
 /* Scène de motif : entrée, tenue, sortie, et texte en calque */
 .scene-reglages .parties { flex-basis: 100%; color: var(--encre-2); }
@@ -680,8 +706,8 @@ dialog p { margin: 8px 0 16px; }
       <div class="reglages essentiels" id="reglagesImage">
           <div class="reglage">
             <div class="tete-reglage"><label for="o_rendu">Rendu</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
-            <select id="o_rendu"><option value="auto">Automatique</option><option value="silhouette">Silhouette pleine</option><option value="contour">Contours</option><option value="photo">Photo</option><option value="autre" disabled>Réglage avancé</option></select>
-            <p class="aide-reglage" hidden>Automatique convient à la plupart des images. Silhouette pleine pour un logo ou une forme simple qui doit se lire de loin ; Contours si l'objet plein ne fait qu'une tache ; Photo pour une photo sans fond uni.</p>
+            <select id="o_rendu"><option value="auto">Automatique</option><option value="silhouette">Silhouette pleine</option><option value="details">Silhouette et détails</option><option value="contour">Contours</option><option value="photo">Photo</option><option value="points">Photo en points</option></select>
+            <p class="aide-reglage" hidden>Automatique convient à la plupart des images. Silhouette pleine pour un logo ou une forme simple qui doit se lire de loin ; Silhouette et détails pour y garder les yeux ou les lettres ; Contours si l'objet plein ne fait qu'une tache ; Photo pour une photo sans fond uni, Photo en points pour ses dégradés.</p>
           </div>
           <div class="reglage">
             <div class="tete-reglage"><label for="o_epaisseur">Épaisseur</label> <span class="val" id="v_epaisseurImage"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
@@ -700,11 +726,6 @@ dialog p { margin: 8px 0 16px; }
         <summary>Réglages avancés</summary>
         <div class="reglages">
           <div class="reglage">
-            <div class="tete-reglage"><label for="o_mode">Rendu détaillé</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
-            <select id="o_mode"><option value="auto">Automatique</option><option value="fidele">Pixelisation fidèle</option><option value="details">Silhouette + détails</option><option value="silhouette">Silhouette pleine</option><option value="contour">Contours</option><option value="lumiere">Zones claires (photo)</option><option value="trame">Tramage (photo)</option></select>
-            <p class="aide-reglage" hidden>Pour un rendu absent de la liste du haut : Pixelisation fidèle pour un dessin détaillé, Silhouette + détails pour garder les yeux ou les lettres d'une silhouette, Tramage pour les dégradés d'une photo.</p>
-          </div>
-          <div class="reglage">
             <div class="tete-reglage"><label for="o_source">Objet à isoler</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
             <select id="o_source"><option value="auto">Automatique</option><option value="fond">Différent du fond</option><option value="sombre">Objet sombre</option><option value="clair">Objet clair</option></select>
             <p class="aide-reglage" hidden>Si le fond est pris pour l'objet, choisissez Objet sombre ou Objet clair.</p>
@@ -712,22 +733,7 @@ dialog p { margin: 8px 0 16px; }
           <div class="reglage">
             <div class="tete-reglage"><label for="o_cadrage">Cadrage</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
             <select id="o_cadrage"><option value="auto">Automatique</option><option value="objet">Sur l'objet</option><option value="image">Image entière</option></select>
-            <p class="aide-reglage" hidden>Si l'objet est trop petit ou coupé à l'écran, choisissez Sur l'objet ou Image entière (rendus Automatique et Pixelisation fidèle).</p>
-          </div>
-          <div class="reglage">
-            <div class="tete-reglage"><label for="o_allumer">LED allumées pour</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
-            <select id="o_allumer"><option value="auto">Automatique</option><option value="objet">L'objet</option><option value="clair">Les zones claires</option><option value="sombre">Les zones sombres</option></select>
-            <p class="aide-reglage" hidden>Si l'écran montre le négatif (le fond allumé autour d'un objet éteint), choisissez l'autre réglage (rendus Automatique et Pixelisation fidèle).</p>
-          </div>
-          <div class="reglage">
-            <div class="tete-reglage"><label for="o_contours">Netteté des contours</label> <span class="val" id="v_contours"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
-            <input type="range" id="o_contours" min="0" max="100" step="5">
-            <p class="aide-reglage" hidden>Montez-la si les bords de l'objet sont flous ou baveux ; baissez-la si des contours parasites apparaissent.</p>
-          </div>
-          <div class="reglage">
-            <div class="tete-reglage"><label for="o_lissage">Nuances (tramage)</label> <span class="val" id="v_lissage"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
-            <input type="range" id="o_lissage" min="0" max="100" step="5">
-            <p class="aide-reglage" hidden>Montez-les pour rendre un dégradé par un semis de points ; baissez-les pour un dessin net.</p>
+            <p class="aide-reglage" hidden>Si l'objet est trop petit ou coupé à l'écran, choisissez Sur l'objet ou Image entière (rendu Automatique).</p>
           </div>
           <div class="reglage">
             <div class="tete-reglage"><label for="o_sensibilite">Sensibilité de détection</label> <span class="val" id="v_sensibilite"></span><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
@@ -742,10 +748,6 @@ dialog p { margin: 8px 0 16px; }
         </div>
         <div class="reglages cases-avancees">
           <div class="reglage case">
-            <div class="tete-reglage"><label><input type="checkbox" id="o_alignement">Calage auto sur la grille</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
-            <p class="aide-reglage" hidden>Décochez si l'objet est décalé d'une LED par rapport à ce que vous attendiez.</p>
-          </div>
-          <div class="reglage case">
             <div class="tete-reglage"><label><input type="checkbox" id="o_traitsFins">Garder les traits fins</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
             <p class="aide-reglage" hidden>Décochez si de fins traits parasites apparaissent autour de l'objet.</p>
           </div>
@@ -754,16 +756,12 @@ dialog p { margin: 8px 0 16px; }
             <p class="aide-reglage" hidden>Décochez si une partie sombre de l'objet est effacée comme une ombre.</p>
           </div>
           <div class="reglage case">
-            <div class="tete-reglage"><label><input type="checkbox" id="o_nettoyer">Supprimer les points isolés</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
-            <p class="aide-reglage" hidden>Décochez si de petits points voulus (un œil, un point) disparaissent.</p>
-          </div>
-          <div class="reglage case">
             <div class="tete-reglage"><label><input type="checkbox" id="o_proportions">Garder les proportions</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
             <p class="aide-reglage" hidden>Décochez pour étirer l'objet sur toute la largeur et toute la hauteur.</p>
           </div>
           <div class="reglage case">
             <div class="tete-reglage"><label><input type="checkbox" id="o_inverser">Inverser</label><button type="button" class="bulle" aria-expanded="false" aria-label="Quand s'en servir ?">?</button></div>
-            <p class="aide-reglage" hidden>Cochez pour allumer le fond et éteindre l'objet.</p>
+            <p class="aide-reglage" hidden>Cochez si l'écran montre le négatif : ce qui est allumé s'éteint, et le reste s'allume.</p>
           </div>
         </div>
       </details>
@@ -997,7 +995,7 @@ dialog p { margin: 8px 0 16px; }
 </dialog>
 
 <dialog id="dialogueVerso" aria-labelledby="dialogueVersoTitre">
-  <div class="titre-carte"><h3 id="dialogueVersoTitre">Retournement vers…</h3><span class="aide">un clic choisit le visuel du verso de la carte</span></div>
+  <div class="titre-carte"><h3 id="dialogueVersoTitre">Retournement vers…</h3><span class="aide" id="versoAide">un clic choisit le visuel du verso de la carte</span></div>
   <fieldset class="segmente" id="versoSensChoix">
     <legend>Sens du retournement</legend>
     <div class="segments">
@@ -1014,9 +1012,9 @@ dialog p { margin: 8px 0 16px; }
   <div class="pictos" id="versoEmojis"></div>
   <h4 class="sous-titre-carte">Texte court</h4>
   <form id="formVerso" class="verso-texte">
-    <label class="champ">Texte du verso <input type="text" id="versoTexte" maxlength="40" autocomplete="off" placeholder="Ex. : 24, H, OK"></label>
+    <label class="champ"><span id="versoTexteNom">Texte du verso</span> <input type="text" id="versoTexte" maxlength="40" autocomplete="off" placeholder="Ex. : 24, H, OK"></label>
     <label>Police <select id="versoPolice"></select></label>
-    <label class="cases"><input type="checkbox" id="versoDefiler">puis défiler (texte plus large que l'écran)</label>
+    <label class="cases" id="versoDefilerChoix"><input type="checkbox" id="versoDefiler">puis défiler (texte plus large que l'écran)</label>
     <button class="btn" type="submit" id="versoTexteValider">Retourner vers ce texte</button>
   </form>
   <p class="erreur-nom" id="versoErreur" role="alert" hidden></p>
@@ -1459,15 +1457,12 @@ const OPTIONS_ANALYSE = {
 };
 
 /* Réglages simplifiés de l'onglet Image (C4c). Trois réglages visibles, traduits ici en options d'analyse :
- * - « Rendu » choisit un mode (Photo = zones claires) ; un mode réglé dans les réglages avancés s'affiche « autre » ;
+ * - « Rendu » choisit un mode (Photo = zones claires, Photo en points = tramage ; Automatique = pixelisation fidèle) ;
  * - « Épaisseur » est le seuil d'allumage à l'envers : plus épais = seuil plus bas = plus de LED allumées
  *   (épaisseur 50 = remplissage 50 : les réglages par défaut donnent exactement le même résultat qu'avant) ;
  * - « Marge » est l'option marge telle quelle. */
-const RENDUS_IMAGE = { auto: 'auto', silhouette: 'silhouette', contour: 'contour', photo: 'lumiere' };
-function renduDeMode(mode) {
-  const r = Object.keys(RENDUS_IMAGE).find(k => RENDUS_IMAGE[k] === mode);
-  return r || 'autre';
-}
+const RENDUS_IMAGE = { auto: 'auto', silhouette: 'silhouette', details: 'details', contour: 'contour', photo: 'lumiere', points: 'trame' };
+const renduDeMode = mode => Object.keys(RENDUS_IMAGE).find(k => RENDUS_IMAGE[k] === mode) || 'auto';
 const epaisseurDeRemplissage = r => 100 - r;
 const remplissageDEpaisseur = e => 100 - e;
 const optionsParDefaut = o => Object.keys(OPTIONS_ANALYSE).every(k => o[k] === OPTIONS_ANALYSE[k]);
@@ -2294,13 +2289,626 @@ function imagesRetournerVers(g, n, p) {
 /* Le visuel du verso, pour « Continuer sur le verso » (la scène suivante commence sur lui). */
 const visuelVerso = p => visuelMotif(grilleVerso(p), (p.verso && p.verso.nom) || 'Verso');
 
+/* ------------------------------------------------------------------ */
+/* Effets C6 : feu d'artifice, tourbillon, métamorphose, baguette,     */
+/* averse, remplissage, électrocardiogramme, ADN, explosion,           */
+/* scintillement. Chaque LED allumée du motif est traitée comme un     */
+/* point qui se déplace. Les tirages viennent du générateur à graine   */
+/* fixe : le même motif donne toujours le même .bin.                   */
+/* ------------------------------------------------------------------ */
+const CENTRE = (N - 1) / 2;
+const adoucir = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));      // départ et arrivée en douceur
+const entre = (a, b, t) => a + (b - a) * t;
+const avancement = (t, debut, fin) => Math.max(0, Math.min(1, (t - debut) / (fin - debut)));
+const poser = (f, r, c, v = 1) => { r = Math.round(r); c = Math.round(c); if (r >= 0 && c >= 0 && r < N && c < N) f[r * N + c] = v; };
+/* Centre de gravité des LED allumées (le centre de l'écran si le motif est vide). */
+function centreMotif(g) {
+  const l = allumees(g);
+  if (!l.length) return { r: CENTRE, c: CENTRE };
+  return { r: l.reduce((s, i) => s + (i / N | 0), 0) / l.length, c: l.reduce((s, i) => s + i % N, 0) / l.length };
+}
+/* n images dessinées une à une : dessiner(f, t, k) remplit la grille f, t va de 0 à 1, k est le numéro
+ * de l'image. La dernière image est toujours « fin », exactement. */
+function imagesDessinees(n, fin, dessiner) {
+  return Array.from({ length: n }, (_, k) => {
+    if (k === n - 1) return copie(fin);
+    const f = vide(); dessiner(f, k / (n - 1), k);
+    return f;
+  });
+}
+
+/* Feu d'artifice : une fusée monte, éclate en 12 rayons, et les étincelles retombent une à une, chacune
+ * à la place d'une LED du motif. */
+function imagesFeuArtifice(g, n) {
+  const h = aleatoire(GRAINE), haut = 4.5;
+  const etincelles = allumees(g).map(i => {
+    const r = i / N | 0, c = i % N, angle = h() * 2 * Math.PI, rayon = 2 + h() * 6;
+    return { r, c, r0: Math.min(r, haut + rayon * Math.sin(angle) * 0.8), c0: CENTRE + rayon * Math.cos(angle), depart: 0.36 + 0.34 * h() };
+  });
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (t < 0.2) {                                 // la fusée, et sa traînée qui scintille
+      const u = avancement(t, 0, 0.2), r = entre(N, haut, 1 - (1 - u) * (1 - u));
+      for (const c of [7, 8]) poser(f, r, c);
+      for (let q = 1; q < 5; q++) if ((q + k) % 2) poser(f, r + q, 7 + (q + k >> 1) % 2);
+      return;
+    }
+    const u = avancement(t, 0.2, 0.46);
+    if (u < 1) {                                   // l'éclatement : 12 rayons qui s'allongent puis pâlissent
+      const rayon = 9 * (1 - (1 - u) * (1 - u));
+      for (let q = 0; q < 12; q++) {
+        const a = q * Math.PI / 6, traine = u < 0.7 ? 3 : 1;
+        for (let d = 0; d < traine; d++) if (u < 0.7 || (q + k) % 2) poser(f, haut + (rayon - d) * Math.sin(a) + 2 * u * u, CENTRE + (rayon - d) * Math.cos(a));
+      }
+    }
+    for (const e of etincelles) {                  // la retombée : de plus en plus vite, comme une chute
+      const v = avancement(t, e.depart, e.depart + 0.24);
+      if (v > 0) poser(f, entre(e.r0, e.r, v * v), entre(e.c0, e.c, adoucir(v)));
+    }
+  });
+}
+/* Tourbillon : les LED arrivent de l'extérieur de l'écran en tournant, en deux bras, et se rangent. */
+function imagesTourbillon(g, n) {
+  const points = allumees(g).map(i => {
+    const y = (i / N | 0) - CENTRE, x = i % N - CENTRE, angle = Math.atan2(y, x);
+    const bras = ((angle / Math.PI) % 1 + 1) % 1, rayon = Math.hypot(x, y);
+    return { angle, rayon, depart: -0.04 + 0.36 * bras + 0.1 * rayon / 11 };
+  });
+  return imagesDessinees(n, g, (f, t) => {
+    for (const p of points) {
+      const v = avancement(t, p.depart, p.depart + 0.5);
+      if (v <= 0) continue;
+      const reste = (1 - v) ** 1.6, rayon = p.rayon + reste * (10.5 - p.rayon), a = p.angle - reste * 2 * Math.PI;
+      poser(f, CENTRE + rayon * Math.sin(a), CENTRE + rayon * Math.cos(a));
+    }
+  });
+}
+
+/* Métamorphose : les points d'un dessin glissent jusqu'à la place de ceux d'un autre. Une LED allumée
+ * dans les deux dessins ne bouge pas. Les autres sont associées par paires, les plus proches d'abord ;
+ * si les nombres diffèrent, un point se dédouble ou deux points se rejoignent. */
+function trajets(depart, arrivee) {
+  const A = allumees(depart), B = allumees(arrivee);
+  if (!A.length || !B.length) {                    // un dessin vide : tout part du centre, ou y retourne
+    const m = Math.round(CENTRE) * N + Math.round(CENTRE);
+    return (A.length ? A.map(a => [a, m]) : B.map(b => [m, b]));
+  }
+  const d2 = (a, b) => ((a / N | 0) - (b / N | 0)) ** 2 + (a % N - b % N) ** 2;
+  const communs = A.filter(a => arrivee[a]), paires = communs.map(a => [a, a]);
+  const resteA = new Set(A.filter(a => !arrivee[a])), resteB = new Set(B.filter(b => !depart[b])), liste = [];
+  for (const a of resteA) for (const b of resteB) liste.push([d2(a, b), a, b]);
+  liste.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
+  for (const [, a, b] of liste) if (resteA.has(a) && resteB.has(b)) { paires.push([a, b]); resteA.delete(a); resteB.delete(b); }
+  const proche = (x, l) => l.reduce((m, y) => (d2(x, y) < d2(x, m) ? y : m), l[0]);
+  for (const a of resteA) paires.push([a, proche(a, B)]);
+  for (const b of resteB) paires.push([proche(b, A), b]);
+  return paires;
+}
+/* Dessine l'avancement t (0 à 1) d'une métamorphose ; les points partent l'un après l'autre. */
+function dessinerTrajets(f, paires, t) {
+  const L = paires.filter(([a, b]) => a !== b).length;
+  let i = 0;
+  paires.forEach(([a, b]) => {
+    if (a === b) { f[a] = 1; return; }
+    const v = adoucir(avancement(t, 0.5 * i / L, 0.5 * i / L + 0.5)); i++;
+    poser(f, entre(a / N | 0, b / N | 0, v), entre(a % N, b % N, v));
+  });
+}
+const ordonnerTrajets = paires => { const h = aleatoire(GRAINE); return paires.map(p => [h(), p]).sort((x, y) => x[0] - y[0]).map(x => x[1]); };
+/* L'autre dessin d'une métamorphose ou d'un cube : celui qu'on a choisi, sinon le cœur (la croix si le motif est le cœur). */
+const DESSINS_METAMORPHOSE = [{ nom: 'Cœur', grille: '000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000' },
+  { nom: 'Croix pleine', grille: '07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0' }];
+function autreDessin(p, g) {
+  if (p && p.verso) return { nom: p.verso.nom, grille: grilleVerso(p) };
+  const d = DESSINS_METAMORPHOSE.find(x => x.grille !== versHex(g));
+  return { nom: d.nom, grille: depuisHex(d.grille) };
+}
+/* Le dessin sur lequel une scène s'arrête quand sa sortie mène à un autre visuel, sinon null. */
+function dessinFinal(s) {
+  const so = s.visuel.type === 'motif' ? s.sortie : null;
+  if (so && EFFETS[so.effet].autreDessin) return autreDessin(so.parametres, s.visuel.grille);
+  return so && so.effet === 'retourner' && !imagesDefilementVerso(so.parametres).length ? { nom: (so.parametres.verso && so.parametres.verso.nom) || 'Verso', grille: grilleVerso(so.parametres) } : null;
+}
+/* En entrée, on part de l'autre dessin et on finit sur le motif ; en sortie, c'est joué à l'envers. */
+function imagesMetamorphose(g, n, p) {
+  const depart = autreDessin(p, g).grille, paires = ordonnerTrajets(trajets(depart, g));
+  return imagesDessinees(n, g, (f, t) => { if (t < 0.1) f.set(depart); else dessinerTrajets(f, paires, avancement(t, 0.1, 0.9)); });
+}
+
+/* Baguette magique : une étoile traverse l'écran en ondulant, sème des étincelles, et le motif apparaît
+ * (ou, en sortie, disparaît) derrière elle. L'étoile et les étincelles inversent les LED : elles se
+ * voient aussi sur une partie allumée. */
+function imagesBaguette(g, n, efface) {
+  const h = aleatoire(GRAINE), retard = Array.from({ length: N * N }, () => 2 + 4 * h());
+  const x = t => entre(-3, 23, t), y = c => 8 - 4.5 * Math.cos(c / N * 1.5 * Math.PI);
+  const etincelles = Array.from({ length: 2 * n }, (_, i) => {
+    const k0 = Math.floor(i / 2), c0 = x(k0 / Math.max(1, n - 1)) - 1 - 2 * h();
+    return { k0, c0, r0: y(c0) + 4 * h() - 2, vie: 3 + Math.floor(5 * h()), chute: 0.2 + 0.5 * h() };
+  }).filter(e => e.c0 < N);
+  return imagesDessinees(n, efface ? vide() : g, (f, t, k) => {
+    const tete = x(t);
+    for (let i = 0; i < N * N; i++) if (g[i] && (tete - i % N > retard[i]) !== !!efface) f[i] = 1;
+    const brillantes = new Set(), briller = (r, c) => { r = Math.round(r); c = Math.round(c); if (r >= 0 && c >= 0 && r < N && c < N) brillantes.add(r * N + c); };
+    for (const e of etincelles) { const age = k - e.k0; if (age >= 0 && age < e.vie && (age + e.vie) % 3) briller(e.r0 + age * e.chute, e.c0); }
+    const r = Math.round(y(tete)), c = Math.round(tete), grande = k % 4 < 2;
+    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {   // l'étoile : une croix, puis une croix en biais
+      const a = Math.abs(dr), b = Math.abs(dc);
+      if (grande ? (a === 0 || b === 0) : (a === b && a < 2)) briller(r + dr, c + dc);
+    }
+    for (const i of brillantes) f[i] ^= 1;
+  });
+}
+/* Averse : il pleut sur tout l'écran. Les gouttes qui passent à côté du motif éclaboussent en bas ;
+ * les autres s'accrochent, dans le désordre, et forment le motif. Une goutte descend d'une ligne par image. */
+function imagesAverse(g, n, eclabousse = true) {
+  const h = aleatoire(GRAINE), ordre = ordreDissolution(g), L = ordre.length;
+  const prises = ordre.map((i, j) => { const r = i / N | 0; return { r, c: i % N, arrivee: Math.max(r + 1, Math.round(entre(6, 0.86 * n, j / Math.max(1, L)))) }; });
+  const libres = Array.from({ length: Math.round(0.55 * Math.max(10, n - 20)) }, () => ({ c: Math.floor(h() * N), depart: 1 + Math.floor(h() * Math.max(1, n - 21)) }));
+  return imagesDessinees(n, g, (f, t, k) => {
+    for (const d of libres) {
+      const r = k - d.depart;
+      if (r >= 0 && r < N) { poser(f, r, d.c); if (r) poser(f, r - 1, d.c); }
+      else if (eclabousse && (r === N || r === N + 1)) { const e = r - N; poser(f, N - 1 - e, d.c - 1 - e); poser(f, N - 1 - e, d.c + 1 + e); }
+    }
+    for (const p of prises) {
+      const r = k - (p.arrivee - p.r);
+      if (r >= p.r) poser(f, p.r, p.c); else if (r >= 0) { poser(f, r, p.c); if (r) poser(f, r - 1, p.c); }
+    }
+  });
+}
+/* En sortie, la pluie emporte le motif : l'averse du motif retourné haut-bas, jouée à l'envers, puis retournée. */
+const sortieAverse = (g, n) => imagesAverse(retournerHautBas(g), n, false).reverse().map(retournerHautBas);
+
+/* Remplissage : un filet coule dans le motif, qui se remplit comme un flacon ; la surface ondule et des
+ * bulles montent. En sortie, le motif se vide. */
+function imagesRemplissage(g, n, vider) {
+  const h = aleatoire(GRAINE), l = allumees(g), lignes = l.map(i => i / N | 0), centre = Math.round(centreMotif(g).c);
+  const haut = Math.min(N, ...lignes), bas = Math.max(0, ...lignes);
+  const bulles = Array.from({ length: 10 }, (_, i) => ({ c: Math.floor(h() * N), phase: i * 3.1 + h() * 3, vitesse: 0.35 + 0.3 * h() }));
+  return imagesDessinees(n, vider ? vide() : g, (f, t, k) => {
+    const u = avancement(t, vider ? 0.04 : 0.06, 0.94), niveau = entre(bas + 2, haut - 2, vider ? 1 - u : u);
+    const surface = c => niveau + 1.1 * Math.sin(c * 0.75 + k * 0.6);
+    for (const i of l) if ((i / N | 0) >= surface(i % N)) f[i] = 1;
+    for (const b of bulles) {                      // une bulle : une LED éteinte qui monte dans le liquide
+      const course = bas - haut + 8, r = bas + 2 - ((k * b.vitesse + b.phase * 2) % course);
+      if (r > surface(b.c) + 1.5) poser(f, r, b.c + (Math.floor(k / 3) % 2 ? 0.4 : -0.4), 0);
+    }
+    if (!vider && t < 0.86) for (let r = 0; r < surface(centre) && r < N; r++) if (r <= k * 1.5 && ((r - k) % 4 + 4) % 4) f[r * N + centre] = 1;
+  });
+}
+
+/* Électrocardiogramme : un tracé traverse l'écran, s'emballe au deuxième passage, et le motif apparaît
+ * au troisième. En sortie, le tracé remplace le motif, puis s'efface. Une ligne par colonne : */
+const BATTEMENT_LENT = [9, 9, 9, 8, 9, 9, 10, 3, 13, 9, 9, 8, 7, 8, 9, 9], BATTEMENT_RAPIDE = [9, 9, 10, 3, 13, 9, 8, 9, 9, 9, 10, 3, 13, 9, 8, 9];
+function colonneTrace(f, trace, c) {               // relie la colonne à la précédente par un trait vertical
+  if (c < 0 || c >= N) return;
+  const a = c ? trace[c - 1] : trace[c], b = trace[c], sens = Math.sign(b - a);
+  for (let r = a === b ? b : a + sens; ; r += sens) { poser(f, r, c); if (r === b) break; }
+}
+function imagesElectro(g, n, efface) {
+  const colonneMotif = (f, c) => { for (let r = 0; r < N; r++) f[r * N + c] = g[r * N + c]; };
+  const etapes = efface ? [[0.04, 0.46, 'motif', BATTEMENT_LENT], [0.46, 0.96, BATTEMENT_LENT, null]]
+    : [[0, 0.3, null, BATTEMENT_LENT], [0.3, 0.54, BATTEMENT_LENT, BATTEMENT_RAPIDE], [0.54, 0.86, BATTEMENT_RAPIDE, 'motif']];
+  return imagesDessinees(n, efface ? vide() : g, (f, t) => {
+    const [debut, fin, avant, apres] = etapes.find(e => t < e[1]) || etapes[etapes.length - 1];
+    const tete = t < debut ? -2 : Math.floor(entre(0, N + 3, avancement(t, debut, fin)));
+    const trace = Array.isArray(apres) ? apres : Array.isArray(avant) ? avant : BATTEMENT_LENT;
+    const montrer = (quoi, c) => { if (quoi === 'motif') colonneMotif(f, c); else if (quoi) colonneTrace(f, quoi, c); };
+    for (let c = 0; c < N; c++) {
+      if (c > tete + 1) montrer(avant, c);         // pas encore repassé ; une colonne éteinte devant la tête
+      else if (c <= tete - 3) montrer(apres, c);
+      else if (c <= tete) colonneTrace(f, trace, c);
+    }
+  });
+}
+
+/* ADN : une double hélice se déploie depuis le milieu et tourne, puis ses points glissent vers le motif. */
+function dessinerHelice(f, phase, demiHauteur) {
+  for (let r = 0; r < N; r++) {
+    if (Math.abs(r - CENTRE) > demiHauteur) continue;
+    const a = 5.5 * Math.sin(r * 2 * Math.PI / 15 + phase);
+    if (r % 3 === 1 && Math.abs(a) > 2) for (let c = Math.ceil(CENTRE - Math.abs(a)); c <= CENTRE + Math.abs(a); c += 2) poser(f, r, c);   // un barreau
+    for (const s of [-1, 1]) { poser(f, r, CENTRE + s * a); poser(f, r, CENTRE + s * (a - Math.sign(a) * (Math.abs(a) > 1 ? 1 : 0))); }
+  }
+}
+function imagesADN(g, n) {
+  const tour = t => t * 3.2 * Math.PI, fige = vide(); dessinerHelice(fige, tour(0.62), N);
+  const paires = ordonnerTrajets(trajets(fige, g));
+  return imagesDessinees(n, g, (f, t) => {
+    if (t < 0.62) dessinerHelice(f, tour(t), entre(-0.5, 9, avancement(t, 0, 0.18)));
+    else dessinerTrajets(f, paires, avancement(t, 0.62, 0.94));
+  });
+}
+
+/* Explosion (sortie) : le motif tremble, puis éclate ; les morceaux partent du centre et retombent. */
+function imagesExplosion(g, n) {
+  const h = aleatoire(GRAINE), m = centreMotif(g);
+  const morceaux = allumees(g).map(i => {
+    const r = i / N | 0, c = i % N, a = Math.atan2(r - m.r, c - m.c) + (h() - 0.5) * 0.9;
+    return { r, c, dr: Math.sin(a), dc: Math.cos(a), vitesse: 3 + 9 * h(), vie: 0.6 + 0.4 * h() };
+  });
+  return imagesDessinees(n, vide(), (f, t, k) => {
+    if (k === 0) { f.set(g); return; }
+    const u = avancement(t, 0.18, 1), secousse = u > 0 ? 0 : k % 2 ? 1 : -1;
+    for (const p of morceaux) if (u < p.vie) {
+      const d = p.vitesse * (1 - (1 - u) * (1 - u));
+      poser(f, p.r + p.dr * d + 6 * u * u, p.c + p.dc * d + secousse);
+    }
+  });
+}
+
+/* Scintillement : un reflet (une bande éteinte, en biais) traverse le motif toutes les 2 secondes environ,
+ * et de petites étoiles brillent autour. Commence et finit sur le motif. */
+const FORMES_ETOILE = [[[0, 0]], [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]], [[-1, 0], [1, 0], [0, -1], [0, 1], [-2, 0], [2, 0], [0, -2], [0, 2]], [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]], [[0, 0]]];
+function imagesScintillement(g, n) {
+  const h = aleatoire(GRAINE), libres = [], toutes = [];
+  for (let r = 1; r < N - 1; r++) for (let c = 1; c < N - 1; c++) {
+    const i = r * N + c; toutes.push(i);
+    if (![[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]].some(([a, b]) => g[(r + a) * N + c + b])) libres.push(i);
+  }
+  const places = libres.length >= 4 ? libres : toutes;
+  const etoiles = Array.from({ length: Math.ceil(n / 4) }, (_, i) => ({ k0: 1 + 4 * i, place: places[Math.floor(h() * places.length)] }));
+  const passages = Math.max(1, Math.round(n / 32));
+  return imagesDessinees(n, g, (f, t, k) => {
+    f.set(g); if (k === 0) return;
+    const p = entre(-4, 24, (t * passages) % 1);
+    for (let i = 0; i < N * N; i++) { const d = i % N + (N - 1 - (i / N | 0)) / 2 - p; if (d >= 0 && d < 2.5) f[i] = 0; }
+    for (const e of etoiles) { const forme = FORMES_ETOILE[k - e.k0]; if (forme) for (const [a, b] of forme) { const r = (e.place / N | 0) + a, c = e.place % N + b; if (r >= 0 && c >= 0 && r < N && c < N) f[r * N + c] = g[r * N + c] ^ 1; } }
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Effets 3D : cube, fil de fer, pièce, globe, hyperespace, horizon,   */
+/* volets, tunnel. Une LED n'a pas de nuances : le relief vient de la  */
+/* perspective et du mouvement. Repère : x vers la droite, y vers le   */
+/* bas, z vers le fond ; l'écran est le plan z = 0, et l'œil est à     */
+/* OEIL colonnes devant. Un point (x, y, z) se voit donc à             */
+/* (x, y) × OEIL / (OEIL + z) : plus il est loin, plus il est petit.   */
+/* ------------------------------------------------------------------ */
+const OEIL = 24;
+const recul = echelle => OEIL / echelle - OEIL;                // la distance z où un dessin paraît réduit à cette échelle
+const motifEn = (g, r, c) => (r >= 0 && c >= 0 && r < N && c < N ? g[Math.floor(r) * N + Math.floor(c)] : 0);
+/* Le motif posé sur un plan incliné. Pour chaque LED, on suit le rayon qui part de l'œil et traverse
+ * cette LED, et on lit le point du motif qu'il touche. On en suit neuf par LED, et elle s'allume si trois
+ * au moins touchent une LED allumée : un trait fin ne se perd donc pas quand le plan est loin ou de biais.
+ * tourner : angle autour de l'axe vertical ; basculer : autour de l'axe horizontal ; z : distance ;
+ * haut : décalage vers le bas (négatif : le haut). Sans angle ni distance, on retrouve exactement le motif. */
+const RAYONS = [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => [i / 3, j / 3]));
+function projeterPlan(f, g, { tourner = 0, basculer = 0, z = 0, haut = 0 }) {
+  const ct = Math.cos(tourner), st = Math.sin(tourner), cb = Math.cos(basculer), sb = Math.sin(basculer);
+  const colonnes = [ct, 0, st], lignes = [sb * st, cb, -sb * ct], normale = [-st * cb, sb, ct * cb];
+  const touche = (x, y) => {                                   // ce que voit le rayon qui passe par le point (x, y) de l'écran
+    const pente = x * normale[0] + y * normale[1] + OEIL * normale[2];
+    if (Math.abs(pente) < 1e-6) return 0;                      // il longe le plan, vu par la tranche
+    const s = (haut * normale[1] + (z + OEIL) * normale[2]) / pente;
+    if (s <= 0) return 0;
+    const p = [x * s, y * s - haut, OEIL * s - OEIL - z], sur = axe => p[0] * axe[0] + p[1] * axe[1] + p[2] * axe[2] + N / 2;
+    return motifEn(g, sur(lignes), sur(colonnes));
+  };
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++)
+    if (RAYONS.filter(([i, j]) => touche(c - CENTRE + j, r - CENTRE + i)).length >= 3) f[r * N + c] = 1;
+}
+function relier(f, r0, c0, r1, c1) {                           // un trait entre deux points
+  const n = Math.max(1, Math.ceil(1.5 * Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0))));
+  for (let i = 0; i <= n; i++) poser(f, entre(r0, r1, i / n), entre(c0, c1, i / n));
+}
+/* Le motif apparaît dans un disque qui grandit ; un anneau éteint le détache de ce qui l'entoure. */
+function ouvrirSur(f, g, rayon) {
+  for (let i = 0; i < N * N; i++) {
+    const d = Math.hypot((i / N | 0) - CENTRE, i % N - CENTRE);
+    if (d < rayon) f[i] = g[i]; else if (d < rayon + 1.4) f[i] = 0;
+  }
+}
+
+/* Cube : le motif et un autre dessin alternent sur les faces d'un cube qui tourne de trois quarts de
+ * tour. Le cube recule pendant qu'il pivote, pour tenir dans l'écran, et ses arêtes restent éteintes.
+ * L'axe étant vertical, une colonne de LED ne voit qu'une face : on cherche laquelle, puis on lit ses lignes. */
+function imagesCube(g, n, p) {
+  const autre = autreDessin(p, g).grille, faces = [g, autre, g, autre], R = N / 2;
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) { f.set(autre); return; }
+    const angle = -1.5 * Math.PI * (1 - adoucir(t)), biais = Math.abs(Math.sin(2 * angle)), z = R + 5 * biais;   // z : le centre du cube
+    for (let c = 0; c < N; c++) {
+      const x = c - CENTRE; let vue = null;
+      faces.forEach((face, i) => {
+        const a = angle + i * Math.PI / 2, pente = x * Math.sin(a) - OEIL * Math.cos(a);
+        if (pente >= -1e-6) return;                            // cette face nous tourne le dos
+        const s = (R - (z + OEIL) * Math.cos(a)) / pente, u = x * s * Math.cos(a) + (OEIL * s - OEIL - z) * Math.sin(a) + R;
+        if (s > 0 && u >= 0 && u < N && (!vue || s < vue.s)) vue = { face, s, u };
+      });
+      if (!vue || (biais > 0.12 && (vue.u < 0.8 || vue.u > N - 0.8))) continue;
+      for (let r = 0; r < N; r++) if (motifEn(vue.face, (r - CENTRE) * vue.s + R, vue.u)) f[r * N + c] = 1;
+    }
+  });
+}
+
+/* Fil de fer : les arêtes d'un cube qui tourne, vu d'un peu au-dessus. On ne dessine pas les trois
+ * arêtes du sommet le plus éloigné, cachées derrière le cube. Il grossit, éclate, et le motif apparaît. */
+const SOMMETS_CUBE = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1]);
+function imagesFilDeFer(g, n) {
+  const vue = 0.42;
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const u = avancement(t, 0.7, 1), taille = 5 * Math.min(1, 0.15 + t / 0.12) + 11 * u, a = 0.6 + 7 * t;
+    const points = SOMMETS_CUBE.map(([x, y, z]) => {
+      const x1 = x * Math.cos(a) + z * Math.sin(a), z1 = z * Math.cos(a) - x * Math.sin(a);
+      return { r: CENTRE + taille * (y * Math.cos(vue) - z1 * Math.sin(vue)), c: CENTRE + taille * x1, z: y * Math.sin(vue) + z1 * Math.cos(vue) };
+    });
+    const cache = points.reduce((m, q, i) => (q.z > points[m].z ? i : m), 0);
+    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) {  // deux sommets voisins ne diffèrent que par un bit
+      const j = i ^ bit;
+      if (i < j && i !== cache && j !== cache) relier(f, points[i].r, points[i].c, points[j].r, points[j].c);
+    }
+    if (u > 0) ouvrirSur(f, g, 12 * u);
+  });
+}
+
+/* Pièce : le motif arrive de loin en tournant trois fois sur lui-même, de plus en plus lentement, et se pose. */
+const imagesPiece = (g, n) => imagesDessinees(n, g, (f, t, k) => {
+  if (k === 0) return;
+  const e = 1 - (1 - t) ** 2;
+  projeterPlan(f, g, { tourner: 6 * Math.PI * (1 - e), z: recul(entre(0.2, 1, Math.min(1, 1.25 * e))), haut: -4 * Math.sin(Math.PI * t) * (1 - t) });
+});
+
+/* Horizon : le motif est couché au loin ; il s'approche en se redressant. */
+const imagesHorizon = (g, n) => imagesDessinees(n, g, (f, t, k) => {
+  if (k === 0) return;
+  const e = adoucir(entre(0.12, 1, t));
+  projeterPlan(f, g, { basculer: -1.25 * (1 - e), z: recul(entre(0.3, 1, e)), haut: -6 * (1 - e) });
+});
+
+/* Globe : une planète en fil de fer (un contour, l'équateur, deux méridiens qui tournent) s'ouvre sur le motif. */
+function imagesGlobe(g, n) {
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const u = adoucir(avancement(t, 0.68, 1)), R = CENTRE * Math.min(1, t / 0.12);
+    for (let i = 0; i < 120; i++) { const a = i * Math.PI / 60; poser(f, CENTRE + R * Math.sin(a), CENTRE + R * Math.cos(a)); }
+    relier(f, CENTRE, CENTRE - R, CENTRE, CENTRE + R);
+    for (const depart of [0, Math.PI / 2]) {
+      const x = Math.sin(9 * t + depart);                      // le méridien, vu de face, est une demi-ellipse
+      for (let i = 0; i <= 40; i++) { const a = Math.PI * (i / 40 - 0.5); poser(f, CENTRE + R * Math.sin(a), CENTRE + R * Math.cos(a) * x); }
+    }
+    if (u > 0) ouvrirSur(f, g, 12 * u);
+  });
+}
+
+/* Hyperespace : des étoiles foncent vers nous, de plus en plus vite et de plus en plus étirées, puis le
+ * motif surgit du fond. */
+function imagesHyperespace(g, n) {
+  const h = aleatoire(GRAINE), etoiles = Array.from({ length: 46 }, () => ({ a: h() * 2 * Math.PI, ecart: 1.2 + 5 * h(), z: h() }));
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const avance = 0.8 * t + 3.2 * t * t, u = avancement(t, 0.62, 1), echelle = entre(0.12, 1, u);
+    if (u < 0.75) for (const e of etoiles) {
+      const z = 1 - (e.z + avance) % 1;                        // 1 : au fond, 0 : sur nous
+      if (z < 0.06) continue;
+      const d = e.ecart / z, file = 1 + 0.12 * Math.min(3, 0.3 + 3 * t * (1 - z));
+      relier(f, CENTRE + d * Math.sin(e.a), CENTRE + d * Math.cos(e.a), CENTRE + d * file * Math.sin(e.a), CENTRE + d * file * Math.cos(e.a));
+    }
+    if (u > 0) { ouvrirSur(f, vide(), 11 * echelle); projeterPlan(f, g, { z: recul(echelle) }); }
+  });
+}
+
+/* Tunnel : des cadres carrés foncent vers nous en serpentant ; le motif est au bout. */
+function imagesTunnel(g, n) {
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const u = avancement(t, 0.62, 1);
+    for (let i = 0; i < 4; i++) {
+      const z = ((i - 5 * t) % 4 + 4) % 4 * 0.75 + 0.8, d = 6 / z;  // d : demi-côté du cadre vu à cette distance
+      if (d > 8.2 || d < 2.4 || d < 9.5 * u) continue;         // déjà passé, trop petit, ou caché par le motif
+      const ecart = 0.7 * (z - 0.3) * (1 - u), r = CENTRE + ecart * Math.cos(6 * t), c = CENTRE + ecart * Math.sin(8 * t);
+      relier(f, r - d, c - d, r - d, c + d); relier(f, r + d, c - d, r + d, c + d);
+      relier(f, r - d, c - d, r + d, c - d); relier(f, r - d, c + d, r + d, c + d);
+    }
+    if (u > 0) projeterPlan(f, g, { z: recul(Math.max(0.05, u)) });
+  });
+}
+
+/* Volets : le motif est coupé en quatre lames verticales, qui font un tour complet l'une après l'autre. */
+function imagesVolets(g, n) {
+  return imagesDessinees(n, g, (f, t) => {
+    for (let lame = 0; lame < 4; lame++) {
+      const u = avancement(t, 0.125 * lame, 0.125 * lame + 0.62);
+      if (u <= 0) continue;
+      const x = Math.cos(2 * Math.PI * (1 - adoucir(u)));      // largeur apparente ; négative quand on voit le dos
+      for (let c = 0; c < 4; c++) {
+        const source = Math.abs(x) < 0.1 ? -1 : Math.round((c - 1.5) / x + 1.5);
+        if (source >= 0 && source < 4) for (let r = 0; r < N; r++) f[r * N + 4 * lame + c] = g[r * N + 4 * lame + source];
+      }
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Petites histoires : gélule gloutonne, briques, gélule qui s'ouvre,  */
+/* comprimé effervescent, goutte, radar. Mêmes règles que les autres   */
+/* effets dessinés : première image éteinte, dernière image exactement */
+/* égale au motif, tirages à graine fixe.                              */
+/* ------------------------------------------------------------------ */
+/* Vrai si le point (y, x), mesuré depuis le centre, est dans une gélule couchée : un rectangle aux bouts ronds. */
+const dansGelule = (y, x, demiHauteur, demiLongueur) => Math.hypot(y, Math.max(0, Math.abs(x) - (demiLongueur - demiHauteur))) <= demiHauteur;
+
+/* Gélule gloutonne : elle traverse l'écran en mangeant des microbes ; devenue énorme, elle repasse dans
+ * l'autre sens, et le motif apparaît derrière elle. */
+const MICROBES = [[[-1, -1], [-1, 1], [0, 0], [1, -1], [1, 1]], [[-1, 0], [0, -1], [0, 0], [0, 1], [1, 0]]];   // il gigote : ×, puis +
+const OUVERTURES = [0.1, 0.5, 0.95, 0.5];                        // la bouche : fermée, à demi, ouverte, à demi
+function dessinerGloutonne(f, centre, demiHauteur, demiLongueur, sens, ouverture) {
+  const milieu = CENTRE, oeilR = Math.round(milieu - 0.55 * demiHauteur), oeilC = Math.round(centre + sens * 0.25 * demiLongueur);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const y = r - milieu, x = (c - centre) * sens;              // x : vers l'avant
+    if (!dansGelule(y, x, demiHauteur, demiLongueur)) continue;
+    const bouche = x > 0 && Math.abs(y) < x * ouverture, couture = Math.abs(x + 0.35 * demiLongueur) < 0.5;
+    f[r * N + c] = bouche || couture ? 0 : 1;
+  }
+  if (oeilC >= 0 && oeilC < N) f[oeilR * N + oeilC] = 0;
+}
+function imagesGloutonne(g, n) {
+  const places = [3, 8, 13];
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const ouverture = OUVERTURES[Math.floor(k / 2) % 4];
+    if (t < 0.46) {                                // 1er passage, vers la droite : elle mange
+      const centre = entre(-7, 21, t / 0.46);
+      for (const c of places) if (c > centre + 2) for (const [a, b] of MICROBES[Math.floor(k / 4) % 2]) poser(f, 7 + a, c + b);
+      dessinerGloutonne(f, centre, 4.6, 5.8, 1, ouverture);
+      return;
+    }
+    const centre = entre(21, -11, avancement(t, 0.46, 1));   // 2e passage, vers la gauche : énorme
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (c > centre + 9) f[r * N + c] = g[r * N + c];
+    dessinerGloutonne(f, centre, 7.6, 8.4, -1, ouverture);
+  });
+}
+/* En sortie, la gélule géante mange le motif : il n'en reste que ce qui est devant elle. */
+const sortieGloutonne = (g, n) => imagesDessinees(n, vide(), (f, t, k) => {
+  if (k === 0) { f.set(g); return; }
+  const centre = entre(-9, 25, t);
+  dessinerGloutonne(f, centre, 7.6, 8.4, 1, OUVERTURES[Math.floor(k / 2) % 4]);
+  for (let i = 0; i < N * N; i++) if (g[i] && i % N > centre + 6) f[i] = 1;
+});
+
+/* Briques : le motif est découpé en pièces de 4 LED au plus. Chacune tombe en tournant et se pose ; le
+ * motif monte de bas en haut. Une pièce ne prend que les LED les plus basses encore libres de leurs
+ * colonnes : elle ne traverse donc jamais une pièce déjà posée. */
+function piecesDe(g) {
+  const colonnes = Array.from({ length: N }, (_, c) => { const l = []; for (let r = 0; r < N; r++) if (g[r * N + c]) l.push(r); return l; });
+  const bas = c => (c >= 0 && c < N && colonnes[c].length ? colonnes[c][colonnes[c].length - 1] : -1);   // la LED la plus basse encore libre
+  const h = aleatoire(GRAINE), pieces = [];
+  let avant = 0;
+  for (;;) {
+    const r0 = Math.max(...colonnes.map((_, c) => bas(c)));
+    if (r0 < 0) return pieces;
+    const libres = colonnes.map((_, c) => c).filter(c => bas(c) === r0);
+    let c = libres.reduce((m, x) => (Math.abs(x - avant) > Math.abs(m - avant) ? x : m));   // loin de la pièce précédente
+    avant = c;
+    const piece = [];
+    while (piece.length < 4) {
+      piece.push([colonnes[c].pop(), c]);
+      const voisines = [...new Set(piece.map(p => p[1]).flatMap(x => [x - 1, x, x + 1]))].filter(x => bas(x) >= 0 && piece.some(([r, y]) => Math.abs(r - bas(x)) + Math.abs(y - x) === 1));
+      if (!voisines.length) break;
+      c = voisines[Math.floor(h() * voisines.length)];
+    }
+    pieces.push(piece);
+  }
+}
+function imagesBriques(g, n) {
+  const pieces = piecesDe(g), chute = Math.min(10, 0.3 * n), L = Math.max(1, pieces.length - 1);
+  return imagesDessinees(n, g, (f, t, k) => pieces.forEach((piece, j) => {
+    const bas = Math.max(...piece.map(p => p[0])), pose = entre(chute + 1, 0.95 * n, j / L);   // l'image où elle se pose
+    const age = k - pose + (bas + 1) * chute / N;
+    if (age < 0) return;
+    const descente = Math.floor(age * N / chute);   // lignes déjà descendues
+    if (descente >= bas + 1) { for (const [r, c] of piece) f[r * N + c] = 1; return; }
+    const [rm, cm] = piece[0], tournee = bas > 5 && descente < bas - 3;   // elle tourne d'un quart avant de se poser
+    for (const [r, c] of piece) poser(f, (tournee ? rm + (c - cm) : r) - bas - 1 + descente, tournee ? cm - (r - rm) : c);
+  }));
+}
+/* En sortie, les pièces du bas tombent les premières (même astuce que l'averse). */
+const sortieBriques = (g, n) => imagesBriques(retournerHautBas(g), n).reverse().map(retournerHautBas);
+
+/* Gélule qui s'ouvre : une moitié pleine, une moitié vide ; elles s'écartent, et les billes qui en
+ * jaillissent vont former le motif. */
+function imagesGelule(g, n) {
+  const h = aleatoire(GRAINE);
+  const billes = allumees(g).map(i => ({ r: i / N | 0, c: i % N, r0: CENTRE + 3 * (h() - 0.5), c0: CENTRE + 3 * (h() - 0.5), depart: 0.4 + 0.3 * h(), elan: 2 + 4 * h() }));
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const chute = avancement(t, 0, 0.16), secousse = t > 0.2 && t < 0.34 ? (k % 2 ? 0.5 : -0.5) : 0, ecart = 11 * adoucir(avancement(t, 0.34, 0.66));
+    const r0 = entre(-4, CENTRE, 0.4 * chute + 0.6 * chute * chute);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const y = r - r0;
+      for (const cote of [-1, 1]) {
+        const x = c - CENTRE - secousse - cote * ecart;
+        if (x * cote < 0.4 || !dansGelule(y, x, 3.6, 7.1)) continue;
+        if (cote < 0 || !dansGelule(y, x, 2.6, 6.1)) f[r * N + c] = 1;   // à gauche : pleine ; à droite : son contour
+      }
+    }
+    for (const b of billes) {
+      const v = avancement(t, b.depart, b.depart + 0.24);
+      if (v > 0) poser(f, entre(b.r0, b.r, adoucir(v)) - b.elan * 4 * v * (1 - v) * 0.6, entre(b.c0, b.c, adoucir(v)));
+    }
+  });
+}
+
+/* Comprimé effervescent : il tombe dans un verre d'eau et se dissout ; on plonge dans le verre, et le
+ * motif remonte avec les bulles. */
+function imagesComprime(g, n) {
+  const h = aleatoire(GRAINE);
+  const bulles = Array.from({ length: 26 }, () => ({ c: 4 + 8 * h(), depart: 0.28 + 0.5 * h(), vitesse: 0.16 + 0.1 * h(), phase: 6 * h() }));
+  const remontees = allumees(g).map(i => ({ r: i / N | 0, c: i % N, depart: 0.5 + 0.2 * h() + 0.1 * (i / N | 0) / N, phase: 6 * h() }));
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const plongee = adoucir(avancement(t, 0.5, 0.66)), gauche = 2 - 3.6 * plongee, droite = 13 + 3.6 * plongee, fond = 15 + 2 * plongee;
+    const surface = 5 - 7 * plongee;
+    relier(f, 2 - 4 * plongee, gauche, fond, gauche); relier(f, 2 - 4 * plongee, droite, fond, droite); relier(f, fond, gauche, fond, droite);
+    const choc = t > 0.15 && t < 0.3 ? 1.6 : 0.7;             // l'eau s'agite quand le comprimé entre
+    for (let c = Math.ceil(gauche) + 1; c < droite; c++) poser(f, surface + choc * Math.sin(c * 0.9 + k * 0.7) * 0.8, c);
+    const u = avancement(t, 0.03, 0.16), r0 = t < 0.16 ? entre(-2, 6, u * u) : entre(6, 13, avancement(t, 0.16, 0.28)), demi = 2.5 * (1 - avancement(t, 0.34, 0.6));
+    if (demi > 0.3) for (let r = -1; r <= 1; r++) for (let c = -3; c <= 3; c++) if (Math.abs(c) <= demi && (Math.abs(r) < 1 || demi > 1.4)) poser(f, r0 + r, CENTRE + c);
+    for (const b of bulles) {
+      const v = (t - b.depart) / b.vitesse;
+      if (v > 0 && v < 1) { const r = entre(13, surface + 1, v), c = b.c + 0.8 * Math.sin(b.phase + 9 * v); poser(f, r, c); if (v < 0.5) poser(f, r, c + 1); }
+    }
+    for (const p of remontees) {
+      const v = avancement(t, p.depart, p.depart + 0.16);
+      if (v > 0) poser(f, entre(N, p.r, v), p.c + 1.3 * (1 - v) * Math.sin(p.phase + 8 * v));
+    }
+  });
+}
+
+/* Goutte : une première goutte fait des ronds dans l'eau ; ceux de la deuxième découvrent le motif. Les
+ * ronds inversent les LED : ils se voient aussi en traversant le motif. */
+function imagesGoutte(g, n) {
+  const CHOCS = [0.2, 0.52];
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const decouvert = 14 * avancement(t, CHOCS[1], 0.9) - 1.5;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const d = Math.hypot(r - CENTRE, c - CENTRE);
+      if (d < decouvert) f[r * N + c] = g[r * N + c];
+      CHOCS.forEach((choc, j) => { for (let q = 0; q < 2; q++) {
+        const rayon = 14 * (t - choc) / 0.37 - 4.5 * q;
+        if (rayon > 0.4 && Math.abs(d - rayon) < 0.6 && (j || rayon < 12)) f[r * N + c] ^= 1;
+      } });
+    }
+    for (const choc of CHOCS) {
+      const u = avancement(t, choc - 0.2, choc);
+      if (u <= 0 || u >= 1) continue;
+      const pointe = entre(-1, CENTRE + 4, 0.4 * u + 0.6 * u * u);   // le bas de la goutte
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        const y = pointe - r, largeur = y < 0 ? -1 : y < 4 ? [1.6, 2.6, 2.6, 1.6][Math.floor(y)] : y < 7 ? 0.6 : -1;
+        if (Math.abs(c - CENTRE) <= largeur) f[r * N + c] = 1;
+      }
+    }
+  });
+}
+
+/* Radar : le rayon fait un premier tour et repère trois échos ; au deuxième, il découvre le motif. */
+function imagesRadar(g, n) {
+  const TOUR = 2 * Math.PI, echos = [[4, 11], [11, 10], [9, 4]];
+  const angle = (r, c) => (Math.atan2(c - CENTRE, CENTRE - r) + TOUR) % TOUR;   // 0 en haut, dans le sens horaire
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const tete = 2 * TOUR * t, deuxieme = tete - TOUR;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const i = r * N + c, a = angle(r, c), d = Math.hypot(r - CENTRE, c - CENTRE), retard = ((tete - a) % TOUR + TOUR) % TOUR;
+      if (deuxieme > a) { f[i] = g[i]; if (retard < 0.45 && d * retard < 2.2) f[i] = 0; }   // découvert ; un trait éteint suit le rayon
+      else if (Math.abs(d - 7.5) < 0.5) f[i] = 1;
+      else if (d < 7 && tete > a && retard < 0.9 && (r + c) % 2) f[i] = 1;   // la traînée, une LED sur deux
+    }
+    for (const [r, c] of echos) { const a = angle(r, c); if (tete > a && deuxieme < a && (tete - a < 1 || k % 6 < 4)) for (const [y, x] of [[0, 0], [0, 1], [1, 0], [1, 1]]) poser(f, r + y, c + x); }
+    relier(f, CENTRE, CENTRE, CENTRE - 7.4 * Math.cos(tete), CENTRE + 7.4 * Math.sin(tete));
+  });
+}
+
 /* Catalogue des effets d'un motif. nom : nom complet ; court : nom affiché sur les cartes.
  * minimum : nombre d'images en dessous duquel l'effet n'est plus lisible ; defaut : durée
  * proposée (en images de 64 ms). entree : utilisable en entrée de scène (false : non).
  * sortie : 'inverse' (joué à l'envers en sortie), 'tel' (joué tel quel), 'propre' (une sortie
  * à lui, décrite par « sens » : le défilement sort à gauche, la pluie tombe vers le bas), false
  * (pas de sens en sortie), ou une fonction des paramètres. aide : explication en bulle d'aide.
- * choix : valeurs permises des réglages (la première valeur invalide est remplacée par le défaut). */
+ * autreDessin : l'effet relie le motif à un autre dessin, réglable (paramètre « verso »).
+ * choix : valeurs permises des réglages (la première valeur invalide est remplacée par le défaut).
+ * Les cartes des galeries sont rangées par famille (FAMILLES_EFFETS, plus bas). */
 /* Les deux modes de la carte « Retournement », en une phrase (bulle d'aide des galeries). */
 const AIDE_RETOURNEMENT = 'Sur lui-même, le motif se retourne comme une carte et revient (rien ne se voit sur un motif symétrique comme la croix) ; '
   + 'vers un autre visuel, la carte se retourne et montre au dos le visuel choisi';
@@ -2335,9 +2943,46 @@ const EFFETS = {
     parametres: { sens: 'horizontal', verso: null, defiler: false, vitesse: 'normale' }, choix: { sens: ['horizontal', 'vertical'], vitesse: ['lente', 'normale', 'rapide'] },
     normaliser: p => { p.verso = normaliserVerso(p.verso); p.defiler = !!p.defiler && !!(p.verso && p.verso.texte); },
     entree: false, sortie: 'propre', sens: 'vers un autre visuel' },
+  feuArtifice: { nom: 'Feu d\'artifice', court: 'Feu d\'artifice', aide: 'Une fusée monte, éclate, et les étincelles retombent en formant le motif', minimum: 32, defaut: 64, sortie: false },
+  tourbillon: { nom: 'Tourbillon', court: 'Tourbillon', aide: 'Les LED arrivent des bords en tournant et s\'assemblent', minimum: 24, defaut: 64, sortie: 'inverse' },
+  metamorphose: { nom: 'Métamorphose', court: 'Métamorphose', aide: 'Les points d\'un dessin glissent un à un pour en former un autre', minimum: 16, defaut: 48,
+    parametres: { verso: null }, normaliser: p => { p.verso = normaliserVerso(p.verso); }, autreDessin: true, sortie: 'inverse' },
+  baguette: { nom: 'Baguette magique', court: 'Baguette magique', aide: 'Une étoile traverse l\'écran en semant des étincelles, et le motif apparaît derrière elle', minimum: 32, defaut: 64, sortie: 'propre', sens: 'l\'étoile l\'efface' },
+  averse: { nom: 'Averse', court: 'Averse', aide: 'Il pleut sur tout l\'écran ; les gouttes qui touchent le motif s\'y accrochent', minimum: 32, defaut: 64, sortie: 'propre', sens: 'la pluie l\'emporte' },
+  explosion: { nom: 'Explosion', court: 'Explosion', aide: 'Le motif tremble puis éclate en morceaux', minimum: 12, defaut: 32, entree: false, sortie: 'tel' },
+  scintillement: { nom: 'Scintillement', court: 'Scintillement', aide: 'Un reflet traverse le motif et de petites étoiles brillent autour', minimum: 16, defaut: 48, sortie: 'tel' },
+  remplissage: { nom: 'Remplissage', court: 'Remplissage', aide: 'Le motif se remplit comme un flacon, avec des vagues et des bulles', minimum: 24, defaut: 64, sortie: 'propre', sens: 'se vide' },
+  electro: { nom: 'Électrocardiogramme', court: 'Tracé du cœur', aide: 'Un tracé de cœur traverse l\'écran, s\'emballe, puis laisse place au motif', minimum: 32, defaut: 64, sortie: 'propre', sens: 'le tracé l\'efface' },
+  adn: { nom: 'ADN', court: 'ADN', aide: 'Une double hélice tourne, puis ses points forment le motif', minimum: 40, defaut: 80, sortie: 'inverse' },
+  cube: { nom: 'Cube', court: 'Cube', aide: 'Le motif et un autre dessin sont peints sur les faces d\'un cube qui tourne', minimum: 24, defaut: 64,
+    parametres: { verso: null }, normaliser: p => { p.verso = normaliserVerso(p.verso); }, autreDessin: true, sortie: 'inverse' },
+  filDeFer: { nom: 'Cube en fil de fer', court: 'Fil de fer', aide: 'Les arêtes d\'un cube tournent, puis le cube éclate sur le motif', minimum: 24, defaut: 64, sortie: 'inverse' },
+  piece: { nom: 'Pièce lancée', court: 'Pièce', aide: 'Le motif arrive de loin en tournoyant comme une pièce, puis se pose', minimum: 24, defaut: 64, sortie: 'inverse' },
+  globe: { nom: 'Globe', court: 'Globe', aide: 'Une planète tourne, puis s\'ouvre sur le motif', minimum: 24, defaut: 64, sortie: 'inverse' },
+  hyperespace: { nom: 'Hyperespace', court: 'Hyperespace', aide: 'On file entre les étoiles, et le motif surgit du fond', minimum: 24, defaut: 64, sortie: 'inverse' },
+  horizon: { nom: 'Horizon', court: 'Horizon', aide: 'Le motif est couché au loin, puis se redresse en s\'approchant', minimum: 12, defaut: 48, sortie: 'inverse' },
+  volets: { nom: 'Volets', court: 'Volets', aide: 'Quatre lames pivotent l\'une après l\'autre', minimum: 16, defaut: 48, sortie: 'inverse' },
+  tunnel: { nom: 'Tunnel', court: 'Tunnel', aide: 'Des cadres foncent vers nous, et le motif est au bout', minimum: 24, defaut: 64, sortie: 'inverse' },
+  gloutonne: { nom: 'Gélule gloutonne', court: 'Gélule gloutonne', aide: 'Une gélule mange des microbes, grossit, et le motif apparaît derrière elle', minimum: 40, defaut: 72, sortie: 'propre', sens: 'elle le mange' },
+  briques: { nom: 'Briques', court: 'Briques', aide: 'Des pièces tombent, tournent et s\'empilent jusqu\'à former le motif', minimum: 32, defaut: 80, sortie: 'propre', sens: 'les pièces tombent' },
+  gelule: { nom: 'Gélule qui s\'ouvre', court: 'Gélule', aide: 'Une gélule s\'ouvre, et ses billes vont former le motif', minimum: 32, defaut: 64, sortie: 'inverse' },
+  comprime: { nom: 'Comprimé effervescent', court: 'Comprimé', aide: 'Un comprimé tombe dans un verre d\'eau, et le motif remonte avec les bulles', minimum: 40, defaut: 80, sortie: 'inverse' },
+  goutte: { nom: 'Goutte', court: 'Goutte', aide: 'Deux gouttes tombent, et leurs ronds dans l\'eau découvrent le motif', minimum: 32, defaut: 64, sortie: 'inverse' },
+  radar: { nom: 'Radar', court: 'Radar', aide: 'Un rayon fait le tour de l\'écran, repère trois échos, puis découvre le motif', minimum: 32, defaut: 64, sortie: 'inverse' },
 };
+/* Les familles, dans l'ordre des galeries. « retourner » partage la carte de « retournement ». */
+const FAMILLES_EFFETS = {
+  Magie: ['feuArtifice', 'tourbillon', 'metamorphose', 'baguette', 'averse', 'explosion', 'scintillement', 'radar', 'dissolution'],
+  '3D': ['cube', 'filDeFer', 'piece', 'globe', 'hyperespace', 'horizon', 'volets', 'tunnel'],
+  Jeux: ['gloutonne', 'briques'],
+  'Santé': ['gelule', 'comprime', 'goutte', 'remplissage', 'electro', 'adn', 'battement'],
+  Mouvement: ['defilement', 'rotation', 'retournement', 'retourner', 'quarts', 'pluie', 'saut', 'rassemblement', 'zoom'],
+  Simples: ['fixe', 'apparition', 'disparition', 'clignotement', 'construction', 'trace', 'contour', 'balayage', 'eclosion', 'rideau', 'spirale', 'negatif'],
+};
+/* Les effets possibles dans un rôle, par famille : [[nom de la famille, [effets]], …]. */
+const effetsParFamille = role => { const ok = effetsPourRole(role); return Object.entries(FAMILLES_EFFETS).map(([nom, l]) => [nom, l.filter(k => ok.includes(k))]).filter(([, l]) => l.length); };
 /* Effets qui se répètent : sous un calque, ils sont bouclés par défaut (les autres sont ramenés). */
-const EFFETS_REPETES = ['fixe', 'clignotement', 'battement', 'rotation', 'retournement', 'defilement', 'quarts', 'negatif'];
+const EFFETS_REPETES = ['fixe', 'clignotement', 'battement', 'rotation', 'retournement', 'defilement', 'quarts', 'negatif', 'scintillement'];
 const effetsPourRole = role => Object.keys(EFFETS).filter(k => (role === 'sortie' ? EFFETS[k].sortie : EFFETS[k].entree !== false));
 function parametresEffet(effet, parametres) {
   const def = EFFETS[effet];
@@ -2359,6 +3004,18 @@ function defautEffet(effet, parametres) {
   if (!def) throw new Error(`Effet inconnu : ${effet}`);
   return typeof def.defaut === 'function' ? def.defaut(parametresEffet(effet, parametres)) : def.defaut;
 }
+/* Les effets dessinés image par image qui n'ont pas de réglage, et les sorties « propres » (une façon de partir bien à elles). */
+const EFFETS_DESSINES = {
+  feuArtifice: imagesFeuArtifice, tourbillon: imagesTourbillon, baguette: (g, n) => imagesBaguette(g, n, false), averse: (g, n) => imagesAverse(g, n),
+  explosion: imagesExplosion, scintillement: imagesScintillement, remplissage: (g, n) => imagesRemplissage(g, n, false), electro: (g, n) => imagesElectro(g, n, false), adn: imagesADN,
+  filDeFer: imagesFilDeFer, piece: imagesPiece, globe: imagesGlobe, hyperespace: imagesHyperespace, horizon: imagesHorizon, volets: imagesVolets, tunnel: imagesTunnel,
+  gloutonne: imagesGloutonne, briques: imagesBriques, gelule: imagesGelule, comprime: imagesComprime, goutte: imagesGoutte, radar: imagesRadar,
+};
+const SORTIES_PROPRES = {
+  defilement: (g, n) => sortieDefilement(g, n), pluie: (g, n) => sortiePluie(g, n), retourner: imagesRetournerVers, averse: sortieAverse,
+  baguette: (g, n) => [copie(g), ...imagesBaguette(g, n, true).slice(1)], remplissage: (g, n) => [copie(g), ...imagesRemplissage(g, n, true).slice(1)], electro: (g, n) => imagesElectro(g, n, true),
+  gloutonne: sortieGloutonne, briques: sortieBriques,
+};
 /* Les n images d'un effet appliqué au motif g. */
 function imagesEffet(g, effet, n, parametres) {
   const p = parametresEffet(effet, parametres);
@@ -2376,6 +3033,9 @@ function imagesEffet(g, effet, n, parametres) {
   if (effet === 'rassemblement') return reechantillonner(etapesRassemblement(g), n);
   if (effet === 'defilement' && p.mode === 'boucle') return imagesDefilementBoucle(g, n);
   if (effet === 'retourner') return imagesRetournerVers(g, n, p);
+  if (effet === 'metamorphose') return imagesMetamorphose(g, n, p);
+  if (effet === 'cube') return imagesCube(g, n, p);
+  if (EFFETS_DESSINES[effet]) return EFFETS_DESSINES[effet](g, n);
   return reechantillonner(etapesEffet(g, effet), n);
 }
 /* Les n images d'un effet de SORTIE : à l'envers pour les effets d'apparition, tel quel sinon. */
@@ -2387,7 +3047,7 @@ function modeSortie(effet, parametres) {
 function imagesSortie(g, effet, n, parametres) {
   const mode = modeSortie(effet, parametres);
   if (!mode) throw new Error(`Effet sans sortie : ${effet}`);
-  if (mode === 'propre') return effet === 'pluie' ? sortiePluie(g, n) : effet === 'retourner' ? imagesRetournerVers(g, n, parametresEffet(effet, parametres)) : sortieDefilement(g, n);
+  if (mode === 'propre') return SORTIES_PROPRES[effet](g, n, parametresEffet(effet, parametres));
   const imgs = imagesEffet(g, effet, n, parametres);
   return mode === 'inverse' ? imgs.reverse() : imgs;
 }
@@ -3354,7 +4014,7 @@ const PharmaLED = {
   // visuels : image, texte, émojis
   cheminLED, OPTIONS_ANALYSE, RENDUS_IMAGE, renduDeMode, epaisseurDeRemplissage, remplissageDEpaisseur, optionsParDefaut, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
   // effets et durées
-  EFFETS, EFFETS_REPETES, effetsPourRole, imagesEffet, imagesSortie, modeSortie, sansEffetVisible, minimumEffet, defautEffet, parametresEffet, QUARTS_HORAIRE, quartsDe,
+  EFFETS, EFFETS_REPETES, FAMILLES_EFFETS, effetsParFamille, autreDessin, dessinFinal, piecesDe, effetsPourRole, imagesEffet, imagesSortie, modeSortie, sansEffetVisible, minimumEffet, defautEffet, parametresEffet, QUARTS_HORAIRE, quartsDe,
   placer, transposer, normaliserVerso, refusVerso, grilleVerso, visuelVerso, imagesDefilementVerso,
   FORMES_VOLUME, AIDES_FORMES, AXES_VOLUME, SENS_VOLUME, SENS_PAR_AXE, axeDuSens, FACES_VOLUME, DOS_VOLUME, AIDES_TEXTE, parametresTexte,
   projeterVolume, projeterCylindre, grilleCentree, pictogrammesDe,
@@ -3370,7 +4030,7 @@ const PharmaLED = {
 };
 if (typeof module !== 'undefined') module.exports = PharmaLED;
 </script>
-<script>const DEFAUTS = {"exemples":[{"description":"Apparition, 3 clignotements, puis la croix fixe.","nom":"Croix de pharmacie","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":40},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"clignotement","parametres":{"fois":3},"images":48},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":168}]},{"description":"La croix se monte quart par quart, puis \u00ab PHARMACIE DE GARDE \u00bb d\u00e9file en d\u00e9coupe.","nom":"Pharmacie de garde","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"cumulatif"},"images":16},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"PHARMACIE DE GARDE","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}}]},{"description":"Rideau sur la croix, \u00ab OUVERT 24H/24 \u00bb en d\u00e9coupe, puis le n\u00e9gatif clignote.","nom":"Ouvert 24h/24","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rideau","parametres":{},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"OUVERT 24H/24","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"negatif","parametres":{},"images":48}]},{"description":"La croix s'allume en spirale, \u00ab DE NUIT \u00bb d\u00e9file, puis la lune appara\u00eet et s'efface.","nom":"Nuit","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"spirale","parametres":{"sens":"centre"},"images":40},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"DE NUIT","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Lune","grille":"000007801f003e003c007c007c007c007c007e007f003f803ffc1ff807e00000"},"effet":"dissolution","parametres":{},"images":104,"sortie":{"effet":"dissolution","parametres":{}}}]},{"description":"Les nouveaux effets encha\u00een\u00e9s en 16,38 s : quarts, tourniquet, n\u00e9gatif, rotation, retournement, rideau, zoom, pluie, dissolution, spirale.","nom":"D\u00e9monstration","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"cumulatif"},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"tourniquet"},"images":32},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"negatif","parametres":{},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rotation","parametres":{"mode":"continu","tours":1},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"retournement","parametres":{},"images":48,"sortie":{"effet":"rideau","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"zoom","parametres":{},"images":48,"sortie":{"effet":"pluie","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"dissolution","parametres":{},"images":56,"sortie":{"effet":"spirale","parametres":{"sens":"centre"}}}]},{"description":"Le texte d\u00e9file, puis la croix s'allume.","nom":"Texte puis croix","fin":"boucler","scenes":[{"visuel":{"type":"texte","texte":"PHARMACIE DE GARDE","police":"normal"},"effet":"defilement","parametres":{"vitesse":"normale"},"images":240},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":16}]},{"description":"Le serpent s'enroule autour du b\u00e2ton, puis clignote.","nom":"Serpent et b\u00e2ton","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Serpent et b\u00e2ton","images":[["0000000000000000000000000000000000000000000000000000000000000180",1],["0000000000000000000000000000000000000000000000000000000001800180",1],["0000000000000000000000000000000000000000000000000000018001800180",1],["0000000000000000000000000000000000000000000000000180018001800180",1],["0000000000000000000000000000000000000000000001800180018001800180",1],["0000000000000000000000000000000000000000018001800180018001800180",1],["0000000000000000000000000000000000000180018001800180018001800180",1],["0000000000000000000000000000000001800180018001800180018001800180",1],["0000000000000000000000000000018001800180018001800180018001800180",1],["0000000000000000000000000180018001800180018001800180018001800180",1],["0000000000000000000001800180018001800180018001800180018001800180",1],["0000000000000000018001800180018001800180018001800180018001800180",1],["0000000000000180018001800180018001800180018001800180018001800180",1],["0000000001800180018001800180018001800180018001800180018001800180",1],["000003c001800180018001800180018001800180018001800180018001800180",1],["018003c001800180018001800180018001800180018001800180018001800180",5],["018003c001800180018001800180018001800180018001800180018001800184",3],["018003c00180018001800180018001800180018001800180018001800180018c",3],["018003c00180018001800180018001800180018001800180018001800180019c",3],["018003c0018001800180018001800180018001800180018001800180018001bc",3],["018003c001800180018001800180018001800180018001800180018001c001bc",9],["018003c001800180018001800180018001800180018001800180018003c001bc",3],["018003c001800180018001800180018001800180018001800180058003c001bc",3],["018003c0018001800180018001800180018001800180018001800d8003c001bc",3],["018003c0018001800180018001800180018001800180018011800d8003c001bc",3],["018003c0018001800180018001800180018001800180118011800d8003c001bc",3],["018003c0018001800180018001800180018001800980118011800d8003c001bc",3],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",15],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",9],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",11],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",1],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",5],["018003c0018001800180018001800180018001800980118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018001800d8003c001bc",1],["018003c001800180018001800180018001800180018001800180058003c001bc",1],["018003c001800180018001800180018001800180018001800180018003c001bc",1],["018003c001800180018001800180018001800180018001800180018001c001bc",3],["018003c0018001800180018001800180018001800180018001800180018001bc",1],["018003c00180018001800180018001800180018001800180018001800180019c",1],["018003c00180018001800180018001800180018001800180018001800180018c",1],["018003c001800180018001800180018001800180018001800180018001800184",1],["018003c001800180018001800180018001800180018001800180018001800180",6]]},"effet":"images","parametres":{},"images":256}]},{"description":"Le texte d\u00e9file en d\u00e9coupe sur la croix qui \u00e9clot.","nom":"Croix et texte","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"eclosion","parametres":{},"images":32,"calque":{"texte":"PHARMACIE DE GARDE","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":16}]},{"description":"La croix valid\u00e9e dans Proteus, image par image.","nom":"Croix de r\u00e9f\u00e9rence","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Croix anim\u00e9e","images":[["0000000000000000000000000000018001800000000000000000000000000000",2],["00000000000000000000000003c003c003c003c0000000000000000000000000",2],["0000000000000000000007e007e007e007e007e007e000000000000000000000",2],["000000000000000007e00ff00ff00ff00ff00ff00ff007e00000000000000000",2],["00000000000007e007e01ff81ff81ff81ff81ff81ff807e007e0000000000000",2],["0000000007e007e007e03ffc3ffc3ffc3ffc3ffc3ffc07e007e007e000000000",2],["000007e007e007e007e07ffe7ffe7ffe7ffe7ffe7ffe07e007e007e007e00000",2],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",14],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["07e00420042004200420f81f8001800180018001f81f042004200420042007e0",9],["07e00420042004200420f81f8001800180018001f81f04200420042007e007e0",1],["07e00420042004200420f81f8001800180018001f81f0420042007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f042007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f07e007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001ffff07e007e007e007e007e0",1],["07e00420042004200420f81f800180018001ffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f80018001ffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f8001ffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81fffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e004200420042007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e0042007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",60]]},"effet":"images","parametres":{},"images":128}]},{"description":"\u00c9cran plein, quarts et moiti\u00e9s, pour v\u00e9rifier les matrices.","nom":"Mire de calibration","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Mire","images":[["ffff80008000a0308000800080008000800080008000b83c8000800080008000",16],["ff00ff00ff00ff00ff00ff00ff00ff0000000000000000000000000000000000",8],["00ff00ff00ff00ff00ff00ff00ff00ff00000000000000000000000000000000",8],["00000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff00",8],["0000000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff",8],["ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",16]]},"effet":"images","parametres":{},"images":64}]},{"nom":"La croix voyageuse","description":"La croix appara\u00eet puis s'efface, saute d'un coin \u00e0 l'autre, puis quatre petites croix se rejoignent.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":64,"sortie":{"effet":"disparition","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"saut","parametres":{},"images":64},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rassemblement","parametres":{},"images":48},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":80}]},{"nom":"Ambulance","description":"L'ambulance traverse, le gyrophare clignote par moiti\u00e9s, puis \u00ab URGENCES \u00bb d\u00e9file sur l'\u00e9toile.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Ambulance","grille":"000000000c000c0001ff0f01191131396111ff01ffffffff381c7c3e381c0000"},"effet":"defilement","parametres":{"mode":"traverse"},"images":64},{"visuel":{"type":"motif","nom":"Gyrophare","grille":"0180018020041008000003c007e0cff30ff00ff00ff03ffc3ffc000000000000"},"effet":"quarts","parametres":{"mode":"moities"},"images":64},{"visuel":{"type":"motif","nom":"\u00c9toile \u00e0 six branches","grille":"03c003c003c063c67bde3ffc0ff00ff00ff00ff03ffc7bde63c603c003c003c0"},"effet":"fixe","parametres":{},"images":128,"calque":{"texte":"URGENCES","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}}]},{"nom":"Battement de c\u0153ur","description":"L'\u00e9lectrocardiogramme d\u00e9file en boucle, puis le c\u0153ur bat.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"\u00c9lectrocardiogramme","grille":"0000000001000100010001000100030c3292cee106c002c00080008000000000"},"effet":"defilement","parametres":{"mode":"boucle"},"images":128},{"visuel":{"type":"motif","nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"},"effet":"battement","parametres":{},"images":128}]},{"nom":"Recto verso","description":"La croix se retourne sur le caduc\u00e9e, qui se retourne sur \u00ab PHARMACIE \u00bb, qui d\u00e9file.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":86,"sortie":{"effet":"retourner","parametres":{"sens":"horizontal","verso":{"nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},"defiler":false,"vitesse":"normale"}}},{"visuel":{"type":"motif","nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},"effet":"fixe","parametres":{},"images":170,"sortie":{"effet":"retourner","parametres":{"sens":"horizontal","verso":{"nom":"Texte \u00ab PHARMACIE \u00bb","texte":"PHARMACIE","police":"normal"},"defiler":true,"vitesse":"normale"}}}]},{"nom":"Volume","description":"\u00ab PHARMACIE \u00bb sur un cube qui tourne vers le haut, \u00ab DE GARDE \u00bb sur un cylindre, puis la croix.","fin":"boucler","scenes":[{"visuel":{"type":"texte","texte":"PHARMACIE","police":"normal"},"effet":"volume","parametres":{"vitesse":"rapide","forme":"cube","sens":"haut","faces":"lettre","dos":"miroir","repere":"+"},"images":96},{"visuel":{"type":"texte","texte":"DE GARDE","police":"normal"},"effet":"volume","parametres":{"vitesse":"normale","forme":"cylindre","sens":"gauche","faces":"lettre","dos":"miroir","repere":"+"},"images":102},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":58}]}],"pictogrammes":[{"categorie":"Pharmacie","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},{"categorie":"Pharmacie","nom":"Croix en contour","grille":"07e00420042004200420fc3f8001800180018001fc3f042004200420042007e0"},{"categorie":"Pharmacie","nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},{"categorie":"Pharmacie","nom":"G\u00e9lule","grille":"00000000000000000ff03f8c7f827f827f827f823f8c0ff00000000000000000"},{"categorie":"Pharmacie","nom":"Comprim\u00e9","grille":"000007e018182004400240028001ffffffff8001400240022004181807e00000"},{"categorie":"Pharmacie","nom":"Flacon","grille":"000007e007e003c002400ff018181188118817e817e81188118818180ff00000"},{"categorie":"Pharmacie","nom":"Seringue","grille":"0000000200040028005000f001f003e007c00f801f003e003c00580080000000"},{"categorie":"Pharmacie","nom":"Thermom\u00e8tre","grille":"03c00420042c0420042c042005ac05a005ac05a005a007e00ff00ff00ff007e0"},{"categorie":"Urgences","nom":"\u00c9toile \u00e0 six branches","grille":"03c003c003c063c67bde3ffc0ff00ff00ff00ff03ffc7bde63c603c003c003c0"},{"categorie":"Urgences","nom":"Ambulance","grille":"000000000c000c0001ff0f01191131396111ff01ffffffff381c7c3e381c0000"},{"categorie":"Urgences","nom":"Gyrophare","grille":"0180018020041008000003c007e0cff30ff00ff00ff03ffc3ffc000000000000"},{"categorie":"Urgences","nom":"\u00c9lectrocardiogramme","grille":"0000000001000100010001000100030c3292cee106c002c00080008000000000"},{"categorie":"Informations","nom":"Lune","grille":"000007801f003e003c007c007c007c007c007e007f003f803ffc1ff807e00000"},{"categorie":"Informations","nom":"Soleil","grille":"01800180300c381c13c807e00ff0cff3cff30ff007e013c8381c300c01800180"},{"categorie":"Informations","nom":"Horloge","grille":"07e018182004418241828181818181f181f180018001400240022004181807e0"},{"categorie":"Informations","nom":"24","grille":"0000000000003c0c661c063c066c0c6c187e307e600c600c7e0c7e0c00000000"},{"categorie":"Divers","nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"},{"categorie":"Divers","nom":"Cloche","grille":"0000018003c007e00ff00ff00ff01ff81ff83ffc7ffeffff000003c001800000"}]};</script>
+<script>const DEFAUTS = {"exemples":[{"description":"Apparition, 3 clignotements, puis la croix fixe.","nom":"Croix de pharmacie","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":40},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"clignotement","parametres":{"fois":3},"images":48},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":168}]},{"description":"La croix se monte quart par quart, puis \u00ab PHARMACIE DE GARDE \u00bb d\u00e9file en d\u00e9coupe.","nom":"Pharmacie de garde","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"cumulatif"},"images":16},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"PHARMACIE DE GARDE","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}}]},{"description":"Rideau sur la croix, \u00ab OUVERT 24H/24 \u00bb en d\u00e9coupe, puis le n\u00e9gatif clignote.","nom":"Ouvert 24h/24","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rideau","parametres":{},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"OUVERT 24H/24","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"negatif","parametres":{},"images":48}]},{"description":"La croix s'allume en spirale, \u00ab DE NUIT \u00bb d\u00e9file, puis la lune appara\u00eet et s'efface.","nom":"Nuit","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"spirale","parametres":{"sens":"centre"},"images":40},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":1,"calque":{"texte":"DE NUIT","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Lune","grille":"000007801f003e003c007c007c007c007c007e007f003f803ffc1ff807e00000"},"effet":"dissolution","parametres":{},"images":104,"sortie":{"effet":"dissolution","parametres":{}}}]},{"description":"Les nouveaux effets encha\u00een\u00e9s en 16,38 s : quarts, tourniquet, n\u00e9gatif, rotation, retournement, rideau, zoom, pluie, dissolution, spirale.","nom":"D\u00e9monstration","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"cumulatif"},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"quarts","parametres":{"mode":"tourniquet"},"images":32},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"negatif","parametres":{},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rotation","parametres":{"mode":"continu","tours":1},"images":24},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"retournement","parametres":{},"images":48,"sortie":{"effet":"rideau","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"zoom","parametres":{},"images":48,"sortie":{"effet":"pluie","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"dissolution","parametres":{},"images":56,"sortie":{"effet":"spirale","parametres":{"sens":"centre"}}}]},{"description":"Le texte d\u00e9file, puis la croix s'allume.","nom":"Texte puis croix","fin":"boucler","scenes":[{"visuel":{"type":"texte","texte":"PHARMACIE DE GARDE","police":"normal"},"effet":"defilement","parametres":{"vitesse":"normale"},"images":240},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":16}]},{"description":"Le serpent s'enroule autour du b\u00e2ton, puis clignote.","nom":"Serpent et b\u00e2ton","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Serpent et b\u00e2ton","images":[["0000000000000000000000000000000000000000000000000000000000000180",1],["0000000000000000000000000000000000000000000000000000000001800180",1],["0000000000000000000000000000000000000000000000000000018001800180",1],["0000000000000000000000000000000000000000000000000180018001800180",1],["0000000000000000000000000000000000000000000001800180018001800180",1],["0000000000000000000000000000000000000000018001800180018001800180",1],["0000000000000000000000000000000000000180018001800180018001800180",1],["0000000000000000000000000000000001800180018001800180018001800180",1],["0000000000000000000000000000018001800180018001800180018001800180",1],["0000000000000000000000000180018001800180018001800180018001800180",1],["0000000000000000000001800180018001800180018001800180018001800180",1],["0000000000000000018001800180018001800180018001800180018001800180",1],["0000000000000180018001800180018001800180018001800180018001800180",1],["0000000001800180018001800180018001800180018001800180018001800180",1],["000003c001800180018001800180018001800180018001800180018001800180",1],["018003c001800180018001800180018001800180018001800180018001800180",5],["018003c001800180018001800180018001800180018001800180018001800184",3],["018003c00180018001800180018001800180018001800180018001800180018c",3],["018003c00180018001800180018001800180018001800180018001800180019c",3],["018003c0018001800180018001800180018001800180018001800180018001bc",3],["018003c001800180018001800180018001800180018001800180018001c001bc",9],["018003c001800180018001800180018001800180018001800180018003c001bc",3],["018003c001800180018001800180018001800180018001800180058003c001bc",3],["018003c0018001800180018001800180018001800180018001800d8003c001bc",3],["018003c0018001800180018001800180018001800180018011800d8003c001bc",3],["018003c0018001800180018001800180018001800180118011800d8003c001bc",3],["018003c0018001800180018001800180018001800980118011800d8003c001bc",3],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",15],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",9],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["05801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",2],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001800180018001800180018001800180018001800180",3],["01801bc019800d8003c001b00188018801b001800d80118011800d8003c001bc",11],["01800bc011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c011800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800d8003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180058003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018003c001b00188018801b001800d80118011800d8003c001bc",1],["018003c00180018001c001b00188018801b001800d80118011800d8003c001bc",3],["018003c001800180018001b00188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001900188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800188018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018801b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001b001800d80118011800d8003c001bc",1],["018003c001800180018001800180018001a001800d80118011800d8003c001bc",1],["018003c0018001800180018001800180018001800d80118011800d8003c001bc",5],["018003c0018001800180018001800180018001800980118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180118011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018011800d8003c001bc",1],["018003c0018001800180018001800180018001800180018001800d8003c001bc",1],["018003c001800180018001800180018001800180018001800180058003c001bc",1],["018003c001800180018001800180018001800180018001800180018003c001bc",1],["018003c001800180018001800180018001800180018001800180018001c001bc",3],["018003c0018001800180018001800180018001800180018001800180018001bc",1],["018003c00180018001800180018001800180018001800180018001800180019c",1],["018003c00180018001800180018001800180018001800180018001800180018c",1],["018003c001800180018001800180018001800180018001800180018001800184",1],["018003c001800180018001800180018001800180018001800180018001800180",6]]},"effet":"images","parametres":{},"images":256}]},{"description":"Le texte d\u00e9file en d\u00e9coupe sur la croix qui \u00e9clot.","nom":"Croix et texte","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"eclosion","parametres":{},"images":32,"calque":{"texte":"PHARMACIE DE GARDE","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}},{"visuel":{"type":"motif","nom":"Croix","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":16}]},{"description":"La croix valid\u00e9e dans Proteus, image par image.","nom":"Croix de r\u00e9f\u00e9rence","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Croix anim\u00e9e","images":[["0000000000000000000000000000018001800000000000000000000000000000",2],["00000000000000000000000003c003c003c003c0000000000000000000000000",2],["0000000000000000000007e007e007e007e007e007e000000000000000000000",2],["000000000000000007e00ff00ff00ff00ff00ff00ff007e00000000000000000",2],["00000000000007e007e01ff81ff81ff81ff81ff81ff807e007e0000000000000",2],["0000000007e007e007e03ffc3ffc3ffc3ffc3ffc3ffc07e007e007e000000000",2],["000007e007e007e007e07ffe7ffe7ffe7ffe7ffe7ffe07e007e007e007e00000",2],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",14],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["0000000000000000000000000000000000000000000000000000000000000000",3],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",3],["07e00420042004200420f81f8001800180018001f81f042004200420042007e0",9],["07e00420042004200420f81f8001800180018001f81f04200420042007e007e0",1],["07e00420042004200420f81f8001800180018001f81f0420042007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f042007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001f81f07e007e007e007e007e0",1],["07e00420042004200420f81f8001800180018001ffff07e007e007e007e007e0",1],["07e00420042004200420f81f800180018001ffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f80018001ffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81f8001ffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420f81fffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042004200420ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e004200420042007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e00420042007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e0042007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",1],["07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0",60]]},"effet":"images","parametres":{},"images":128}]},{"description":"\u00c9cran plein, quarts et moiti\u00e9s, pour v\u00e9rifier les matrices.","nom":"Mire de calibration","fin":"boucler","scenes":[{"visuel":{"type":"images","nom":"Mire","images":[["ffff80008000a0308000800080008000800080008000b83c8000800080008000",16],["ff00ff00ff00ff00ff00ff00ff00ff0000000000000000000000000000000000",8],["00ff00ff00ff00ff00ff00ff00ff00ff00000000000000000000000000000000",8],["00000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff00",8],["0000000000000000000000000000000000ff00ff00ff00ff00ff00ff00ff00ff",8],["ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",16]]},"effet":"images","parametres":{},"images":64}]},{"nom":"La croix voyageuse","description":"La croix appara\u00eet puis s'efface, saute d'un coin \u00e0 l'autre, puis quatre petites croix se rejoignent.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":64,"sortie":{"effet":"disparition","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"saut","parametres":{},"images":64},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"rassemblement","parametres":{},"images":48},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"fixe","parametres":{},"images":80}]},{"nom":"Ambulance","description":"L'ambulance traverse, le gyrophare clignote par moiti\u00e9s, puis \u00ab URGENCES \u00bb d\u00e9file sur l'\u00e9toile.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Ambulance","grille":"000000000c000c0001ff0f01191131396111ff01ffffffff381c7c3e381c0000"},"effet":"defilement","parametres":{"mode":"traverse"},"images":64},{"visuel":{"type":"motif","nom":"Gyrophare","grille":"0180018020041008000003c007e0cff30ff00ff00ff03ffc3ffc000000000000"},"effet":"quarts","parametres":{"mode":"moities"},"images":64},{"visuel":{"type":"motif","nom":"\u00c9toile \u00e0 six branches","grille":"03c003c003c063c67bde3ffc0ff00ff00ff00ff03ffc7bde63c603c003c003c0"},"effet":"fixe","parametres":{},"images":128,"calque":{"texte":"URGENCES","police":"petit","mode":"decoupe","hauteur":"milieu","vitesse":"normale","motif":"etirer"}}]},{"nom":"Battement de c\u0153ur","description":"L'\u00e9lectrocardiogramme d\u00e9file en boucle, puis le c\u0153ur bat.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"\u00c9lectrocardiogramme","grille":"0000000001000100010001000100030c3292cee106c002c00080008000000000"},"effet":"defilement","parametres":{"mode":"boucle"},"images":128},{"visuel":{"type":"motif","nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"},"effet":"battement","parametres":{},"images":128}]},{"nom":"Recto verso","description":"La croix se retourne sur le caduc\u00e9e, qui se retourne sur \u00ab PHARMACIE \u00bb, qui d\u00e9file.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":86,"sortie":{"effet":"retourner","parametres":{"sens":"horizontal","verso":{"nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},"defiler":false,"vitesse":"normale"}}},{"visuel":{"type":"motif","nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},"effet":"fixe","parametres":{},"images":170,"sortie":{"effet":"retourner","parametres":{"sens":"horizontal","verso":{"nom":"Texte \u00ab PHARMACIE \u00bb","texte":"PHARMACIE","police":"normal"},"defiler":true,"vitesse":"normale"}}}]},{"nom":"Volume","description":"\u00ab PHARMACIE \u00bb sur un cube qui tourne vers le haut, \u00ab DE GARDE \u00bb sur un cylindre, puis la croix.","fin":"boucler","scenes":[{"visuel":{"type":"texte","texte":"PHARMACIE","police":"normal"},"effet":"volume","parametres":{"vitesse":"rapide","forme":"cube","sens":"haut","faces":"lettre","dos":"miroir","repere":"+"},"images":96},{"visuel":{"type":"texte","texte":"DE GARDE","police":"normal"},"effet":"volume","parametres":{"vitesse":"normale","forme":"cylindre","sens":"gauche","faces":"lettre","dos":"miroir","repere":"+"},"images":102},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"apparition","parametres":{},"images":58}]},{"nom":"Magie","description":"Un feu d'artifice dessine la croix, qui se change en c\u0153ur ; le c\u0153ur scintille et explose, puis une averse fait appara\u00eetre le caduc\u00e9e.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"feuArtifice","parametres":{},"images":116,"sortie":{"effet":"metamorphose","parametres":{"verso":{"nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"}}}},{"visuel":{"type":"motif","nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"},"effet":"scintillement","parametres":{},"images":60,"sortie":{"effet":"explosion","parametres":{}}},{"visuel":{"type":"motif","nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},"effet":"averse","parametres":{},"images":80}]},{"nom":"Sant\u00e9","description":"Le trac\u00e9 du c\u0153ur laisse place \u00e0 la croix, qui se change en flacon ; le flacon se vide, puis une h\u00e9lice d'ADN reforme la croix.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"electro","parametres":{},"images":112,"sortie":{"effet":"metamorphose","parametres":{"verso":{"nom":"Flacon","grille":"000007e007e003c002400ff018181188118817e817e81188118818180ff00000"}}}},{"visuel":{"type":"motif","nom":"Flacon","grille":"000007e007e003c002400ff018181188118817e817e81188118818180ff00000"},"effet":"fixe","parametres":{},"images":64,"sortie":{"effet":"remplissage","parametres":{}}},{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"adn","parametres":{},"images":80}]},{"nom":"Espace 3D","description":"Un cube en fil de fer \u00e9clate sur la croix ; la croix et le c\u0153ur tournent sur un cube, puis le caduc\u00e9e surgit d'entre les \u00e9toiles et s'\u00e9loigne vers l'horizon.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"filDeFer","parametres":{},"images":128,"sortie":{"effet":"cube","parametres":{"verso":{"nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"}}}},{"visuel":{"type":"motif","nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"},"effet":"fixe","parametres":{},"images":12},{"visuel":{"type":"motif","nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},"effet":"hyperespace","parametres":{},"images":116,"sortie":{"effet":"horizon","parametres":{}}}]},{"nom":"G\u00e9lule gloutonne","description":"Une g\u00e9lule mange trois microbes et laisse la croix derri\u00e8re elle ; la croix s'\u00e9croule brique par brique, puis un comprim\u00e9 se dissout et le caduc\u00e9e remonte avec les bulles.","fin":"boucler","scenes":[{"visuel":{"type":"motif","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},"effet":"gloutonne","parametres":{},"images":164,"sortie":{"effet":"briques","parametres":{}}},{"visuel":{"type":"motif","nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},"effet":"comprime","parametres":{},"images":80},{"visuel":{"type":"motif","nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},"effet":"fixe","parametres":{},"images":12}]}],"pictogrammes":[{"categorie":"Pharmacie","nom":"Croix pleine","grille":"07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0"},{"categorie":"Pharmacie","nom":"Croix en contour","grille":"07e00420042004200420fc3f8001800180018001fc3f042004200420042007e0"},{"categorie":"Pharmacie","nom":"Caduc\u00e9e","grille":"03c0018001800f80118011800f4001b00188018803b005e00980058003800180"},{"categorie":"Pharmacie","nom":"G\u00e9lule","grille":"00000000000000000ff03f8c7f827f827f827f823f8c0ff00000000000000000"},{"categorie":"Pharmacie","nom":"Comprim\u00e9","grille":"000007e018182004400240028001ffffffff8001400240022004181807e00000"},{"categorie":"Pharmacie","nom":"Flacon","grille":"000007e007e003c002400ff018181188118817e817e81188118818180ff00000"},{"categorie":"Pharmacie","nom":"Seringue","grille":"0000000200040028005000f001f003e007c00f801f003e003c00580080000000"},{"categorie":"Pharmacie","nom":"Thermom\u00e8tre","grille":"03c00420042c0420042c042005ac05a005ac05a005a007e00ff00ff00ff007e0"},{"categorie":"Urgences","nom":"\u00c9toile \u00e0 six branches","grille":"03c003c003c063c67bde3ffc0ff00ff00ff00ff03ffc7bde63c603c003c003c0"},{"categorie":"Urgences","nom":"Ambulance","grille":"000000000c000c0001ff0f01191131396111ff01ffffffff381c7c3e381c0000"},{"categorie":"Urgences","nom":"Gyrophare","grille":"0180018020041008000003c007e0cff30ff00ff00ff03ffc3ffc000000000000"},{"categorie":"Urgences","nom":"\u00c9lectrocardiogramme","grille":"0000000001000100010001000100030c3292cee106c002c00080008000000000"},{"categorie":"Informations","nom":"Lune","grille":"000007801f003e003c007c007c007c007c007e007f003f803ffc1ff807e00000"},{"categorie":"Informations","nom":"Soleil","grille":"01800180300c381c13c807e00ff0cff3cff30ff007e013c8381c300c01800180"},{"categorie":"Informations","nom":"Horloge","grille":"07e018182004418241828181818181f181f180018001400240022004181807e0"},{"categorie":"Informations","nom":"24","grille":"0000000000003c0c661c063c066c0c6c187e307e600c600c7e0c7e0c00000000"},{"categorie":"Divers","nom":"C\u0153ur","grille":"000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000"},{"categorie":"Divers","nom":"Cloche","grille":"0000018003c007e00ff00ff00ff01ff81ff83ffc7ffeffff000003c001800000"}]};</script>
 <script>/* PharmaLED Studio - interface */
 'use strict';
 (() => {
@@ -3844,7 +4504,7 @@ function afficherScenes() {
       <div class="scene-duree"></div>
       <div class="scene-actions"><button type="button" data-a="monter" title="Monter" aria-label="Monter la scène">${icone('haut')}</button><button type="button" data-a="descendre" title="Descendre" aria-label="Descendre la scène">${icone('bas')}</button><button type="button" data-a="supprimer" title="Supprimer" aria-label="Supprimer la scène">${icone('fermer')}</button></div>`;
     li.querySelector('.scene-nom').textContent = `${i + 1}. ${nomScene(s)}`;
-    const versAutre = s.visuel.type === 'motif' && s.sortie && s.sortie.effet === 'retourner';   // la sortie montre un autre visuel
+    const versAutre = s.visuel.type === 'motif' && [s.effet, s.sortie && s.sortie.effet].some(e => e && (e === 'retourner' || P.EFFETS[e].autreDessin));   // la sortie montre un autre visuel
     dessinerMiniature(li.querySelector('canvas'), versAutre ? s.visuel.grille : imageRepresentative(imgs));
     const reglages = li.querySelector('.scene-reglages'), zoneDuree = li.querySelector('.scene-duree');
     const ajouterChoix = (options, valeur, libelle, change) => {
@@ -3860,8 +4520,9 @@ function afficherScenes() {
       bouton(`Entrée : ${nomEffetDe(s.effet, s.parametres)}`, 'Changer l\'effet d\'entrée', () => ouvrirEffetsScene(i, 'entree'));
       bouton(`Sortie : ${s.sortie ? nomEffetDe(s.sortie.effet, s.sortie.parametres) : 'aucune'}`, 'Changer l\'effet de sortie', () => ouvrirEffetsScene(i, 'sortie'));
       bouton(s.calque ? `Texte en calque : « ${s.calque.texte} »` : '+ Texte en calque', 'Un texte qui défile par-dessus le motif, sans durée en plus', () => basculerCalque(i));
-      if (s.sortie && s.sortie.effet === 'retourner' && !P.imagesDefilementVerso(s.sortie.parametres).length)
-        bouton('Continuer sur le verso', 'Ajoute après cette scène une scène qui commence directement sur le verso, sans effet d\'entrée', () => continuerSurVerso(i), 'btn tertiaire');
+      const final = P.dessinFinal(s);
+      if (final)
+        bouton(s.sortie.effet === 'retourner' ? 'Continuer sur le verso' : `Continuer sur « ${final.nom} »`, `Ajoute après cette scène une scène qui commence directement sur « ${final.nom} », sans effet d'entrée`, () => continuerSurVerso(i), 'btn tertiaire');
       bouton('Garder ce visuel', 'Ajoute ce motif à Mes visuels (étape Créer)', () => garderVisuelScene(i), 'btn tertiaire');
       if (s.sortie && !s.calque) {
         const pa = P.partiesScene(s), small = document.createElement('small'); small.className = 'parties';
@@ -3942,6 +4603,7 @@ function afficherEffetsScene() {
     duree: (effet, parametres) => (effet === 'retourner' && role !== 'sortie' ? P.dureeScene(sceneAvec(s, role, effet, parametres))
       : P.partiesScene(sceneAvec(s, role, effet, parametres))[role === 'sortie' ? 'sortie' : 'entree']),
     choisi: eg.choisi, retournement: eg.retournement, onChoix: choisirEffetScene,
+    onAutreDessin: (x, effet) => { etat.versoCible = 'scene'; ouvrirVerso(x, effet); },
     parametresDe: effet => (actuel && actuel.effet === effet ? p : {}),
   });
   afficherBandeau($('pleinScene'), r.depasse, P.IMAGES_MAX - P.longueurScenario(etat.scenario), 'scene');
@@ -4064,7 +4726,18 @@ const versoApercu = recto => {
   return { nom: p.nom, grille: P.versHex(p.grille) };
 };
 for (const [k, v] of Object.entries(P.POLICES)) $('versoPolice').add(new Option(v, k));
-function ouvrirVerso(p = {}) {
+/* La même fenêtre sert au verso d'une carte (« retourner ») et à l'autre dessin d'une métamorphose ou d'un cube. */
+const TEXTES_VERSO = {
+  retourner: { titre: () => 'Retournement vers…', aide: 'un clic choisit le visuel du verso de la carte', champ: 'Texte du verso', valider: 'Retourner vers ce texte' },
+  metamorphose: { titre: role => (role === 'sortie' ? 'Métamorphose vers…' : 'Métamorphose depuis…'), aide: 'un clic choisit l\'autre dessin ; ses points glissent pour former le motif, ou l\'inverse en sortie', champ: 'Texte court', valider: 'Utiliser ce texte' },
+  cube: { titre: () => 'L\'autre dessin du cube', aide: 'un clic choisit le dessin des autres faces ; le cube commence dessus, ou finit dessus en sortie', champ: 'Texte court', valider: 'Utiliser ce texte' },
+};
+function ouvrirVerso(p = {}, effet = 'retourner') {
+  etat.versoEffet = effet;
+  const textes = TEXTES_VERSO[effet];
+  $('dialogueVersoTitre').textContent = textes.titre(etat.versoCible === 'creer' ? etat.roleCreer : etat.roleEffets); $('versoAide').textContent = textes.aide;
+  $('versoTexteNom').textContent = textes.champ; $('versoTexteValider').textContent = textes.valider;
+  $('versoSensChoix').hidden = $('versoDefilerChoix').hidden = effet !== 'retourner';
   const v = P.normaliserVerso(p.verso), hex = v && v.grille, choisi = g => hex === P.versHex(g);
   document.querySelectorAll('input[name="versoSens"]').forEach(r => { r.checked = r.value === (p.sens === 'vertical' ? 'vertical' : 'horizontal'); });
   remplirPictos($('versoPictos'), x => appliquerVerso({ nom: x.nom, grille: P.versHex(x.grille) }), x => choisi(x.grille));
@@ -4084,16 +4757,18 @@ function fermerVerso() { const d = $('dialogueVerso'); if (d.open && d.close) d.
 function appliquerVerso(verso, defiler = false, sens = sensVerso()) {
   const erreur = $('versoErreur');
   if (verso && verso.texte !== undefined && !String(verso.texte).trim()) { erreur.textContent = 'Tapez un texte court (2 lettres au plus), ou choisissez un visuel.'; erreur.hidden = false; return false; }
-  const p = P.parametresEffet('retourner', { verso, sens, defiler }), refus = P.refusVerso(p);
+  const effet = etat.versoEffet || 'retourner', carte = effet === 'retourner';
+  const p = P.parametresEffet(effet, carte ? { verso, sens, defiler } : { verso });
+  const refus = P.refusVerso(p) && !carte ? 'Ce texte ne tient pas dans les 16 colonnes de l\'écran : 2 lettres au plus.' : P.refusVerso(p);
   if (refus) { erreur.textContent = refus; erreur.hidden = false; return false; }
   fermerVerso();
-  if (etat.versoCible === 'creer') choisirEffetCreer('retourner', p, false, true); else choisirEffetScene('retourner', p, false, true);
+  if (etat.versoCible === 'creer') choisirEffetCreer(effet, p, false, true); else choisirEffetScene(effet, p, false, true);
   return true;
 }
 $('formVerso').onsubmit = e => { e.preventDefault(); appliquerVerso({ texte: $('versoTexte').value, police: $('versoPolice').value }, $('versoDefiler').checked); };
 /* Sans verso, rien ne change ; la galerie redessinée remet la carte « Retournement » dans son mode. */
 function annulerVerso() {
-  fermerVerso(); toast('Aucun verso choisi : rien n\'a changé');
+  fermerVerso(); toast((etat.versoEffet || 'retourner') !== 'retourner' ? 'Aucun dessin choisi : rien n\'a changé' : 'Aucun verso choisi : rien n\'a changé');
   if (etat.versoCible === 'creer') afficherEffetsCreer(); else if ($('dialogueEffets').open) afficherEffetsScene();
 }
 $('versoAnnuler').onclick = annulerVerso;
@@ -4120,13 +4795,14 @@ function changerTexte(i, change) {
   modifierScene(i, x => Object.assign(x, sc));
   return true;
 }
-/* « Continuer sur le verso » : après une scène qui se retourne vers un visuel, la scène suivante
- * commence directement sur ce verso (image fixe, sans effet d'entrée). */
+/* « Continuer sur le verso » : après une scène qui se retourne vers un visuel, ou s'y métamorphose,
+ * la scène suivante commence directement sur ce visuel (image fixe, sans effet d'entrée). */
 function continuerSurVerso(i) {
   const s = etat.scenario.scenes[i];
-  if (!s || !s.sortie || s.sortie.effet !== 'retourner') return;
-  const v = P.visuelVerso(s.sortie.parametres), scene = P.nouvelleScene(v, 'fixe');
-  ajouterScenes([scene], `« ${v.nom} », sur le verso de la scène ${i + 1}, ${sec(scene.images)} s`, i + 1);
+  const final = s && P.dessinFinal(s);
+  if (!final) return;
+  const v = P.visuelMotif(final.grille, final.nom), scene = P.nouvelleScene(v, 'fixe');
+  ajouterScenes([scene], `« ${v.nom} », ${s.sortie.effet === 'retourner' ? 'sur le verso' : 'à la suite'} de la scène ${i + 1}, ${sec(scene.images)} s`, i + 1);
 }
 /* « Garder ce visuel » : le motif de la scène rejoint Mes visuels. */
 function garderVisuelScene(i) {
@@ -4440,27 +5116,32 @@ function nomEffetDe(effet, p = {}) {
   if (effet === 'defilement') return q.mode === 'boucle' ? 'Défilement en boucle' : P.EFFETS[effet].nom;
   if (effet === 'retournement') return 'Retournement sur lui-même';
   if (effet === 'retourner') return `Retournement ${modeRetournement(q)}${q.verso && q.defiler ? ', puis défiler' : ''}${q.verso && q.sens === 'vertical' ? ' (vertical)' : ''}`;
+  if (P.EFFETS[effet].autreDessin && q.verso) return `${P.EFFETS[effet].nom} avec « ${q.verso.nom} »`;
   return P.EFFETS[effet].nom + (effet === 'clignotement' ? ` × ${q.fois}` : r ? ` (${NOMS_REGLAGES[effet][q[r.cle]]})` : '');
 }
 /* Construit la galerie dans « conteneur ». o : { role ('entree' | 'sortie'), grille,
  * duree(effet, parametres) -> images, restant (images libres), trop(effet, parametres) -> images
  * de trop (facultatif), choisi (effet ou null), retournement ({ mode: 'lui' | 'vers', parametres }
  * de la carte « Retournement »), parametresDe(effet) -> réglages en cours de l'effet,
- * onChoix(effet ou null, parametres, depuisReglage) }.
+ * onChoix(effet ou null, parametres, depuisReglage), onAutreDessin(parametres, effet) pour la métamorphose et le cube }.
  * En sortie, les aperçus jouent l'effet comme il sera joué (à l'envers pour une apparition), et la
  * première carte est « Aucune sortie ». Les effets sans sens dans le rôle ne sont pas proposés.
  * La carte « Retournement » a deux modes : « sur lui-même » (effet 'retournement') et « vers un
  * autre visuel » (sortie 'retourner', choisie par onChoix('retourner', …)).
  * Les cartes ne montrent que leur durée : le dépassement du budget est dit une seule fois, par le
- * bandeau au-dessus de la galerie. Rend { depasse } : au moins une carte ne tient pas. */
+ * bandeau au-dessus de la galerie. Rend { depasse } : au moins une carte ne tient pas.
+ * Les familles sont repliées : leur en-tête (chevron, aperçu, noms des effets, effet choisi) suffit
+ * à s'orienter, un clic déroule les cartes et referme l'autre famille ouverte (basculerFamille).
+ * Les cartes d'une famille ne sont construites qu'à sa première ouverture. */
 const MODES_RETOURNEMENT = [['lui', 'Sur lui-même'], ['vers', 'Vers un autre visuel']];
 function creerGalerieEffets(conteneur, o) {
   let g = [...galeries].find(x => x.conteneur === conteneur);
-  if (!g) { g = { conteneur, cartes: [], visible: !observateur }; galeries.add(g); if (observateur) observateur.observe(conteneur); }
-  conteneur.innerHTML = ''; g.cartes = [];
+  if (!g) { g = { conteneur, cartes: [], familles: [], fixes: [], ouverte: null, visible: !observateur }; galeries.add(g); if (observateur) observateur.observe(conteneur); }
   const role = o.role || 'entree', ret = o.retournement || { mode: 'lui', parametres: null };
   let depasse = false;
-  for (const effet of (role === 'sortie' ? [null] : []).concat(P.effetsPourRole(role).filter(k => k !== 'retourner'))) {
+  const pretes = new Map();                        // effet -> { carte, ctx, images, nom } : une carte n'est construite qu'une fois
+  const preparer = effet => { if (!pretes.has(effet)) pretes.set(effet, construireCarte(effet)); return pretes.get(effet); };
+  const construireCarte = effet => {
     const parametres = effet ? P.parametresEffet(effet, o.parametresDe ? o.parametresDe(effet) : {}) : {};
     const choisi = effet === o.choisi;
     const carte = document.createElement('div');
@@ -4477,7 +5158,6 @@ function creerGalerieEffets(conteneur, o) {
       // « vers un autre visuel » : le recto se retourne sur le verso choisi (sinon, sur un exemple)
       const pv = P.parametresEffet('retourner', ret.parametres && ret.parametres.verso ? ret.parametres : Object.assign({}, ret.parametres, { verso: versoApercu(o.grille) }));
       const n = o.duree('retourner', pv), tour = Math.max(P.minimumEffet('retourner', pv), P.defautEffet('retourner', pv));
-      if (o.trop ? o.trop('retourner', pv) > 0 : n > o.restant) depasse = true;
       const flip = P.imagesSortie(o.grille, 'retourner', tour, pv);
       images = role === 'sortie' ? P.imagesSortie(o.grille, 'retourner', n, pv) : [...Array.from({ length: 12 }, () => o.grille), ...flip];
       carte.querySelector('b').textContent = P.EFFETS.retournement.court;
@@ -4487,7 +5167,6 @@ function creerGalerieEffets(conteneur, o) {
       choisir = () => o.onChoix('retourner', ret.parametres || {}, false);       // rouvre le choix du verso
     } else {
       const n = o.duree(effet, parametres), cout = texteCout(n, o.restant);
-      if (o.trop ? o.trop(effet, parametres) > 0 : cout.depasse) depasse = true;
       images = role === 'sortie' ? P.imagesSortie(o.grille, effet, n, parametres) : P.imagesEffet(o.grille, effet, n, parametres);
       // nom court sur la carte, nom complet en bulle d'aide ; en sortie, la façon de jouer sur une 2e ligne
       const def = P.EFFETS[effet], mode = role === 'sortie' ? P.modeSortie(effet, parametres) : null;
@@ -4508,6 +5187,14 @@ function creerGalerieEffets(conteneur, o) {
         const inp = l.querySelector('input'); inp.value = parametres.fois;
         inp.onchange = () => o.onChoix('clignotement', { fois: Math.max(1, Math.min(20, Math.round(+inp.value) || 1)) }, true);
         carte.appendChild(l);
+      }
+      if (def.autreDessin) {                       // métamorphose, cube : l'autre dessin se choisit dans la même fenêtre que le verso d'une carte
+        const autre = P.autreDessin(parametres, o.grille), l = document.createElement('label'), b = document.createElement('button');
+        l.className = 'reglage-carte autre-dessin'; b.type = 'button'; b.className = 'btn'; b.textContent = 'Autre dessin…';
+        b.title = `Actuellement : ${autre.nom}. Choisir le dessin ${role === 'sortie' ? 'd\'arrivée' : 'de départ'}`;
+        b.onclick = () => o.onAutreDessin(parametres, effet);
+        l.appendChild(b); carte.appendChild(l);
+        ligneSens.textContent = `${role === 'sortie' ? 'vers' : 'depuis'} « ${autre.nom} »`; ligneSens.hidden = false;
       }
       const reglage = REGLAGES_CARTE[effet];
       if (reglage) {                               // rotation, quarts, spirale, défilement : une liste sur la carte
@@ -4535,12 +5222,86 @@ function creerGalerieEffets(conteneur, o) {
     carte.onkeydown = e => { if (e.target === carte && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choisir(); } };
     const ctx = carte.querySelector('canvas').getContext('2d');
     dessinerLED(ctx, images[images.length - 1], gCarte, { lueur: false });
-    g.cartes.push({ ctx, images, dernier: -1 });
-    conteneur.appendChild(carte);
+    return { carte, ctx, images, nom: effet ? P.EFFETS[effet].court : 'Aucune sortie', dernier: -1 };
+  };
+  conteneur.innerHTML = ''; g.familles = []; g.fixes = [];
+  if (role === 'sortie') {                         // « Aucune sortie » reste visible au-dessus des familles
+    const c = preparer(null); c.carte.className += ' carte-aucune';
+    conteneur.appendChild(c.carte); g.fixes.push(c);
   }
+  for (const [nom, liste] of P.effetsParFamille(role)) {
+    const effets = liste.filter(k => k !== 'retourner');
+    for (const k of effets) {                      // le budget se vérifie aussi pour les familles repliées
+      const vers = k === 'retournement' && ret.mode === 'vers' && o.choisi === k, e = vers ? 'retourner' : k;
+      const p = P.parametresEffet(e, vers ? Object.assign({}, ret.parametres, { verso: (ret.parametres && ret.parametres.verso) || versoApercu(o.grille) }) : o.parametresDe ? o.parametresDe(k) : {});
+      if (o.trop ? o.trop(e, p) > 0 : o.duree(e, p) > Math.max(0, o.restant)) depasse = true;
+    }
+    const choisi = effets.includes(o.choisi) ? o.choisi : null;
+    const modele = preparer(choisi || (effets.includes(APERCUS_FAMILLES[nom]) ? APERCUS_FAMILLES[nom] : effets[0]));
+    const section = document.createElement('section'), id = `${conteneur.id}-famille${g.familles.length + 1}`;
+    section.className = 'famille';
+    section.innerHTML = `<h4><button type="button" class="famille-tete" aria-controls="${id}">${icone('suivant')}<canvas width="${gCarte.cote}" height="${gCarte.cote}"></canvas>`
+      + `<span class="famille-texte"><b></b><span class="famille-nombre"></span><span class="famille-choix" hidden></span><span class="famille-noms"></span></span></button></h4><div class="famille-cartes" id="${id}"></div>`;
+    const tete = section.querySelector('.famille-tete'), marque = section.querySelector('.famille-choix');
+    section.querySelector('b').textContent = nom;
+    section.querySelector('.famille-nombre').textContent = `${effets.length} effets`;
+    section.querySelector('.famille-noms').textContent = effets.map(k => P.EFFETS[k].court).join(', ');
+    marque.hidden = !choisi;
+    if (choisi) { marque.innerHTML = `${icone('valide')}<span></span>`; marque.querySelector('span').textContent = modele.nom; }
+    const ctx = section.querySelector('canvas').getContext('2d');
+    dessinerLED(ctx, modele.images[modele.images.length - 1], gCarte, { lueur: false });
+    const f = { nom, section, tete, cartes: section.querySelector('.famille-cartes'), apercu: { ctx, images: modele.images, dernier: -1 }, preparer: () => effets.map(preparer), pretes: null };
+    tete.onclick = () => basculerFamille(g, nom);
+    g.familles.push(f); conteneur.appendChild(section);
+  }
+  montrerFamilles(g);
   animerGaleries();
   return { depasse };
 }
+/* L'aperçu joué dans l'en-tête d'une famille, tant que l'effet choisi est dans une autre. */
+const APERCUS_FAMILLES = { Magie: 'feuArtifice', '3D': 'filDeFer', Jeux: 'gloutonne', 'Santé': 'electro', Mouvement: 'rotation', Simples: 'spirale' };
+/* Montre la famille ouverte (g.ouverte, ou aucune), replie les autres, et n'anime que ce qui se voit. */
+function montrerFamilles(g) {
+  g.cartes = [...g.fixes];
+  for (const f of g.familles) {
+    const ouverte = f.nom === g.ouverte;
+    f.section.className = 'famille' + (ouverte ? ' ouverte' : '');
+    f.tete.setAttribute('aria-expanded', String(ouverte)); f.cartes.hidden = !ouverte;
+    if (ouverte && !f.pretes) { f.pretes = f.preparer(); for (const c of f.pretes) f.cartes.appendChild(c.carte); }
+    g.cartes.push(f.apercu, ...(ouverte ? f.pretes : []));
+  }
+}
+/* Un clic sur un en-tête : déroule la famille (une seule à la fois) ou la replie. L'en-tête cliqué
+ * reste sous la souris même si une famille se referme au-dessus ; puis la page défile juste assez
+ * pour montrer les cartes déroulées. */
+function basculerFamille(g, nom) {
+  const f = g.familles.find(x => x.nom === nom), fenetre = g.conteneur.closest('dialog'), zone = fenetre || window;
+  cancelAnimationFrame(defilement);                // un clic pendant le défilement du clic précédent l'arrête
+  const avant = f.tete.getBoundingClientRect().top;
+  g.ouverte = g.ouverte === nom ? null : nom;
+  montrerFamilles(g);
+  zone.scrollBy(0, f.tete.getBoundingClientRect().top - avant);
+  if (g.ouverte !== nom) return;
+  f.section.className += ' deroule';               // le déroulement ne se joue qu'au clic, pas à chaque choix d'effet
+  const entete = document.querySelector('header'), bords = fenetre ? fenetre.getBoundingClientRect()
+    : { top: getComputedStyle(entete).position === 'sticky' ? entete.getBoundingClientRect().bottom : 0, bottom: window.innerHeight };
+  const r = f.section.getBoundingClientRect(), manque = Math.min(r.bottom + 12 - bords.bottom, r.top - 12 - bords.top);
+  if (manque > 0) defilerDe(zone, manque);
+}
+/* Fait défiler la page (ou la fenêtre) de « distance » pixels en un quart de seconde. Le défilement
+ * animé du navigateur ne s'arrête pas net : un clic rapide ferait sortir l'en-tête de l'écran. */
+let defilement = 0;
+function defilerDe(zone, distance) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { zone.scrollBy(0, distance); return; }
+  const debut = performance.now(); let fait = 0;
+  const avancer = () => {
+    const t = Math.min(1, (performance.now() - debut) / 250), voulu = Math.round(distance * (1 - (1 - t) ** 3));
+    zone.scrollBy(0, voulu - fait); fait = voulu;
+    if (t < 1) defilement = requestAnimationFrame(avancer);
+  };
+  avancer();
+}
+const galerieDe = id => [...galeries].find(g => g.conteneur === $(id));
 /* Le bandeau au-dessus d'une galerie, quand un effet ne tiendrait pas dans le budget (une seule
  * fois, au lieu d'un message rouge sur chaque carte). contexte : 'creer' (ajout d'une scène) ou
  * 'scene' (changement d'effet d'une scène existante). */
@@ -4575,6 +5336,7 @@ function afficherEffetsCreer() {
   const restant = P.IMAGES_MAX - P.longueurScenario(etat.scenario) - (role === 'sortie' ? dureeCreer(sc.effet, sc.parametres) : sc.sortie && !P.versAutreVisuel(sc) ? dureeCreer(sc.sortie.effet, sc.sortie.parametres) : 0);
   const res = creerGalerieEffets($('galerieEffets'), {
     role, grille: r.grille, restant, choisi: eg.choisi, retournement: eg.retournement, onChoix: choisirEffetCreer,
+    onAutreDessin: (p, effet) => { etat.versoCible = 'creer'; ouvrirVerso(p, effet); },
     duree: (effet, parametres) => (effet === 'retourner' && role !== 'sortie' ? dureeSceneCreer(P.avecEffetChoisi(sc, role, effet, parametres)) : dureeCreer(effet, parametres)),
     parametresDe: effet => (role === 'sortie' ? (sc.sortie && sc.sortie.effet === effet ? sc.sortie.parametres : etat.reglagesSortieCreer[effet] || {}) : etat.reglagesCreer[effet] || {}),
   });
@@ -4642,8 +5404,9 @@ function dessinerPixels(r) {
   $('legendePixels').textContent = 'Image pixelisée 16×16 (référence)';
 }
 
-// réglages d'analyse : « Rendu », « Épaisseur », « Marge » visibles ; le reste dans « Réglages avancés »
-const CLES_OPTIONS = ['mode', 'cadrage', 'allumer', 'contours', 'lissage', 'source', 'sensibilite', 'detail', 'marge', 'alignement', 'traitsFins', 'ombres', 'nettoyer', 'proportions', 'inverser'];
+// réglages d'analyse : « Rendu », « Épaisseur », « Marge » visibles ; huit autres dans « Réglages avancés ».
+// Les options allumer, contours, lissage, alignement et nettoyer du cœur gardent leur valeur automatique.
+const CLES_OPTIONS = ['cadrage', 'source', 'sensibilite', 'detail', 'marge', 'traitsFins', 'ombres', 'proportions', 'inverser'];
 const signe = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
 function afficherValeurs() {
   const o = etat.options, e = P.epaisseurDeRemplissage(o.remplissage);
@@ -4651,8 +5414,6 @@ function afficherValeurs() {
   $('v_epaisseurImage').textContent = e === 50 ? 'normale' : signe((e - 50) / 5);
   $('v_detail').textContent = o.detail + ' %';
   $('v_marge').textContent = o.marge + ' LED';
-  $('v_contours').textContent = o.contours + ' %';
-  $('v_lissage').textContent = o.lissage + ' %';
   $('reglagesAuto').disabled = P.optionsParDefaut(o);   // déjà automatiques : le bouton n'a rien à faire
 }
 // recopie etat.options dans toutes les commandes (au départ et après « Revenir aux réglages automatiques »)
@@ -4674,7 +5435,7 @@ CLES_OPTIONS.forEach(k => {
 function choisirRendu(r) {
   const mode = P.RENDUS_IMAGE[r];
   if (!mode) return;
-  $('o_mode').value = mode; changerOption('mode', mode);
+  changerOption('mode', mode);
 }
 const choisirEpaisseur = e => { $('o_epaisseur').value = e; changerOption('remplissage', P.remplissageDEpaisseur(e)); };
 $('o_rendu').addEventListener('input', () => choisirRendu($('o_rendu').value));
@@ -5285,7 +6046,7 @@ if (prm.get('demo')) {
   if (prm.get('anim') && P.EFFETS[prm.get('anim')]) setTimeout(() => { choisirEffetCreer(prm.get('anim')); $('genererAnim').click(); }, 400);
 }
 window.PharmaLEDApp = { etat, exemple, rafraichirCcm, choisirLEDCcm, choisirRendu, choisirEpaisseur, changerOption, reglagesAutomatiques, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
-  choisirEffetCreer, choisirRoleCreer, etatGalerie, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte, tropScene,
+  choisirEffetCreer, choisirRoleCreer, etatGalerie, galerieDe, basculerFamille, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte, tropScene,
   enregistrerMonScenario, chargerMonScenario, renommerMonScenario, supprimerMonScenario, reprendreVisuel, retirerVisuel, mesScenarios, mesVisuels,
   envoyerVersProteus, dossierPret, oublierDossier: () => { etat.dossierProteus = null; afficherDossierProteus(); },
   prendrePicto, ouvrirVerso, appliquerVerso, continuerSurVerso, garderVisuelScene, changerTexte, PICTOS };   // pour les essais et la console

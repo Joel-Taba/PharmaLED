@@ -19,7 +19,7 @@ Choisissez une source :
 - **Émojis** : visages 16×16.
 - **Pictogrammes** : 18 dessins faits LED par LED (croix, caducée, ambulance, lune…).
 
-Choisissez ensuite l'effet d'entrée, et si besoin de sortie, dans la galerie. Puis cliquez sur « Ajouter au scénario ».
+Choisissez ensuite l'effet d'entrée, et si besoin de sortie, dans la galerie. Elle range les 47 effets en six familles repliées (Magie, 3D, Jeux, Santé, Mouvement, Simples) : un clic sur « > » déroule une famille et referme l'autre. Chaque carte joue son effet sur votre visuel. Pour la « Métamorphose » et le « Cube », le bouton « Autre dessin… » choisit le second dessin. Puis cliquez sur « Ajouter au scénario ».
 
 ### 2. Scénario
 Le scénario est une liste de scènes. Pour chaque scène, vous réglez l'effet et la durée, et vous pouvez changer l'ordre des scènes. La barre de **budget**, en haut, montre les 256 images disponibles. Choisissez enfin ce qui se passe quand le scénario est plus court : boucler, garder la dernière image ou écran noir.
@@ -78,7 +78,7 @@ Un fichier renommé, par exemple « feu_pharmacie_8192 (1).bin », n'est pas lu.
 - **Tout est précalculé** : les EPROM ne contiennent que des images. Le montage ne calcule rien pendant l'affichage et ne réagit à rien.
 - **16,38 s au plus** : une seule animation de 256 images de 64 ms, qui recommence ensuite. L'horloge reste à 1000 Hz. Tenir une image ou la faire clignoter consomme aussi des images.
 
-## Les 15 exemples
+## Les 19 exemples
 
 | Exemple | Durée | Ce qu'il montre |
 |---|---|---|
@@ -97,6 +97,10 @@ Un fichier renommé, par exemple « feu_pharmacie_8192 (1).bin », n'est pas lu.
 | Battement de cœur | 16,38 s (256 images) | l'électrocardiogramme défile en boucle, puis le cœur bat |
 | Recto verso | 16,38 s (256 images) | la croix se retourne sur le caducée, qui se retourne sur « PHARMACIE », qui défile |
 | Volume | 16,38 s (256 images) | « PHARMACIE » sur un cube qui tourne, « DE GARDE » sur un cylindre, puis la croix |
+| Magie | 16,38 s (256 images) | un feu d'artifice dessine la croix, qui se change en cœur ; le cœur scintille et explose, puis une averse fait apparaître le caducée |
+| Santé | 16,38 s (256 images) | le tracé du cœur laisse place à la croix, qui se change en flacon ; le flacon se vide, puis une hélice d'ADN reforme la croix |
+| Espace 3D | 16,38 s (256 images) | un cube en fil de fer éclate sur la croix, qui tourne sur un cube avec le cœur ; puis le caducée surgit d'entre les étoiles et s'éloigne vers l'horizon |
+| Gélule gloutonne | 16,38 s (256 images) | une gélule mange trois microbes et laisse la croix derrière elle ; la croix s'écroule brique par brique, puis un comprimé se dissout et le caducée remonte avec les bulles |
 
 ## Vérifier le montage dans Proteus
 La page Exporter produit deux fichiers de test, `test_orientation_8192.bin` et `test_compteur_8192.bin` (copies dans `tests/`). Pour qu'une simulation en lise un, enregistrez-le sous le nom `feu_pharmacie_8192.bin` dans le dossier `0`.
@@ -110,7 +114,7 @@ La page Exporter produit deux fichiers de test, `test_orientation_8192.bin` et `
 | `src/core.js` | calculs, sans interface : grille 16×16 → octets → fichier (partie « CŒUR », commentée), effets, texte, analyse d'image, scénario |
 | `src/app.js` | interface |
 | `src/index.html`, `src/style.css` | page et thème |
-| `src/defauts.json` | les 15 exemples et les 18 pictogrammes |
+| `src/defauts.json` | les 19 exemples et les 18 pictogrammes |
 | `construire.py` | assemble `src/` en un seul fichier, `PharmaLED_Studio.html` |
 | `tests/` | tests Node du cœur et de l'interface, fichiers de test pour Proteus |
 | `outils/` | décodeur du schéma Proteus (lecture seule), mesure de la mise en page |

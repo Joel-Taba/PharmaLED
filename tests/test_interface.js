@@ -50,6 +50,7 @@ let confirmations = 0;
 const location = { hash: '', search: '' };
 const contexte = {
   document: documentFactice, window: {}, localStorage: { donnees: {}, getItem(k) { return k in this.donnees ? this.donnees[k] : null; }, setItem(k, v) { this.donnees[k] = String(v); } }, location,
+  scrollBy: () => {}, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {}, matchMedia: () => ({ matches: false }), getComputedStyle: () => ({ position: 'static' }), innerHeight: 800,
   addEventListener: () => {}, URLSearchParams, performance: { now: () => 0 }, setInterval: () => 7, clearInterval: () => {},
   setTimeout: f => { differes.push(f); return 1; }, clearTimeout: () => {}, confirm: () => { confirmations++; return true; },
   console, Image: function () {}, TextEncoder, Blob: function (parts) { produits.push(Buffer.from(parts[0])); },
@@ -446,6 +447,57 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
     verifie('bulle d\'aide de la carte : les deux modes en une phrase', /Retournement : \$\{P\.AIDE_RETOURNEMENT\}/.test(srcApp) && /Sur lui-même/.test(P.AIDE_RETOURNEMENT));
   }
 
+  console.log('Nouveaux effets et familles (C6)');
+  {
+    const croixM = exemples[0].scenes[0].visuel.grille, luneM = { nom: 'Lune', grille: P.versHex(grillePic('Lune')) }, resumeM = () => String(elements.resumeAnim.textContent);
+    etat.resultat = { grille: croixM, leds: 156, fidelite: null }; etat.image = { nom: 'Croix.png' };
+    etat.scenario.scenes = []; app.rafraichir(); app.choisirRoleCreer('sortie'); app.choisirEffetCreer(null); app.choisirRoleCreer('entree');
+    for (const e of ['feuArtifice', 'averse', 'adn']) app.choisirEffetCreer(e);
+    verifie('un clic sur une carte choisit l\'effet, le résumé le nomme', etat.effetCreer === 'adn' && /^ADN : 80 images/.test(resumeM()), resumeM());
+    app.choisirEffetCreer('metamorphose');
+    verifie('Métamorphose : choisie tout de suite, sans fenêtre', etat.effetCreer === 'metamorphose' && /^Métamorphose : 48 images/.test(resumeM()), resumeM());
+    etat.versoCible = 'creer'; app.ouvrirVerso({}, 'metamorphose');
+    verifie('« Autre dessin… » : la fenêtre parle de métamorphose, sans sens ni défilement', String(elements.dialogueVersoTitre.textContent) === 'Métamorphose depuis…'
+      && elements.versoSensChoix.hidden === true && elements.versoDefilerChoix.hidden === true);
+    verifie('un texte trop large est refusé avec une explication adaptée', app.appliquerVerso({ texte: 'PHARMACIE' }) === false && /2 lettres au plus/.test(String(elements.versoErreur.textContent)), String(elements.versoErreur.textContent));
+    verifie('le dessin choisi devient le départ', app.appliquerVerso(luneM) === true && etat.effetCreer === 'metamorphose' && /^Métamorphose avec « Lune »/.test(resumeM()), resumeM());
+    app.ouvrirVerso({}, 'retourner');
+    verifie('la fenêtre du verso retrouve ses réglages pour « Retournement »', String(elements.dialogueVersoTitre.textContent) === 'Retournement vers…' && elements.versoSensChoix.hidden === false && elements.versoDefilerChoix.hidden === false);
+    elements.versoAnnuler.onclick();
+    elements.genererAnim.onclick();
+    app.ouvrirEffetsScene(0, 'sortie'); etat.versoCible = 'scene'; app.ouvrirVerso({}, 'metamorphose'); app.appliquerVerso(luneM);
+    const sm = etat.scenario.scenes[0];
+    verifie('scène existante : sortie « Métamorphose » vers la lune', sm.sortie.effet === 'metamorphose' && P.egal(P.imagesDeScene(sm).pop(), grillePic('Lune')));
+    app.continuerSurVerso(0);
+    verifie('« Continuer sur « Lune » » : la scène suivante part de la lune', etat.scenario.scenes.length === 2 && etat.scenario.scenes[1].visuel.nom === 'Lune' && etat.scenario.scenes[1].effet === 'fixe');
+    app.fermerEffets && app.fermerEffets();
+    app.choisirRoleCreer('entree'); app.choisirEffetCreer('cube'); etat.versoCible = 'creer'; app.ouvrirVerso({}, 'cube');
+    verifie('Cube : « Autre dessin… » ouvre la fenêtre à son nom, sans sens ni défilement', String(elements.dialogueVersoTitre.textContent) === 'L\'autre dessin du cube' && elements.versoSensChoix.hidden === true);
+    verifie('le dessin choisi va sur les autres faces', app.appliquerVerso(luneM) === true && etat.effetCreer === 'cube' && /^Cube avec « Lune » : 64 images/.test(resumeM()), resumeM());
+    for (const nom of ['Magie', 'Santé', 'Espace 3D', 'Gélule gloutonne']) { app.chargerExemple(exemples.find(e => e.nom === nom)); verifie(`exemple « ${nom} » : export vérifié sans erreur`, P.verifierFichierUnique(exporter(), P.deroulerScenario(etat.scenario).images, etat.reglages) === 0); }
+  }
+
+  console.log('Familles d\'effets repliables');
+  {
+    etat.scenario.scenes = []; app.rafraichir();
+    app.choisirRoleCreer('entree'); app.choisirEffetCreer('construction');
+    const g = app.galerieDe('galerieEffets'), ouvertes = () => g.familles.filter(f => f.cartes.hidden === false).map(f => f.nom).join();
+    if (g.ouverte) app.basculerFamille(g, g.ouverte);
+    verifie('au départ, les 6 familles sont repliées et seuls leurs aperçus sont animés', g.familles.map(f => f.nom).join() === 'Magie,3D,Jeux,Santé,Mouvement,Simples' && ouvertes() === '' && g.cartes.length === 6, `${ouvertes()} / ${g.cartes.length}`);
+    app.basculerFamille(g, 'Magie');
+    verifie('un clic déroule la famille et ses cartes', ouvertes() === 'Magie' && g.cartes.length === 6 + 8, `${ouvertes()} / ${g.cartes.length}`);
+    app.basculerFamille(g, 'Santé');
+    verifie('ouvrir une autre famille referme la première', ouvertes() === 'Santé' && g.cartes.length === 6 + 7, `${ouvertes()} / ${g.cartes.length}`);
+    app.choisirEffetCreer('adn');
+    verifie('choisir un effet laisse sa famille ouverte', ouvertes() === 'Santé' && etat.effetCreer === 'adn');
+    app.choisirRoleCreer('sortie');
+    verifie('en sortie, « Aucune sortie » reste visible au-dessus des familles', g.fixes.length === 1 && g.familles.length === 6 && ouvertes() === 'Santé');
+    app.choisirRoleCreer('entree'); app.basculerFamille(g, 'Santé');
+    verifie('un second clic replie la famille', ouvertes() === '' && g.cartes.length === 6);
+    etat.scenario.scenes = [motif(200)]; app.rafraichir();
+    verifie('familles repliées : le bandeau du budget prévient quand même', elements.pleinCreer.hidden === false);
+  }
+
   console.log('Onglet Image : réglages simplifiés (C4c)');
   {
     const html = fs.readFileSync(path.join(RACINE, 'src', 'index.html'), 'utf8');
@@ -453,26 +505,26 @@ const motif = (images, effet = 'fixe') => P.nouvelleScene(P.visuelMotif(exemples
     const avances = html.slice(html.indexOf('id="avancesImage"'), html.indexOf('</details>', html.indexOf('id="avancesImage"')));
     verifie('3 réglages visibles : Rendu, Épaisseur, Marge', (essentiels.match(/class="reglage"/g) || []).length === 3 && /id="o_rendu"/.test(essentiels) && /id="o_epaisseur"/.test(essentiels) && /id="o_marge"/.test(essentiels) && /plus fin<\/span><span>plus épais/.test(essentiels));
     verifie('le reste est dans « Réglages avancés », replié', /<details class="avances-image" id="avancesImage">\s*<summary>Réglages avancés<\/summary>/.test(html)
-      && ['o_mode', 'o_source', 'o_cadrage', 'o_allumer', 'o_contours', 'o_lissage', 'o_sensibilite', 'o_detail', 'o_alignement', 'o_traitsFins', 'o_ombres', 'o_nettoyer', 'o_proportions', 'o_inverser'].every(id => avances.includes('id="' + id + '"')) && !/o_remplissage/.test(html));
+      && (avances.match(/id="o_\w+"/g) || []).join() === ['source', 'cadrage', 'sensibilite', 'detail', 'traitsFins', 'ombres', 'proportions', 'inverser'].map(x => `id="o_${x}"`).join() && !/o_remplissage/.test(html));
     const bulles = (html.match(/class="bulle"/g) || []).length, aides = [...html.matchAll(/<p class="aide-reglage" hidden>([^<]+)<\/p>/g)].map(m => m[1]);
-    verifie('chaque réglage a sa bulle d\'aide (17)', bulles === 17 && aides.length === 17, `${bulles} bulles, ${aides.length} aides`);
+    verifie('chaque réglage a sa bulle d\'aide (11)', bulles === 11 && aides.length === 11, `${bulles} bulles, ${aides.length} aides`);
     verifie('bulle « Objet à isoler » : quand s\'en servir', aides.includes('Si le fond est pris pour l\'objet, choisissez Objet sombre ou Objet clair.'));
     const auto = () => elements.reglagesAuto.disabled === true;
     verifie('au départ : Rendu automatique, épaisseur normale, bouton « Revenir… » sans effet donc désactivé',
       elements.o_rendu.value === 'auto' && +elements.o_epaisseur.value === 50 && String(elements.v_epaisseurImage.textContent) === 'normale' && auto() && P.optionsParDefaut(etat.options));
     app.choisirRendu('photo');
-    verifie('Rendu « Photo » = zones claires, repris dans les réglages avancés ; bouton « Revenir… » actif',
-      etat.options.mode === 'lumiere' && elements.o_mode.value === 'lumiere' && elements.reglagesAuto.disabled === false);
+    verifie('Rendu « Photo » = zones claires, bouton « Revenir… » actif',
+      etat.options.mode === 'lumiere' && elements.reglagesAuto.disabled === false);
     app.choisirEpaisseur(70);
     verifie('« plus épais » : seuil abaissé (remplissage 30), valeur « +4 »', etat.options.remplissage === 30 && String(elements.v_epaisseurImage.textContent) === '+4');
     app.choisirEpaisseur(35);
     verifie('« plus fin » : seuil relevé (remplissage 65), valeur « −3 »', etat.options.remplissage === 65 && String(elements.v_epaisseurImage.textContent) === '−3');
-    app.changerOption('mode', 'trame');
-    verifie('un rendu réglé dans les avancés s\'affiche « Réglage avancé » en haut', elements.o_rendu.value === 'autre');
+    app.choisirRendu('points');
+    verifie('Rendu « Photo en points » = tramage, affiché dans la liste', etat.options.mode === 'trame' && elements.o_rendu.value === 'points');
     app.changerOption('marge', 2); app.changerOption('inverser', true);
     app.reglagesAutomatiques();
     verifie('« Revenir aux réglages automatiques » : toutes les options par défaut, commandes remises, bouton désactivé',
-      P.optionsParDefaut(etat.options) && elements.o_rendu.value === 'auto' && +elements.o_epaisseur.value === 50 && elements.o_mode.value === 'auto'
+      P.optionsParDefaut(etat.options) && elements.o_rendu.value === 'auto' && +elements.o_epaisseur.value === 50
       && String(elements.o_marge.value) === '0' && String(elements.v_marge.textContent) === '0 LED' && auto());
   }
 

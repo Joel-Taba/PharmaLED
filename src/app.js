@@ -471,7 +471,7 @@ function afficherScenes() {
       <div class="scene-duree"></div>
       <div class="scene-actions"><button type="button" data-a="monter" title="Monter" aria-label="Monter la scène">${icone('haut')}</button><button type="button" data-a="descendre" title="Descendre" aria-label="Descendre la scène">${icone('bas')}</button><button type="button" data-a="supprimer" title="Supprimer" aria-label="Supprimer la scène">${icone('fermer')}</button></div>`;
     li.querySelector('.scene-nom').textContent = `${i + 1}. ${nomScene(s)}`;
-    const versAutre = s.visuel.type === 'motif' && s.sortie && s.sortie.effet === 'retourner';   // la sortie montre un autre visuel
+    const versAutre = s.visuel.type === 'motif' && [s.effet, s.sortie && s.sortie.effet].some(e => e && (e === 'retourner' || P.EFFETS[e].autreDessin));   // la sortie montre un autre visuel
     dessinerMiniature(li.querySelector('canvas'), versAutre ? s.visuel.grille : imageRepresentative(imgs));
     const reglages = li.querySelector('.scene-reglages'), zoneDuree = li.querySelector('.scene-duree');
     const ajouterChoix = (options, valeur, libelle, change) => {
@@ -487,8 +487,9 @@ function afficherScenes() {
       bouton(`Entrée : ${nomEffetDe(s.effet, s.parametres)}`, 'Changer l\'effet d\'entrée', () => ouvrirEffetsScene(i, 'entree'));
       bouton(`Sortie : ${s.sortie ? nomEffetDe(s.sortie.effet, s.sortie.parametres) : 'aucune'}`, 'Changer l\'effet de sortie', () => ouvrirEffetsScene(i, 'sortie'));
       bouton(s.calque ? `Texte en calque : « ${s.calque.texte} »` : '+ Texte en calque', 'Un texte qui défile par-dessus le motif, sans durée en plus', () => basculerCalque(i));
-      if (s.sortie && s.sortie.effet === 'retourner' && !P.imagesDefilementVerso(s.sortie.parametres).length)
-        bouton('Continuer sur le verso', 'Ajoute après cette scène une scène qui commence directement sur le verso, sans effet d\'entrée', () => continuerSurVerso(i), 'btn tertiaire');
+      const final = P.dessinFinal(s);
+      if (final)
+        bouton(s.sortie.effet === 'retourner' ? 'Continuer sur le verso' : `Continuer sur « ${final.nom} »`, `Ajoute après cette scène une scène qui commence directement sur « ${final.nom} », sans effet d'entrée`, () => continuerSurVerso(i), 'btn tertiaire');
       bouton('Garder ce visuel', 'Ajoute ce motif à Mes visuels (étape Créer)', () => garderVisuelScene(i), 'btn tertiaire');
       if (s.sortie && !s.calque) {
         const pa = P.partiesScene(s), small = document.createElement('small'); small.className = 'parties';
@@ -569,6 +570,7 @@ function afficherEffetsScene() {
     duree: (effet, parametres) => (effet === 'retourner' && role !== 'sortie' ? P.dureeScene(sceneAvec(s, role, effet, parametres))
       : P.partiesScene(sceneAvec(s, role, effet, parametres))[role === 'sortie' ? 'sortie' : 'entree']),
     choisi: eg.choisi, retournement: eg.retournement, onChoix: choisirEffetScene,
+    onAutreDessin: (x, effet) => { etat.versoCible = 'scene'; ouvrirVerso(x, effet); },
     parametresDe: effet => (actuel && actuel.effet === effet ? p : {}),
   });
   afficherBandeau($('pleinScene'), r.depasse, P.IMAGES_MAX - P.longueurScenario(etat.scenario), 'scene');
@@ -691,7 +693,18 @@ const versoApercu = recto => {
   return { nom: p.nom, grille: P.versHex(p.grille) };
 };
 for (const [k, v] of Object.entries(P.POLICES)) $('versoPolice').add(new Option(v, k));
-function ouvrirVerso(p = {}) {
+/* La même fenêtre sert au verso d'une carte (« retourner ») et à l'autre dessin d'une métamorphose ou d'un cube. */
+const TEXTES_VERSO = {
+  retourner: { titre: () => 'Retournement vers…', aide: 'un clic choisit le visuel du verso de la carte', champ: 'Texte du verso', valider: 'Retourner vers ce texte' },
+  metamorphose: { titre: role => (role === 'sortie' ? 'Métamorphose vers…' : 'Métamorphose depuis…'), aide: 'un clic choisit l\'autre dessin ; ses points glissent pour former le motif, ou l\'inverse en sortie', champ: 'Texte court', valider: 'Utiliser ce texte' },
+  cube: { titre: () => 'L\'autre dessin du cube', aide: 'un clic choisit le dessin des autres faces ; le cube commence dessus, ou finit dessus en sortie', champ: 'Texte court', valider: 'Utiliser ce texte' },
+};
+function ouvrirVerso(p = {}, effet = 'retourner') {
+  etat.versoEffet = effet;
+  const textes = TEXTES_VERSO[effet];
+  $('dialogueVersoTitre').textContent = textes.titre(etat.versoCible === 'creer' ? etat.roleCreer : etat.roleEffets); $('versoAide').textContent = textes.aide;
+  $('versoTexteNom').textContent = textes.champ; $('versoTexteValider').textContent = textes.valider;
+  $('versoSensChoix').hidden = $('versoDefilerChoix').hidden = effet !== 'retourner';
   const v = P.normaliserVerso(p.verso), hex = v && v.grille, choisi = g => hex === P.versHex(g);
   document.querySelectorAll('input[name="versoSens"]').forEach(r => { r.checked = r.value === (p.sens === 'vertical' ? 'vertical' : 'horizontal'); });
   remplirPictos($('versoPictos'), x => appliquerVerso({ nom: x.nom, grille: P.versHex(x.grille) }), x => choisi(x.grille));
@@ -711,16 +724,18 @@ function fermerVerso() { const d = $('dialogueVerso'); if (d.open && d.close) d.
 function appliquerVerso(verso, defiler = false, sens = sensVerso()) {
   const erreur = $('versoErreur');
   if (verso && verso.texte !== undefined && !String(verso.texte).trim()) { erreur.textContent = 'Tapez un texte court (2 lettres au plus), ou choisissez un visuel.'; erreur.hidden = false; return false; }
-  const p = P.parametresEffet('retourner', { verso, sens, defiler }), refus = P.refusVerso(p);
+  const effet = etat.versoEffet || 'retourner', carte = effet === 'retourner';
+  const p = P.parametresEffet(effet, carte ? { verso, sens, defiler } : { verso });
+  const refus = P.refusVerso(p) && !carte ? 'Ce texte ne tient pas dans les 16 colonnes de l\'écran : 2 lettres au plus.' : P.refusVerso(p);
   if (refus) { erreur.textContent = refus; erreur.hidden = false; return false; }
   fermerVerso();
-  if (etat.versoCible === 'creer') choisirEffetCreer('retourner', p, false, true); else choisirEffetScene('retourner', p, false, true);
+  if (etat.versoCible === 'creer') choisirEffetCreer(effet, p, false, true); else choisirEffetScene(effet, p, false, true);
   return true;
 }
 $('formVerso').onsubmit = e => { e.preventDefault(); appliquerVerso({ texte: $('versoTexte').value, police: $('versoPolice').value }, $('versoDefiler').checked); };
 /* Sans verso, rien ne change ; la galerie redessinée remet la carte « Retournement » dans son mode. */
 function annulerVerso() {
-  fermerVerso(); toast('Aucun verso choisi : rien n\'a changé');
+  fermerVerso(); toast((etat.versoEffet || 'retourner') !== 'retourner' ? 'Aucun dessin choisi : rien n\'a changé' : 'Aucun verso choisi : rien n\'a changé');
   if (etat.versoCible === 'creer') afficherEffetsCreer(); else if ($('dialogueEffets').open) afficherEffetsScene();
 }
 $('versoAnnuler').onclick = annulerVerso;
@@ -747,13 +762,14 @@ function changerTexte(i, change) {
   modifierScene(i, x => Object.assign(x, sc));
   return true;
 }
-/* « Continuer sur le verso » : après une scène qui se retourne vers un visuel, la scène suivante
- * commence directement sur ce verso (image fixe, sans effet d'entrée). */
+/* « Continuer sur le verso » : après une scène qui se retourne vers un visuel, ou s'y métamorphose,
+ * la scène suivante commence directement sur ce visuel (image fixe, sans effet d'entrée). */
 function continuerSurVerso(i) {
   const s = etat.scenario.scenes[i];
-  if (!s || !s.sortie || s.sortie.effet !== 'retourner') return;
-  const v = P.visuelVerso(s.sortie.parametres), scene = P.nouvelleScene(v, 'fixe');
-  ajouterScenes([scene], `« ${v.nom} », sur le verso de la scène ${i + 1}, ${sec(scene.images)} s`, i + 1);
+  const final = s && P.dessinFinal(s);
+  if (!final) return;
+  const v = P.visuelMotif(final.grille, final.nom), scene = P.nouvelleScene(v, 'fixe');
+  ajouterScenes([scene], `« ${v.nom} », ${s.sortie.effet === 'retourner' ? 'sur le verso' : 'à la suite'} de la scène ${i + 1}, ${sec(scene.images)} s`, i + 1);
 }
 /* « Garder ce visuel » : le motif de la scène rejoint Mes visuels. */
 function garderVisuelScene(i) {
@@ -1067,27 +1083,32 @@ function nomEffetDe(effet, p = {}) {
   if (effet === 'defilement') return q.mode === 'boucle' ? 'Défilement en boucle' : P.EFFETS[effet].nom;
   if (effet === 'retournement') return 'Retournement sur lui-même';
   if (effet === 'retourner') return `Retournement ${modeRetournement(q)}${q.verso && q.defiler ? ', puis défiler' : ''}${q.verso && q.sens === 'vertical' ? ' (vertical)' : ''}`;
+  if (P.EFFETS[effet].autreDessin && q.verso) return `${P.EFFETS[effet].nom} avec « ${q.verso.nom} »`;
   return P.EFFETS[effet].nom + (effet === 'clignotement' ? ` × ${q.fois}` : r ? ` (${NOMS_REGLAGES[effet][q[r.cle]]})` : '');
 }
 /* Construit la galerie dans « conteneur ». o : { role ('entree' | 'sortie'), grille,
  * duree(effet, parametres) -> images, restant (images libres), trop(effet, parametres) -> images
  * de trop (facultatif), choisi (effet ou null), retournement ({ mode: 'lui' | 'vers', parametres }
  * de la carte « Retournement »), parametresDe(effet) -> réglages en cours de l'effet,
- * onChoix(effet ou null, parametres, depuisReglage) }.
+ * onChoix(effet ou null, parametres, depuisReglage), onAutreDessin(parametres, effet) pour la métamorphose et le cube }.
  * En sortie, les aperçus jouent l'effet comme il sera joué (à l'envers pour une apparition), et la
  * première carte est « Aucune sortie ». Les effets sans sens dans le rôle ne sont pas proposés.
  * La carte « Retournement » a deux modes : « sur lui-même » (effet 'retournement') et « vers un
  * autre visuel » (sortie 'retourner', choisie par onChoix('retourner', …)).
  * Les cartes ne montrent que leur durée : le dépassement du budget est dit une seule fois, par le
- * bandeau au-dessus de la galerie. Rend { depasse } : au moins une carte ne tient pas. */
+ * bandeau au-dessus de la galerie. Rend { depasse } : au moins une carte ne tient pas.
+ * Les familles sont repliées : leur en-tête (chevron, aperçu, noms des effets, effet choisi) suffit
+ * à s'orienter, un clic déroule les cartes et referme l'autre famille ouverte (basculerFamille).
+ * Les cartes d'une famille ne sont construites qu'à sa première ouverture. */
 const MODES_RETOURNEMENT = [['lui', 'Sur lui-même'], ['vers', 'Vers un autre visuel']];
 function creerGalerieEffets(conteneur, o) {
   let g = [...galeries].find(x => x.conteneur === conteneur);
-  if (!g) { g = { conteneur, cartes: [], visible: !observateur }; galeries.add(g); if (observateur) observateur.observe(conteneur); }
-  conteneur.innerHTML = ''; g.cartes = [];
+  if (!g) { g = { conteneur, cartes: [], familles: [], fixes: [], ouverte: null, visible: !observateur }; galeries.add(g); if (observateur) observateur.observe(conteneur); }
   const role = o.role || 'entree', ret = o.retournement || { mode: 'lui', parametres: null };
   let depasse = false;
-  for (const effet of (role === 'sortie' ? [null] : []).concat(P.effetsPourRole(role).filter(k => k !== 'retourner'))) {
+  const pretes = new Map();                        // effet -> { carte, ctx, images, nom } : une carte n'est construite qu'une fois
+  const preparer = effet => { if (!pretes.has(effet)) pretes.set(effet, construireCarte(effet)); return pretes.get(effet); };
+  const construireCarte = effet => {
     const parametres = effet ? P.parametresEffet(effet, o.parametresDe ? o.parametresDe(effet) : {}) : {};
     const choisi = effet === o.choisi;
     const carte = document.createElement('div');
@@ -1104,7 +1125,6 @@ function creerGalerieEffets(conteneur, o) {
       // « vers un autre visuel » : le recto se retourne sur le verso choisi (sinon, sur un exemple)
       const pv = P.parametresEffet('retourner', ret.parametres && ret.parametres.verso ? ret.parametres : Object.assign({}, ret.parametres, { verso: versoApercu(o.grille) }));
       const n = o.duree('retourner', pv), tour = Math.max(P.minimumEffet('retourner', pv), P.defautEffet('retourner', pv));
-      if (o.trop ? o.trop('retourner', pv) > 0 : n > o.restant) depasse = true;
       const flip = P.imagesSortie(o.grille, 'retourner', tour, pv);
       images = role === 'sortie' ? P.imagesSortie(o.grille, 'retourner', n, pv) : [...Array.from({ length: 12 }, () => o.grille), ...flip];
       carte.querySelector('b').textContent = P.EFFETS.retournement.court;
@@ -1114,7 +1134,6 @@ function creerGalerieEffets(conteneur, o) {
       choisir = () => o.onChoix('retourner', ret.parametres || {}, false);       // rouvre le choix du verso
     } else {
       const n = o.duree(effet, parametres), cout = texteCout(n, o.restant);
-      if (o.trop ? o.trop(effet, parametres) > 0 : cout.depasse) depasse = true;
       images = role === 'sortie' ? P.imagesSortie(o.grille, effet, n, parametres) : P.imagesEffet(o.grille, effet, n, parametres);
       // nom court sur la carte, nom complet en bulle d'aide ; en sortie, la façon de jouer sur une 2e ligne
       const def = P.EFFETS[effet], mode = role === 'sortie' ? P.modeSortie(effet, parametres) : null;
@@ -1135,6 +1154,14 @@ function creerGalerieEffets(conteneur, o) {
         const inp = l.querySelector('input'); inp.value = parametres.fois;
         inp.onchange = () => o.onChoix('clignotement', { fois: Math.max(1, Math.min(20, Math.round(+inp.value) || 1)) }, true);
         carte.appendChild(l);
+      }
+      if (def.autreDessin) {                       // métamorphose, cube : l'autre dessin se choisit dans la même fenêtre que le verso d'une carte
+        const autre = P.autreDessin(parametres, o.grille), l = document.createElement('label'), b = document.createElement('button');
+        l.className = 'reglage-carte autre-dessin'; b.type = 'button'; b.className = 'btn'; b.textContent = 'Autre dessin…';
+        b.title = `Actuellement : ${autre.nom}. Choisir le dessin ${role === 'sortie' ? 'd\'arrivée' : 'de départ'}`;
+        b.onclick = () => o.onAutreDessin(parametres, effet);
+        l.appendChild(b); carte.appendChild(l);
+        ligneSens.textContent = `${role === 'sortie' ? 'vers' : 'depuis'} « ${autre.nom} »`; ligneSens.hidden = false;
       }
       const reglage = REGLAGES_CARTE[effet];
       if (reglage) {                               // rotation, quarts, spirale, défilement : une liste sur la carte
@@ -1162,12 +1189,86 @@ function creerGalerieEffets(conteneur, o) {
     carte.onkeydown = e => { if (e.target === carte && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); choisir(); } };
     const ctx = carte.querySelector('canvas').getContext('2d');
     dessinerLED(ctx, images[images.length - 1], gCarte, { lueur: false });
-    g.cartes.push({ ctx, images, dernier: -1 });
-    conteneur.appendChild(carte);
+    return { carte, ctx, images, nom: effet ? P.EFFETS[effet].court : 'Aucune sortie', dernier: -1 };
+  };
+  conteneur.innerHTML = ''; g.familles = []; g.fixes = [];
+  if (role === 'sortie') {                         // « Aucune sortie » reste visible au-dessus des familles
+    const c = preparer(null); c.carte.className += ' carte-aucune';
+    conteneur.appendChild(c.carte); g.fixes.push(c);
   }
+  for (const [nom, liste] of P.effetsParFamille(role)) {
+    const effets = liste.filter(k => k !== 'retourner');
+    for (const k of effets) {                      // le budget se vérifie aussi pour les familles repliées
+      const vers = k === 'retournement' && ret.mode === 'vers' && o.choisi === k, e = vers ? 'retourner' : k;
+      const p = P.parametresEffet(e, vers ? Object.assign({}, ret.parametres, { verso: (ret.parametres && ret.parametres.verso) || versoApercu(o.grille) }) : o.parametresDe ? o.parametresDe(k) : {});
+      if (o.trop ? o.trop(e, p) > 0 : o.duree(e, p) > Math.max(0, o.restant)) depasse = true;
+    }
+    const choisi = effets.includes(o.choisi) ? o.choisi : null;
+    const modele = preparer(choisi || (effets.includes(APERCUS_FAMILLES[nom]) ? APERCUS_FAMILLES[nom] : effets[0]));
+    const section = document.createElement('section'), id = `${conteneur.id}-famille${g.familles.length + 1}`;
+    section.className = 'famille';
+    section.innerHTML = `<h4><button type="button" class="famille-tete" aria-controls="${id}">${icone('suivant')}<canvas width="${gCarte.cote}" height="${gCarte.cote}"></canvas>`
+      + `<span class="famille-texte"><b></b><span class="famille-nombre"></span><span class="famille-choix" hidden></span><span class="famille-noms"></span></span></button></h4><div class="famille-cartes" id="${id}"></div>`;
+    const tete = section.querySelector('.famille-tete'), marque = section.querySelector('.famille-choix');
+    section.querySelector('b').textContent = nom;
+    section.querySelector('.famille-nombre').textContent = `${effets.length} effets`;
+    section.querySelector('.famille-noms').textContent = effets.map(k => P.EFFETS[k].court).join(', ');
+    marque.hidden = !choisi;
+    if (choisi) { marque.innerHTML = `${icone('valide')}<span></span>`; marque.querySelector('span').textContent = modele.nom; }
+    const ctx = section.querySelector('canvas').getContext('2d');
+    dessinerLED(ctx, modele.images[modele.images.length - 1], gCarte, { lueur: false });
+    const f = { nom, section, tete, cartes: section.querySelector('.famille-cartes'), apercu: { ctx, images: modele.images, dernier: -1 }, preparer: () => effets.map(preparer), pretes: null };
+    tete.onclick = () => basculerFamille(g, nom);
+    g.familles.push(f); conteneur.appendChild(section);
+  }
+  montrerFamilles(g);
   animerGaleries();
   return { depasse };
 }
+/* L'aperçu joué dans l'en-tête d'une famille, tant que l'effet choisi est dans une autre. */
+const APERCUS_FAMILLES = { Magie: 'feuArtifice', '3D': 'filDeFer', Jeux: 'gloutonne', 'Santé': 'electro', Mouvement: 'rotation', Simples: 'spirale' };
+/* Montre la famille ouverte (g.ouverte, ou aucune), replie les autres, et n'anime que ce qui se voit. */
+function montrerFamilles(g) {
+  g.cartes = [...g.fixes];
+  for (const f of g.familles) {
+    const ouverte = f.nom === g.ouverte;
+    f.section.className = 'famille' + (ouverte ? ' ouverte' : '');
+    f.tete.setAttribute('aria-expanded', String(ouverte)); f.cartes.hidden = !ouverte;
+    if (ouverte && !f.pretes) { f.pretes = f.preparer(); for (const c of f.pretes) f.cartes.appendChild(c.carte); }
+    g.cartes.push(f.apercu, ...(ouverte ? f.pretes : []));
+  }
+}
+/* Un clic sur un en-tête : déroule la famille (une seule à la fois) ou la replie. L'en-tête cliqué
+ * reste sous la souris même si une famille se referme au-dessus ; puis la page défile juste assez
+ * pour montrer les cartes déroulées. */
+function basculerFamille(g, nom) {
+  const f = g.familles.find(x => x.nom === nom), fenetre = g.conteneur.closest('dialog'), zone = fenetre || window;
+  cancelAnimationFrame(defilement);                // un clic pendant le défilement du clic précédent l'arrête
+  const avant = f.tete.getBoundingClientRect().top;
+  g.ouverte = g.ouverte === nom ? null : nom;
+  montrerFamilles(g);
+  zone.scrollBy(0, f.tete.getBoundingClientRect().top - avant);
+  if (g.ouverte !== nom) return;
+  f.section.className += ' deroule';               // le déroulement ne se joue qu'au clic, pas à chaque choix d'effet
+  const entete = document.querySelector('header'), bords = fenetre ? fenetre.getBoundingClientRect()
+    : { top: getComputedStyle(entete).position === 'sticky' ? entete.getBoundingClientRect().bottom : 0, bottom: window.innerHeight };
+  const r = f.section.getBoundingClientRect(), manque = Math.min(r.bottom + 12 - bords.bottom, r.top - 12 - bords.top);
+  if (manque > 0) defilerDe(zone, manque);
+}
+/* Fait défiler la page (ou la fenêtre) de « distance » pixels en un quart de seconde. Le défilement
+ * animé du navigateur ne s'arrête pas net : un clic rapide ferait sortir l'en-tête de l'écran. */
+let defilement = 0;
+function defilerDe(zone, distance) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { zone.scrollBy(0, distance); return; }
+  const debut = performance.now(); let fait = 0;
+  const avancer = () => {
+    const t = Math.min(1, (performance.now() - debut) / 250), voulu = Math.round(distance * (1 - (1 - t) ** 3));
+    zone.scrollBy(0, voulu - fait); fait = voulu;
+    if (t < 1) defilement = requestAnimationFrame(avancer);
+  };
+  avancer();
+}
+const galerieDe = id => [...galeries].find(g => g.conteneur === $(id));
 /* Le bandeau au-dessus d'une galerie, quand un effet ne tiendrait pas dans le budget (une seule
  * fois, au lieu d'un message rouge sur chaque carte). contexte : 'creer' (ajout d'une scène) ou
  * 'scene' (changement d'effet d'une scène existante). */
@@ -1202,6 +1303,7 @@ function afficherEffetsCreer() {
   const restant = P.IMAGES_MAX - P.longueurScenario(etat.scenario) - (role === 'sortie' ? dureeCreer(sc.effet, sc.parametres) : sc.sortie && !P.versAutreVisuel(sc) ? dureeCreer(sc.sortie.effet, sc.sortie.parametres) : 0);
   const res = creerGalerieEffets($('galerieEffets'), {
     role, grille: r.grille, restant, choisi: eg.choisi, retournement: eg.retournement, onChoix: choisirEffetCreer,
+    onAutreDessin: (p, effet) => { etat.versoCible = 'creer'; ouvrirVerso(p, effet); },
     duree: (effet, parametres) => (effet === 'retourner' && role !== 'sortie' ? dureeSceneCreer(P.avecEffetChoisi(sc, role, effet, parametres)) : dureeCreer(effet, parametres)),
     parametresDe: effet => (role === 'sortie' ? (sc.sortie && sc.sortie.effet === effet ? sc.sortie.parametres : etat.reglagesSortieCreer[effet] || {}) : etat.reglagesCreer[effet] || {}),
   });
@@ -1269,8 +1371,9 @@ function dessinerPixels(r) {
   $('legendePixels').textContent = 'Image pixelisée 16×16 (référence)';
 }
 
-// réglages d'analyse : « Rendu », « Épaisseur », « Marge » visibles ; le reste dans « Réglages avancés »
-const CLES_OPTIONS = ['mode', 'cadrage', 'allumer', 'contours', 'lissage', 'source', 'sensibilite', 'detail', 'marge', 'alignement', 'traitsFins', 'ombres', 'nettoyer', 'proportions', 'inverser'];
+// réglages d'analyse : « Rendu », « Épaisseur », « Marge » visibles ; huit autres dans « Réglages avancés ».
+// Les options allumer, contours, lissage, alignement et nettoyer du cœur gardent leur valeur automatique.
+const CLES_OPTIONS = ['cadrage', 'source', 'sensibilite', 'detail', 'marge', 'traitsFins', 'ombres', 'proportions', 'inverser'];
 const signe = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
 function afficherValeurs() {
   const o = etat.options, e = P.epaisseurDeRemplissage(o.remplissage);
@@ -1278,8 +1381,6 @@ function afficherValeurs() {
   $('v_epaisseurImage').textContent = e === 50 ? 'normale' : signe((e - 50) / 5);
   $('v_detail').textContent = o.detail + ' %';
   $('v_marge').textContent = o.marge + ' LED';
-  $('v_contours').textContent = o.contours + ' %';
-  $('v_lissage').textContent = o.lissage + ' %';
   $('reglagesAuto').disabled = P.optionsParDefaut(o);   // déjà automatiques : le bouton n'a rien à faire
 }
 // recopie etat.options dans toutes les commandes (au départ et après « Revenir aux réglages automatiques »)
@@ -1301,7 +1402,7 @@ CLES_OPTIONS.forEach(k => {
 function choisirRendu(r) {
   const mode = P.RENDUS_IMAGE[r];
   if (!mode) return;
-  $('o_mode').value = mode; changerOption('mode', mode);
+  changerOption('mode', mode);
 }
 const choisirEpaisseur = e => { $('o_epaisseur').value = e; changerOption('remplissage', P.remplissageDEpaisseur(e)); };
 $('o_rendu').addEventListener('input', () => choisirRendu($('o_rendu').value));
@@ -1912,7 +2013,7 @@ if (prm.get('demo')) {
   if (prm.get('anim') && P.EFFETS[prm.get('anim')]) setTimeout(() => { choisirEffetCreer(prm.get('anim')); $('genererAnim').click(); }, 400);
 }
 window.PharmaLEDApp = { etat, exemple, rafraichirCcm, choisirLEDCcm, choisirRendu, choisirEpaisseur, changerOption, reglagesAutomatiques, verifier, chargerExemple, ajouterScenes, infoBudget, annuler, modifie, choisirFin, rafraichir: () => apresModification(),
-  choisirEffetCreer, choisirRoleCreer, etatGalerie, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte, tropScene,
+  choisirEffetCreer, choisirRoleCreer, etatGalerie, galerieDe, basculerFamille, ouvrirEffetsScene, choisirEffetScene, texteCout, effetsAnimes: () => minuterieEffets !== null, definirCalque, basculerCalque, majTexte, tropScene,
   enregistrerMonScenario, chargerMonScenario, renommerMonScenario, supprimerMonScenario, reprendreVisuel, retirerVisuel, mesScenarios, mesVisuels,
   envoyerVersProteus, dossierPret, oublierDossier: () => { etat.dossierProteus = null; afficherDossierProteus(); },
   prendrePicto, ouvrirVerso, appliquerVerso, continuerSurVerso, garderVisuelScene, changerTexte, PICTOS };   // pour les essais et la console

@@ -364,7 +364,7 @@ test('projet de l\'ancien format : première animation reprise, orientation non 
 test('scénarios d\'exemple : tous valides, dans le budget, sans coupure au bouclage ; la croix de référence redonne le fichier validé', () => {
   const ex = P.scenariosExemples(JSON.parse(fs.readFileSync(path.join(ICI, '..', 'src', 'defauts.json'), 'utf8')));
   assert.deepStrictEqual(ex.map(e => e.nom), ['Croix de pharmacie', 'Pharmacie de garde', 'Ouvert 24h/24', 'Nuit', 'Démonstration', 'Texte puis croix', 'Serpent et bâton', 'Croix et texte', 'Croix de référence', 'Mire de calibration',
-    'La croix voyageuse', 'Ambulance', 'Battement de cœur', 'Recto verso', 'Volume']);
+    'La croix voyageuse', 'Ambulance', 'Battement de cœur', 'Recto verso', 'Volume', 'Magie', 'Santé', 'Espace 3D', 'Gélule gloutonne']);
   for (const e of ex) {
     const d = P.deroulerScenario(e);
     assert.ok(!d.depasse && !d.bouclageCoupe, e.nom);
@@ -428,7 +428,11 @@ test('noms courts des cartes : un pour chaque effet, sans parenthèse (« Retour
   const attendus = { fixe: 'Image fixe', apparition: 'Apparition', disparition: 'Disparition', clignotement: 'Clignotement', trace: 'Tracé', defilement: 'Défilement',
     construction: 'Construction', contour: 'Contour', balayage: 'Balayage', eclosion: 'Éclosion', battement: 'Battement', rotation: 'Rotation', retournement: 'Retournement',
     quarts: 'Quarts', dissolution: 'Dissolution', pluie: 'Pluie', spirale: 'Spirale', zoom: 'Zoom', rideau: 'Rideau', negatif: 'Négatif',
-    saut: 'Saut', rassemblement: 'Rassemblement', retourner: 'Retournement' };   // les deux modes de la carte « Retournement »
+    saut: 'Saut', rassemblement: 'Rassemblement', retourner: 'Retournement',
+    feuArtifice: 'Feu d\'artifice', tourbillon: 'Tourbillon', metamorphose: 'Métamorphose', baguette: 'Baguette magique', averse: 'Averse', explosion: 'Explosion',
+    scintillement: 'Scintillement', remplissage: 'Remplissage', electro: 'Tracé du cœur', adn: 'ADN',
+    cube: 'Cube', filDeFer: 'Fil de fer', piece: 'Pièce', globe: 'Globe', hyperespace: 'Hyperespace', horizon: 'Horizon', volets: 'Volets', tunnel: 'Tunnel',
+    gloutonne: 'Gélule gloutonne', briques: 'Briques', gelule: 'Gélule', comprime: 'Comprimé', goutte: 'Goutte', radar: 'Radar' };   // les deux modes de la carte « Retournement »
   assert.deepStrictEqual(Object.fromEntries(Object.entries(P.EFFETS).map(([k, e]) => [k, e.court])), attendus);
 });
 
@@ -847,7 +851,7 @@ test('scène de texte en volume : réglages enregistrés et rouverts à l\'ident
 
 test('bibliothèque C4a : 5 nouveaux scénarios de 256 images, sans coupure ; « Nuit » montre la lune ; aucun numéro de téléphone', () => {
   const ex = P.scenariosExemples(DEFAUTS), effets = new Set();
-  for (const nom of ['La croix voyageuse', 'Ambulance', 'Battement de cœur', 'Recto verso', 'Volume']) {
+  for (const nom of ['La croix voyageuse', 'Ambulance', 'Battement de cœur', 'Recto verso', 'Volume', 'Magie', 'Santé', 'Espace 3D', 'Gélule gloutonne']) {
     const e = ex.find(x => x.nom === nom), d = P.deroulerScenario(e);
     assert.strictEqual(P.longueurScenario(e), 256, nom);
     assert.ok(!d.bouclageCoupe && !d.depasse, nom);
@@ -926,6 +930,107 @@ function imageSynthetique() {                 // croix verte sur fond clair, dé
   }
   return { w, h, data: d };
 }
+const EFFETS_C6 = ['feuArtifice', 'tourbillon', 'metamorphose', 'baguette', 'averse', 'explosion', 'scintillement', 'remplissage', 'electro', 'adn'];
+const EFFETS_3D = ['cube', 'filDeFer', 'piece', 'globe', 'hyperespace', 'horizon', 'volets', 'tunnel'];
+const HISTOIRES = ['gloutonne', 'briques', 'gelule', 'comprime', 'goutte', 'radar'], EFFETS_DESSINES = [...EFFETS_C6, ...EFFETS_3D, ...HISTOIRES];
+test('effets dessinés : durée exacte à toutes les durées utiles, dans les deux rôles, même sur un motif vide ou plein', () => {
+  const plein = P.vide().fill(1);
+  for (const e of EFFETS_DESSINES) for (const g of [CROIX, ASYM, P.vide(), plein]) for (const n of [P.minimumEffet(e), P.defautEffet(e), 100, 256]) {
+    if (P.effetsPourRole('entree').includes(e)) assert.strictEqual(P.imagesEffet(g, e, n).length, n, `${e} ${n}`);
+    if (P.effetsPourRole('sortie').includes(e)) assert.strictEqual(P.imagesSortie(g, e, n).length, n, `${e} sortie ${n}`);
+  }
+});
+test('effets dessinés : une entrée finit exactement sur le motif ; une sortie part du motif et finit éteinte', () => {
+  for (const e of EFFETS_DESSINES) for (const g of [CROIX, ASYM]) for (const n of [P.minimumEffet(e), P.defautEffet(e)]) {
+    if (P.effetsPourRole('entree').includes(e)) assert.ok(P.egal(P.imagesEffet(g, e, n)[n - 1], g), `${e} ${n} : entrée`);
+    if (!P.effetsPourRole('sortie').includes(e)) continue;
+    const s = P.imagesSortie(g, e, n);
+    assert.ok(P.egal(s[0], g), `${e} ${n} : la sortie part du motif`);
+    if (!['metamorphose', 'cube', 'scintillement'].includes(e)) assert.strictEqual(P.compte(s[n - 1]), 0, `${e} ${n} : la sortie finit éteinte`);
+  }
+  assert.ok(!P.effetsPourRole('entree').includes('explosion') && !P.effetsPourRole('sortie').includes('feuArtifice'));
+});
+test('effets dessinés : aucun hasard réel (deux calculs donnent les mêmes images) et le motif n\'est jamais modifié', () => {
+  for (const e of EFFETS_DESSINES) {
+    const g = P.copie(ASYM), a = P.imagesEffet(g, e, 50), b = P.imagesEffet(g, e, 50);
+    assert.ok(a.every((x, k) => P.egal(x, b[k])) && P.egal(g, ASYM), e);
+  }
+});
+test('Averse : il pleut aussi à côté du motif, une LED accrochée le reste, et la sortie tombe vers le bas', () => {
+  const im = P.imagesEffet(ASYM, 'averse', 64), horsMotif = g => g.some((v, i) => v && !ASYM[i]);
+  assert.ok(im.slice(5, 45).every(horsMotif), 'des gouttes en dehors du motif');
+  const allumees = im.map(g => g.reduce((s, v, i) => s + (v && ASYM[i] ? 1 : 0), 0));
+  assert.ok(allumees[60] > allumees[30] && allumees[30] > allumees[8], 'le motif se forme peu à peu');
+  const hauteur = g => { const l = [...g.keys()].filter(i => g[i]).map(i => i / 16 | 0); return l.reduce((s, r) => s + r, 0) / l.length; };
+  const s = P.imagesSortie(CROIX, 'averse', 64).filter(g => P.compte(g));
+  assert.ok(hauteur(s[s.length - 1]) > 12, 'les dernières gouttes sont en bas');
+});
+test('Métamorphose : part de l\'autre dessin choisi (le cœur par défaut), finit sur le motif ; en sortie, l\'inverse ; la scène suivante peut s\'enchaîner', () => {
+  const lune = { nom: 'Lune', grille: P.versHex(picto('Lune')) }, p = { verso: lune };
+  const e = P.imagesEffet(CROIX, 'metamorphose', 48, p), s = P.imagesSortie(CROIX, 'metamorphose', 48, p);
+  assert.ok(P.egal(e[0], picto('Lune')) && P.egal(e[47], CROIX) && P.egal(s[0], CROIX) && P.egal(s[47], picto('Lune')));
+  assert.ok(P.egal(P.imagesEffet(CROIX, 'metamorphose', 48)[0], picto('Cœur')));
+  assert.strictEqual(P.autreDessin({}, picto('Cœur')).nom, 'Croix pleine', 'un motif ne se change pas en lui-même');
+  const communes = [...CROIX.keys()].filter(i => CROIX[i] && picto('Cœur')[i]);
+  assert.ok(P.imagesEffet(CROIX, 'metamorphose', 48).every(g => communes.every(i => g[i])), 'une LED commune aux deux dessins ne s\'éteint pas');
+  const sc = P.nouvelleScene(motif(), 'fixe', { sortie: { effet: 'metamorphose', parametres: p } });
+  assert.strictEqual(P.dessinFinal(sc).nom, 'Lune');
+  assert.strictEqual(P.dessinFinal(P.nouvelleScene(motif(), 'fixe')), null);
+  const r = P.chargerProjet(JSON.parse(JSON.stringify(P.serialiserProjet(scenario([sc]), SANS_MIROIR))));
+  assert.deepStrictEqual(r.scenario.scenes[0].sortie.parametres.verso, sc.sortie.parametres.verso, 'le dessin choisi est enregistré dans le projet');
+});
+test('familles de la galerie : chaque effet est rangé une fois et une seule', () => {
+  const ranges = Object.values(P.FAMILLES_EFFETS).flat();
+  assert.deepStrictEqual(ranges.slice().sort(), Object.keys(P.EFFETS).sort());
+  for (const role of ['entree', 'sortie']) assert.deepStrictEqual(P.effetsParFamille(role).flatMap(([, l]) => l).sort(), P.effetsPourRole(role).slice().sort());
+});
+test('exemples « Magie », « Santé », « Espace 3D » et « Gélule gloutonne » : 256 images exactement, fichier relu sans erreur, empreinte figée', () => {
+  const attendus = { Magie: '65385deddf96aad344b43d132e85aa133aa83b9d9db228358de4984ff89884b0', 'Santé': '82fbe36a406e3aee2435897c0b1e1b25113bee71d212191f656f0dfeac7fe8bd',
+    'Espace 3D': 'db868b12b4c0535cfbeca480ab08ab6fe72dac19aeb936dfa17a83598b048707', 'Gélule gloutonne': '90f97df6b2a123a5eccacaf3b2327750cce1dc6138951d624a96b6ff3475b5f9' };
+  for (const [nom, empreinte] of Object.entries(attendus)) {
+    const sc = P.scenariosExemples(DEFAUTS).find(x => x.nom === nom), images = P.deroulerScenario(sc).images, bin = P.construireFichierUnique(images, P.REGLAGES_DEFAUT);
+    assert.strictEqual(P.longueurScenario(sc), 256, nom);
+    assert.strictEqual(P.verifierFichierUnique(bin, images, P.REGLAGES_DEFAUT), 0, nom);
+    assert.strictEqual(sha(bin), empreinte, nom);
+  }
+});
+test('Cube : part de l\'autre dessin choisi et finit sur le motif ; en sortie, la scène suivante peut s\'enchaîner', () => {
+  const p = { verso: { nom: 'Lune', grille: P.versHex(picto('Lune')) } }, e = P.imagesEffet(CROIX, 'cube', 64, p), s = P.imagesSortie(CROIX, 'cube', 64, p);
+  assert.ok(P.egal(e[0], picto('Lune')) && P.egal(e[63], CROIX) && P.egal(s[0], CROIX) && P.egal(s[63], picto('Lune')));
+  assert.ok(P.egal(P.imagesEffet(CROIX, 'cube', 64)[0], picto('Cœur')), 'le cœur par défaut');
+  assert.strictEqual(P.dessinFinal(P.nouvelleScene(motif(), 'fixe', { sortie: { effet: 'cube', parametres: p } })).nom, 'Lune');
+  const deux = e.filter(g => Array.from({ length: 16 }, (_, c) => Array.from({ length: 16 }, (_, r) => g[r * 16 + c]).some(x => x)).map(Number).join('').match(/10+1/)).length;
+  assert.ok(deux > 20, `deux faces séparées par une arête éteinte (${deux} images)`);
+});
+test('Briques : le motif entier, une seule fois, en pièces de 4 LED au plus ; aucune ne traverse une pièce déjà posée', () => {
+  const plein = P.vide().fill(1);
+  for (const g of [CROIX, ASYM, plein, P.vide(), ...P.pictogrammesDe(DEFAUTS).map(p => p.grille)]) {
+    const pieces = P.piecesDe(g), posees = P.vide();
+    for (const piece of pieces) {
+      assert.ok(piece.length >= 1 && piece.length <= 4);
+      for (const [r, c] of piece) { assert.ok(g[r * 16 + c]); for (let q = 0; q <= r; q++) if (posees[q * 16 + c]) assert.fail(`LED (${r}, ${c}) : une pièce posée est au-dessus`); }
+      for (const [r, c] of piece) { assert.ok(!posees[r * 16 + c]); posees[r * 16 + c] = 1; }
+    }
+    assert.ok(P.egal(posees, g));
+  }
+  const im = P.imagesEffet(CROIX, 'briques', 80), poids = k => P.compte(im[k]);
+  assert.ok(poids(20) < poids(45) && poids(45) < poids(79), 'le motif se construit peu à peu');
+});
+test('Gélule gloutonne : en sortie, elle mange le motif de gauche à droite, il ne reste rien derrière elle', () => {
+  const plein = P.vide().fill(1), s = P.imagesSortie(plein, 'gloutonne', 72), colonne = (g, c) => Array.from({ length: 16 }, (_, r) => g[r * 16 + c]).reduce((a, b) => a + b, 0);
+  for (let c = 0; c < 16; c++) { const vides = s.map(g => colonne(g, c) === 0), k = vides.lastIndexOf(false); assert.ok(k > 0 && k < 71, `colonne ${c}`); }
+  const fini = c => s.map(g => colonne(g, c) > 0).lastIndexOf(true);
+  assert.ok(fini(0) < fini(8) && fini(8) < fini(15), 'de gauche à droite');
+});
+test('Effets 3D : la perspective réduit ce qui est loin, et un trait fin ne disparaît pas de biais', () => {
+  const trait = P.vide(); for (let r = 0; r < 16; r++) trait[r * 16 + 5] = 1;
+  const piece = P.imagesEffet(trait, 'piece', 64);
+  assert.ok(piece.slice(12).filter(g => P.compte(g) >= 6).length >= 46, `${piece.slice(12).filter(g => P.compte(g) >= 6).length} images sur 52`);
+  const large = g => { const l = [...g.keys()].filter(i => g[i]).map(i => i % 16); return l.length ? Math.max(...l) - Math.min(...l) + 1 : 0; };
+  const h = P.imagesEffet(CROIX, 'horizon', 48);
+  assert.ok(large(h[4]) < large(h[20]) && large(h[20]) < large(h[47]), 'le motif grandit en s\'approchant');
+});
+
 test('analyse d\'image : résultat inchangé (empreinte)', () => {
   const attendu = '07e007e007e007e007e0fffffffffe7ffe7fffffffff07e007e007e007e007e0';
   const auto = P.analyserImage(imageSynthetique(), { mode: 'auto' });
@@ -940,7 +1045,7 @@ test('analyse d\'image : réglages simplifiés (C4c), défauts inchangés, « pl
   assert.strictEqual(P.epaisseurDeRemplissage(P.OPTIONS_ANALYSE.remplissage), 50);
   assert.strictEqual(P.remplissageDEpaisseur(50), P.OPTIONS_ANALYSE.remplissage);
   assert.strictEqual(P.RENDUS_IMAGE.photo, 'lumiere');
-  assert.strictEqual(P.renduDeMode('trame'), 'autre');
+  assert.deepStrictEqual([P.renduDeMode('trame'), P.renduDeMode('details'), P.renduDeMode('fidele')], ['points', 'details', 'auto']);
   assert.ok(P.optionsParDefaut(Object.assign({}, P.OPTIONS_ANALYSE)) && !P.optionsParDefaut(Object.assign({}, P.OPTIONS_ANALYSE, { marge: 1 })));
   // résultat de chaque mode avec les réglages par défaut : identique à C4b (calculé avec le core.js de 138d4cc)
   const avant = {

@@ -99,13 +99,24 @@ const MESURE = `(async () => {
   // galerie d'effets (étape Créer) : animée seulement quand elle est visible
   await aller('creation');
   app.exemple('croix'); await pause(900);
-  const cartes = [...document.querySelectorAll('#galerieEffets .carte-effet')];
-  const rc = cartes.map(c => c.getBoundingClientRect());
-  res.galerie = { cartes: cartes.length, attendues: P.effetsPourRole('entree').length, recouvrements: rc.filter((a, i) => rc.some((b, j) => j !== i && inter(a, b) > 1)).length };
+  // les familles s'ouvrent une par une : on les déroule toutes, l'une après l'autre
+  const gal = app.galerieDe('galerieEffets'), attendues = P.effetsPourRole('entree').length;
+  const deroulees = () => gal.familles.filter(f => !f.cartes.hidden).length;
+  res.galerie = { cartes: 0, attendues, recouvrements: 0, replieesAuDepart: deroulees() === 0, uneSeule: true, perdues: 0 };
+  const repos = async () => { let y; do { y = scrollY; await pause(250); } while (scrollY !== y); };      // fin du défilement
+  for (const nom of gal.familles.map(f => f.nom)) {
+    gal.familles.find(f => f.nom === nom).tete.click(); await repos();
+    const f = gal.familles.find(x => x.nom === nom), rc = [...f.cartes.children].map(c => c.getBoundingClientRect()), rt = f.tete.getBoundingClientRect();
+    res.galerie.cartes += rc.length; res.galerie.recouvrements += rc.filter((a, i) => rc.some((b, j) => j !== i && inter(a, b) > 1)).length;
+    if (deroulees() !== 1) res.galerie.uneSeule = false;
+    if (rt.top < 0 || rt.top > innerHeight) res.galerie.perdues++;             // l'en-tête cliqué doit rester à l'écran
+    res.coupes.push(...coupesVisibles('créer, ' + nom));
+  }
   document.getElementById('galerieEffets').scrollIntoView(); await pause(300);
   res.galerie.animeeVisible = app.effetsAnimes();
   // C4b : budget plein → un seul bandeau, aucune carte en rouge ; carte « Retournement » vers la lune
   res.bandeau = { visible: !document.getElementById('pleinCreer').hidden, rouges: document.querySelectorAll('#galerieEffets .depasse').length };
+  gal.familles.find(f => f.nom === 'Mouvement').tete.click(); await pause(450);
   app.choisirEffetCreer('retourner', {}); app.appliquerVerso({ nom: 'Lune', grille: P.versHex(app.PICTOS.find(x => x.nom === 'Lune').grille) }); await pause(200);
   const choisies = [...document.querySelectorAll('#galerieEffets .carte-effet.choisi')], cr = choisies[0];
   res.retournement = { choisies: choisies.length, titre: cr ? cr.querySelector('b').textContent : '', sousTitre: cr ? cr.querySelector('.sens').textContent : '', mode: cr && cr.querySelector('.modes-carte input:checked') ? cr.querySelector('.modes-carte input:checked').value : '',
@@ -179,7 +190,7 @@ const MESURE = `(async () => {
   const aidesOuvertes = [...document.querySelectorAll('.aide-reglage')].filter(e => !e.hidden && e.offsetParent).length;
   const carte = zoneImage.closest('.carte') || document.body, bordCarte = carte.getBoundingClientRect().right;
   const debordeImage = [zoneImage, av, ...av.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > bordCarte + 1).length;
-  app.changerOption('mode', 'trame'); await pause(50);
+  app.choisirRendu('points'); await pause(50);
   const renduAutre = document.getElementById('o_rendu').selectedOptions[0].text;
   app.reglagesAutomatiques(); await pause(50);
   res.image = { visibles, replie, bulles: bulles.length, aidesOuvertes, deborde: debordeImage, renduAutre, resetInactif: document.getElementById('reglagesAuto').disabled,
@@ -249,6 +260,7 @@ const MESURE = `(async () => {
     if (l < 560 && m.blocRouge !== 'sous la barre') defauts.push(`${l} px : le bloc rouge devrait être sous la barre`);
     if (l < 560 && m.entete.fixe) defauts.push(`${l} px : l'en-tête ne devrait pas rester fixe`);
     if (g.cartes !== g.attendues || g.recouvrements) defauts.push(`${l} px : galerie d'effets (${g.cartes} cartes sur ${g.attendues}, ${g.recouvrements} recouvrement)`);
+    if (!g.replieesAuDepart || !g.uneSeule || g.perdues) defauts.push(`${l} px : familles d'effets (repliées au départ : ${g.replieesAuDepart}, une seule ouverte : ${g.uneSeule}, en-têtes hors de l'écran : ${g.perdues})`);
     if (m.petits.length) defauts.push(`${l} px : texte(s) sous 13 px (${[...new Set(m.petits)].slice(0, 4).join(', ')})`);
     if (!c.ouvert || !c.parties || c.debords || c.recouvrements || c.defilement) defauts.push(`${l} px : scène à calque (${JSON.stringify(c)})`);
     const pv = m.pictos, v = m.verso;
@@ -259,7 +271,7 @@ const MESURE = `(async () => {
     if (!m.bandeau.visible || m.bandeau.rouges) defauts.push(`${l} px : budget plein, bandeau ${m.bandeau.visible ? 'visible' : 'absent'}, ${m.bandeau.rouges} carte(s) en rouge`);
     if (rt.choisies !== 1 || rt.titre !== 'Retournement' || rt.sousTitre !== 'vers « Lune »' || rt.mode !== 'vers' || rt.modesCoupes) defauts.push(`${l} px : carte Retournement vers la lune (${JSON.stringify(rt)})`);
     const im = m.image;
-    if (im.visibles !== 3 || !im.replie || im.bulles !== 17 || im.aidesOuvertes !== 17 || im.deborde || im.coupes.length || im.petits || im.renduAutre !== 'Réglage avancé' || !im.resetInactif) defauts.push(`${l} px : onglet Image (${JSON.stringify(im)})`);
+    if (im.visibles !== 3 || !im.replie || im.bulles !== 11 || im.aidesOuvertes !== 11 || im.deborde || im.coupes.length || im.petits || im.renduAutre !== 'Photo en points' || !im.resetInactif) defauts.push(`${l} px : onglet Image (${JSON.stringify(im)})`);
     if (!m.ccm.chemin || m.ccm.coupes || m.ccm.deborde || m.ccm.petits) defauts.push(`${l} px : Comment ça marche (${JSON.stringify(m.ccm)})`);
     if (m.envoi === 'ORDRE INATTENDU') defauts.push(`${l} px : « Envoyer vers Proteus » devrait être sous « Télécharger »`);
     if (!g.animeeVisible || !g.arreteeCachee) defauts.push(`${l} px : galerie d'effets animée hors de vue ou immobile à l'écran`);

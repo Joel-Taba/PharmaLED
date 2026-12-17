@@ -425,15 +425,12 @@ const OPTIONS_ANALYSE = {
 };
 
 /* Réglages simplifiés de l'onglet Image (C4c). Trois réglages visibles, traduits ici en options d'analyse :
- * - « Rendu » choisit un mode (Photo = zones claires) ; un mode réglé dans les réglages avancés s'affiche « autre » ;
+ * - « Rendu » choisit un mode (Photo = zones claires, Photo en points = tramage ; Automatique = pixelisation fidèle) ;
  * - « Épaisseur » est le seuil d'allumage à l'envers : plus épais = seuil plus bas = plus de LED allumées
  *   (épaisseur 50 = remplissage 50 : les réglages par défaut donnent exactement le même résultat qu'avant) ;
  * - « Marge » est l'option marge telle quelle. */
-const RENDUS_IMAGE = { auto: 'auto', silhouette: 'silhouette', contour: 'contour', photo: 'lumiere' };
-function renduDeMode(mode) {
-  const r = Object.keys(RENDUS_IMAGE).find(k => RENDUS_IMAGE[k] === mode);
-  return r || 'autre';
-}
+const RENDUS_IMAGE = { auto: 'auto', silhouette: 'silhouette', details: 'details', contour: 'contour', photo: 'lumiere', points: 'trame' };
+const renduDeMode = mode => Object.keys(RENDUS_IMAGE).find(k => RENDUS_IMAGE[k] === mode) || 'auto';
 const epaisseurDeRemplissage = r => 100 - r;
 const remplissageDEpaisseur = e => 100 - e;
 const optionsParDefaut = o => Object.keys(OPTIONS_ANALYSE).every(k => o[k] === OPTIONS_ANALYSE[k]);
@@ -1260,13 +1257,626 @@ function imagesRetournerVers(g, n, p) {
 /* Le visuel du verso, pour « Continuer sur le verso » (la scène suivante commence sur lui). */
 const visuelVerso = p => visuelMotif(grilleVerso(p), (p.verso && p.verso.nom) || 'Verso');
 
+/* ------------------------------------------------------------------ */
+/* Effets C6 : feu d'artifice, tourbillon, métamorphose, baguette,     */
+/* averse, remplissage, électrocardiogramme, ADN, explosion,           */
+/* scintillement. Chaque LED allumée du motif est traitée comme un     */
+/* point qui se déplace. Les tirages viennent du générateur à graine   */
+/* fixe : le même motif donne toujours le même .bin.                   */
+/* ------------------------------------------------------------------ */
+const CENTRE = (N - 1) / 2;
+const adoucir = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));      // départ et arrivée en douceur
+const entre = (a, b, t) => a + (b - a) * t;
+const avancement = (t, debut, fin) => Math.max(0, Math.min(1, (t - debut) / (fin - debut)));
+const poser = (f, r, c, v = 1) => { r = Math.round(r); c = Math.round(c); if (r >= 0 && c >= 0 && r < N && c < N) f[r * N + c] = v; };
+/* Centre de gravité des LED allumées (le centre de l'écran si le motif est vide). */
+function centreMotif(g) {
+  const l = allumees(g);
+  if (!l.length) return { r: CENTRE, c: CENTRE };
+  return { r: l.reduce((s, i) => s + (i / N | 0), 0) / l.length, c: l.reduce((s, i) => s + i % N, 0) / l.length };
+}
+/* n images dessinées une à une : dessiner(f, t, k) remplit la grille f, t va de 0 à 1, k est le numéro
+ * de l'image. La dernière image est toujours « fin », exactement. */
+function imagesDessinees(n, fin, dessiner) {
+  return Array.from({ length: n }, (_, k) => {
+    if (k === n - 1) return copie(fin);
+    const f = vide(); dessiner(f, k / (n - 1), k);
+    return f;
+  });
+}
+
+/* Feu d'artifice : une fusée monte, éclate en 12 rayons, et les étincelles retombent une à une, chacune
+ * à la place d'une LED du motif. */
+function imagesFeuArtifice(g, n) {
+  const h = aleatoire(GRAINE), haut = 4.5;
+  const etincelles = allumees(g).map(i => {
+    const r = i / N | 0, c = i % N, angle = h() * 2 * Math.PI, rayon = 2 + h() * 6;
+    return { r, c, r0: Math.min(r, haut + rayon * Math.sin(angle) * 0.8), c0: CENTRE + rayon * Math.cos(angle), depart: 0.36 + 0.34 * h() };
+  });
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (t < 0.2) {                                 // la fusée, et sa traînée qui scintille
+      const u = avancement(t, 0, 0.2), r = entre(N, haut, 1 - (1 - u) * (1 - u));
+      for (const c of [7, 8]) poser(f, r, c);
+      for (let q = 1; q < 5; q++) if ((q + k) % 2) poser(f, r + q, 7 + (q + k >> 1) % 2);
+      return;
+    }
+    const u = avancement(t, 0.2, 0.46);
+    if (u < 1) {                                   // l'éclatement : 12 rayons qui s'allongent puis pâlissent
+      const rayon = 9 * (1 - (1 - u) * (1 - u));
+      for (let q = 0; q < 12; q++) {
+        const a = q * Math.PI / 6, traine = u < 0.7 ? 3 : 1;
+        for (let d = 0; d < traine; d++) if (u < 0.7 || (q + k) % 2) poser(f, haut + (rayon - d) * Math.sin(a) + 2 * u * u, CENTRE + (rayon - d) * Math.cos(a));
+      }
+    }
+    for (const e of etincelles) {                  // la retombée : de plus en plus vite, comme une chute
+      const v = avancement(t, e.depart, e.depart + 0.24);
+      if (v > 0) poser(f, entre(e.r0, e.r, v * v), entre(e.c0, e.c, adoucir(v)));
+    }
+  });
+}
+/* Tourbillon : les LED arrivent de l'extérieur de l'écran en tournant, en deux bras, et se rangent. */
+function imagesTourbillon(g, n) {
+  const points = allumees(g).map(i => {
+    const y = (i / N | 0) - CENTRE, x = i % N - CENTRE, angle = Math.atan2(y, x);
+    const bras = ((angle / Math.PI) % 1 + 1) % 1, rayon = Math.hypot(x, y);
+    return { angle, rayon, depart: -0.04 + 0.36 * bras + 0.1 * rayon / 11 };
+  });
+  return imagesDessinees(n, g, (f, t) => {
+    for (const p of points) {
+      const v = avancement(t, p.depart, p.depart + 0.5);
+      if (v <= 0) continue;
+      const reste = (1 - v) ** 1.6, rayon = p.rayon + reste * (10.5 - p.rayon), a = p.angle - reste * 2 * Math.PI;
+      poser(f, CENTRE + rayon * Math.sin(a), CENTRE + rayon * Math.cos(a));
+    }
+  });
+}
+
+/* Métamorphose : les points d'un dessin glissent jusqu'à la place de ceux d'un autre. Une LED allumée
+ * dans les deux dessins ne bouge pas. Les autres sont associées par paires, les plus proches d'abord ;
+ * si les nombres diffèrent, un point se dédouble ou deux points se rejoignent. */
+function trajets(depart, arrivee) {
+  const A = allumees(depart), B = allumees(arrivee);
+  if (!A.length || !B.length) {                    // un dessin vide : tout part du centre, ou y retourne
+    const m = Math.round(CENTRE) * N + Math.round(CENTRE);
+    return (A.length ? A.map(a => [a, m]) : B.map(b => [m, b]));
+  }
+  const d2 = (a, b) => ((a / N | 0) - (b / N | 0)) ** 2 + (a % N - b % N) ** 2;
+  const communs = A.filter(a => arrivee[a]), paires = communs.map(a => [a, a]);
+  const resteA = new Set(A.filter(a => !arrivee[a])), resteB = new Set(B.filter(b => !depart[b])), liste = [];
+  for (const a of resteA) for (const b of resteB) liste.push([d2(a, b), a, b]);
+  liste.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
+  for (const [, a, b] of liste) if (resteA.has(a) && resteB.has(b)) { paires.push([a, b]); resteA.delete(a); resteB.delete(b); }
+  const proche = (x, l) => l.reduce((m, y) => (d2(x, y) < d2(x, m) ? y : m), l[0]);
+  for (const a of resteA) paires.push([a, proche(a, B)]);
+  for (const b of resteB) paires.push([proche(b, A), b]);
+  return paires;
+}
+/* Dessine l'avancement t (0 à 1) d'une métamorphose ; les points partent l'un après l'autre. */
+function dessinerTrajets(f, paires, t) {
+  const L = paires.filter(([a, b]) => a !== b).length;
+  let i = 0;
+  paires.forEach(([a, b]) => {
+    if (a === b) { f[a] = 1; return; }
+    const v = adoucir(avancement(t, 0.5 * i / L, 0.5 * i / L + 0.5)); i++;
+    poser(f, entre(a / N | 0, b / N | 0, v), entre(a % N, b % N, v));
+  });
+}
+const ordonnerTrajets = paires => { const h = aleatoire(GRAINE); return paires.map(p => [h(), p]).sort((x, y) => x[0] - y[0]).map(x => x[1]); };
+/* L'autre dessin d'une métamorphose ou d'un cube : celui qu'on a choisi, sinon le cœur (la croix si le motif est le cœur). */
+const DESSINS_METAMORPHOSE = [{ nom: 'Cœur', grille: '000000003c3c7e7effffffffffffffff7ffe3ffc1ff80ff007e003c001800000' },
+  { nom: 'Croix pleine', grille: '07e007e007e007e007e0ffffffffffffffffffffffff07e007e007e007e007e0' }];
+function autreDessin(p, g) {
+  if (p && p.verso) return { nom: p.verso.nom, grille: grilleVerso(p) };
+  const d = DESSINS_METAMORPHOSE.find(x => x.grille !== versHex(g));
+  return { nom: d.nom, grille: depuisHex(d.grille) };
+}
+/* Le dessin sur lequel une scène s'arrête quand sa sortie mène à un autre visuel, sinon null. */
+function dessinFinal(s) {
+  const so = s.visuel.type === 'motif' ? s.sortie : null;
+  if (so && EFFETS[so.effet].autreDessin) return autreDessin(so.parametres, s.visuel.grille);
+  return so && so.effet === 'retourner' && !imagesDefilementVerso(so.parametres).length ? { nom: (so.parametres.verso && so.parametres.verso.nom) || 'Verso', grille: grilleVerso(so.parametres) } : null;
+}
+/* En entrée, on part de l'autre dessin et on finit sur le motif ; en sortie, c'est joué à l'envers. */
+function imagesMetamorphose(g, n, p) {
+  const depart = autreDessin(p, g).grille, paires = ordonnerTrajets(trajets(depart, g));
+  return imagesDessinees(n, g, (f, t) => { if (t < 0.1) f.set(depart); else dessinerTrajets(f, paires, avancement(t, 0.1, 0.9)); });
+}
+
+/* Baguette magique : une étoile traverse l'écran en ondulant, sème des étincelles, et le motif apparaît
+ * (ou, en sortie, disparaît) derrière elle. L'étoile et les étincelles inversent les LED : elles se
+ * voient aussi sur une partie allumée. */
+function imagesBaguette(g, n, efface) {
+  const h = aleatoire(GRAINE), retard = Array.from({ length: N * N }, () => 2 + 4 * h());
+  const x = t => entre(-3, 23, t), y = c => 8 - 4.5 * Math.cos(c / N * 1.5 * Math.PI);
+  const etincelles = Array.from({ length: 2 * n }, (_, i) => {
+    const k0 = Math.floor(i / 2), c0 = x(k0 / Math.max(1, n - 1)) - 1 - 2 * h();
+    return { k0, c0, r0: y(c0) + 4 * h() - 2, vie: 3 + Math.floor(5 * h()), chute: 0.2 + 0.5 * h() };
+  }).filter(e => e.c0 < N);
+  return imagesDessinees(n, efface ? vide() : g, (f, t, k) => {
+    const tete = x(t);
+    for (let i = 0; i < N * N; i++) if (g[i] && (tete - i % N > retard[i]) !== !!efface) f[i] = 1;
+    const brillantes = new Set(), briller = (r, c) => { r = Math.round(r); c = Math.round(c); if (r >= 0 && c >= 0 && r < N && c < N) brillantes.add(r * N + c); };
+    for (const e of etincelles) { const age = k - e.k0; if (age >= 0 && age < e.vie && (age + e.vie) % 3) briller(e.r0 + age * e.chute, e.c0); }
+    const r = Math.round(y(tete)), c = Math.round(tete), grande = k % 4 < 2;
+    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {   // l'étoile : une croix, puis une croix en biais
+      const a = Math.abs(dr), b = Math.abs(dc);
+      if (grande ? (a === 0 || b === 0) : (a === b && a < 2)) briller(r + dr, c + dc);
+    }
+    for (const i of brillantes) f[i] ^= 1;
+  });
+}
+/* Averse : il pleut sur tout l'écran. Les gouttes qui passent à côté du motif éclaboussent en bas ;
+ * les autres s'accrochent, dans le désordre, et forment le motif. Une goutte descend d'une ligne par image. */
+function imagesAverse(g, n, eclabousse = true) {
+  const h = aleatoire(GRAINE), ordre = ordreDissolution(g), L = ordre.length;
+  const prises = ordre.map((i, j) => { const r = i / N | 0; return { r, c: i % N, arrivee: Math.max(r + 1, Math.round(entre(6, 0.86 * n, j / Math.max(1, L)))) }; });
+  const libres = Array.from({ length: Math.round(0.55 * Math.max(10, n - 20)) }, () => ({ c: Math.floor(h() * N), depart: 1 + Math.floor(h() * Math.max(1, n - 21)) }));
+  return imagesDessinees(n, g, (f, t, k) => {
+    for (const d of libres) {
+      const r = k - d.depart;
+      if (r >= 0 && r < N) { poser(f, r, d.c); if (r) poser(f, r - 1, d.c); }
+      else if (eclabousse && (r === N || r === N + 1)) { const e = r - N; poser(f, N - 1 - e, d.c - 1 - e); poser(f, N - 1 - e, d.c + 1 + e); }
+    }
+    for (const p of prises) {
+      const r = k - (p.arrivee - p.r);
+      if (r >= p.r) poser(f, p.r, p.c); else if (r >= 0) { poser(f, r, p.c); if (r) poser(f, r - 1, p.c); }
+    }
+  });
+}
+/* En sortie, la pluie emporte le motif : l'averse du motif retourné haut-bas, jouée à l'envers, puis retournée. */
+const sortieAverse = (g, n) => imagesAverse(retournerHautBas(g), n, false).reverse().map(retournerHautBas);
+
+/* Remplissage : un filet coule dans le motif, qui se remplit comme un flacon ; la surface ondule et des
+ * bulles montent. En sortie, le motif se vide. */
+function imagesRemplissage(g, n, vider) {
+  const h = aleatoire(GRAINE), l = allumees(g), lignes = l.map(i => i / N | 0), centre = Math.round(centreMotif(g).c);
+  const haut = Math.min(N, ...lignes), bas = Math.max(0, ...lignes);
+  const bulles = Array.from({ length: 10 }, (_, i) => ({ c: Math.floor(h() * N), phase: i * 3.1 + h() * 3, vitesse: 0.35 + 0.3 * h() }));
+  return imagesDessinees(n, vider ? vide() : g, (f, t, k) => {
+    const u = avancement(t, vider ? 0.04 : 0.06, 0.94), niveau = entre(bas + 2, haut - 2, vider ? 1 - u : u);
+    const surface = c => niveau + 1.1 * Math.sin(c * 0.75 + k * 0.6);
+    for (const i of l) if ((i / N | 0) >= surface(i % N)) f[i] = 1;
+    for (const b of bulles) {                      // une bulle : une LED éteinte qui monte dans le liquide
+      const course = bas - haut + 8, r = bas + 2 - ((k * b.vitesse + b.phase * 2) % course);
+      if (r > surface(b.c) + 1.5) poser(f, r, b.c + (Math.floor(k / 3) % 2 ? 0.4 : -0.4), 0);
+    }
+    if (!vider && t < 0.86) for (let r = 0; r < surface(centre) && r < N; r++) if (r <= k * 1.5 && ((r - k) % 4 + 4) % 4) f[r * N + centre] = 1;
+  });
+}
+
+/* Électrocardiogramme : un tracé traverse l'écran, s'emballe au deuxième passage, et le motif apparaît
+ * au troisième. En sortie, le tracé remplace le motif, puis s'efface. Une ligne par colonne : */
+const BATTEMENT_LENT = [9, 9, 9, 8, 9, 9, 10, 3, 13, 9, 9, 8, 7, 8, 9, 9], BATTEMENT_RAPIDE = [9, 9, 10, 3, 13, 9, 8, 9, 9, 9, 10, 3, 13, 9, 8, 9];
+function colonneTrace(f, trace, c) {               // relie la colonne à la précédente par un trait vertical
+  if (c < 0 || c >= N) return;
+  const a = c ? trace[c - 1] : trace[c], b = trace[c], sens = Math.sign(b - a);
+  for (let r = a === b ? b : a + sens; ; r += sens) { poser(f, r, c); if (r === b) break; }
+}
+function imagesElectro(g, n, efface) {
+  const colonneMotif = (f, c) => { for (let r = 0; r < N; r++) f[r * N + c] = g[r * N + c]; };
+  const etapes = efface ? [[0.04, 0.46, 'motif', BATTEMENT_LENT], [0.46, 0.96, BATTEMENT_LENT, null]]
+    : [[0, 0.3, null, BATTEMENT_LENT], [0.3, 0.54, BATTEMENT_LENT, BATTEMENT_RAPIDE], [0.54, 0.86, BATTEMENT_RAPIDE, 'motif']];
+  return imagesDessinees(n, efface ? vide() : g, (f, t) => {
+    const [debut, fin, avant, apres] = etapes.find(e => t < e[1]) || etapes[etapes.length - 1];
+    const tete = t < debut ? -2 : Math.floor(entre(0, N + 3, avancement(t, debut, fin)));
+    const trace = Array.isArray(apres) ? apres : Array.isArray(avant) ? avant : BATTEMENT_LENT;
+    const montrer = (quoi, c) => { if (quoi === 'motif') colonneMotif(f, c); else if (quoi) colonneTrace(f, quoi, c); };
+    for (let c = 0; c < N; c++) {
+      if (c > tete + 1) montrer(avant, c);         // pas encore repassé ; une colonne éteinte devant la tête
+      else if (c <= tete - 3) montrer(apres, c);
+      else if (c <= tete) colonneTrace(f, trace, c);
+    }
+  });
+}
+
+/* ADN : une double hélice se déploie depuis le milieu et tourne, puis ses points glissent vers le motif. */
+function dessinerHelice(f, phase, demiHauteur) {
+  for (let r = 0; r < N; r++) {
+    if (Math.abs(r - CENTRE) > demiHauteur) continue;
+    const a = 5.5 * Math.sin(r * 2 * Math.PI / 15 + phase);
+    if (r % 3 === 1 && Math.abs(a) > 2) for (let c = Math.ceil(CENTRE - Math.abs(a)); c <= CENTRE + Math.abs(a); c += 2) poser(f, r, c);   // un barreau
+    for (const s of [-1, 1]) { poser(f, r, CENTRE + s * a); poser(f, r, CENTRE + s * (a - Math.sign(a) * (Math.abs(a) > 1 ? 1 : 0))); }
+  }
+}
+function imagesADN(g, n) {
+  const tour = t => t * 3.2 * Math.PI, fige = vide(); dessinerHelice(fige, tour(0.62), N);
+  const paires = ordonnerTrajets(trajets(fige, g));
+  return imagesDessinees(n, g, (f, t) => {
+    if (t < 0.62) dessinerHelice(f, tour(t), entre(-0.5, 9, avancement(t, 0, 0.18)));
+    else dessinerTrajets(f, paires, avancement(t, 0.62, 0.94));
+  });
+}
+
+/* Explosion (sortie) : le motif tremble, puis éclate ; les morceaux partent du centre et retombent. */
+function imagesExplosion(g, n) {
+  const h = aleatoire(GRAINE), m = centreMotif(g);
+  const morceaux = allumees(g).map(i => {
+    const r = i / N | 0, c = i % N, a = Math.atan2(r - m.r, c - m.c) + (h() - 0.5) * 0.9;
+    return { r, c, dr: Math.sin(a), dc: Math.cos(a), vitesse: 3 + 9 * h(), vie: 0.6 + 0.4 * h() };
+  });
+  return imagesDessinees(n, vide(), (f, t, k) => {
+    if (k === 0) { f.set(g); return; }
+    const u = avancement(t, 0.18, 1), secousse = u > 0 ? 0 : k % 2 ? 1 : -1;
+    for (const p of morceaux) if (u < p.vie) {
+      const d = p.vitesse * (1 - (1 - u) * (1 - u));
+      poser(f, p.r + p.dr * d + 6 * u * u, p.c + p.dc * d + secousse);
+    }
+  });
+}
+
+/* Scintillement : un reflet (une bande éteinte, en biais) traverse le motif toutes les 2 secondes environ,
+ * et de petites étoiles brillent autour. Commence et finit sur le motif. */
+const FORMES_ETOILE = [[[0, 0]], [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]], [[-1, 0], [1, 0], [0, -1], [0, 1], [-2, 0], [2, 0], [0, -2], [0, 2]], [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]], [[0, 0]]];
+function imagesScintillement(g, n) {
+  const h = aleatoire(GRAINE), libres = [], toutes = [];
+  for (let r = 1; r < N - 1; r++) for (let c = 1; c < N - 1; c++) {
+    const i = r * N + c; toutes.push(i);
+    if (![[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]].some(([a, b]) => g[(r + a) * N + c + b])) libres.push(i);
+  }
+  const places = libres.length >= 4 ? libres : toutes;
+  const etoiles = Array.from({ length: Math.ceil(n / 4) }, (_, i) => ({ k0: 1 + 4 * i, place: places[Math.floor(h() * places.length)] }));
+  const passages = Math.max(1, Math.round(n / 32));
+  return imagesDessinees(n, g, (f, t, k) => {
+    f.set(g); if (k === 0) return;
+    const p = entre(-4, 24, (t * passages) % 1);
+    for (let i = 0; i < N * N; i++) { const d = i % N + (N - 1 - (i / N | 0)) / 2 - p; if (d >= 0 && d < 2.5) f[i] = 0; }
+    for (const e of etoiles) { const forme = FORMES_ETOILE[k - e.k0]; if (forme) for (const [a, b] of forme) { const r = (e.place / N | 0) + a, c = e.place % N + b; if (r >= 0 && c >= 0 && r < N && c < N) f[r * N + c] = g[r * N + c] ^ 1; } }
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Effets 3D : cube, fil de fer, pièce, globe, hyperespace, horizon,   */
+/* volets, tunnel. Une LED n'a pas de nuances : le relief vient de la  */
+/* perspective et du mouvement. Repère : x vers la droite, y vers le   */
+/* bas, z vers le fond ; l'écran est le plan z = 0, et l'œil est à     */
+/* OEIL colonnes devant. Un point (x, y, z) se voit donc à             */
+/* (x, y) × OEIL / (OEIL + z) : plus il est loin, plus il est petit.   */
+/* ------------------------------------------------------------------ */
+const OEIL = 24;
+const recul = echelle => OEIL / echelle - OEIL;                // la distance z où un dessin paraît réduit à cette échelle
+const motifEn = (g, r, c) => (r >= 0 && c >= 0 && r < N && c < N ? g[Math.floor(r) * N + Math.floor(c)] : 0);
+/* Le motif posé sur un plan incliné. Pour chaque LED, on suit le rayon qui part de l'œil et traverse
+ * cette LED, et on lit le point du motif qu'il touche. On en suit neuf par LED, et elle s'allume si trois
+ * au moins touchent une LED allumée : un trait fin ne se perd donc pas quand le plan est loin ou de biais.
+ * tourner : angle autour de l'axe vertical ; basculer : autour de l'axe horizontal ; z : distance ;
+ * haut : décalage vers le bas (négatif : le haut). Sans angle ni distance, on retrouve exactement le motif. */
+const RAYONS = [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => [i / 3, j / 3]));
+function projeterPlan(f, g, { tourner = 0, basculer = 0, z = 0, haut = 0 }) {
+  const ct = Math.cos(tourner), st = Math.sin(tourner), cb = Math.cos(basculer), sb = Math.sin(basculer);
+  const colonnes = [ct, 0, st], lignes = [sb * st, cb, -sb * ct], normale = [-st * cb, sb, ct * cb];
+  const touche = (x, y) => {                                   // ce que voit le rayon qui passe par le point (x, y) de l'écran
+    const pente = x * normale[0] + y * normale[1] + OEIL * normale[2];
+    if (Math.abs(pente) < 1e-6) return 0;                      // il longe le plan, vu par la tranche
+    const s = (haut * normale[1] + (z + OEIL) * normale[2]) / pente;
+    if (s <= 0) return 0;
+    const p = [x * s, y * s - haut, OEIL * s - OEIL - z], sur = axe => p[0] * axe[0] + p[1] * axe[1] + p[2] * axe[2] + N / 2;
+    return motifEn(g, sur(lignes), sur(colonnes));
+  };
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++)
+    if (RAYONS.filter(([i, j]) => touche(c - CENTRE + j, r - CENTRE + i)).length >= 3) f[r * N + c] = 1;
+}
+function relier(f, r0, c0, r1, c1) {                           // un trait entre deux points
+  const n = Math.max(1, Math.ceil(1.5 * Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0))));
+  for (let i = 0; i <= n; i++) poser(f, entre(r0, r1, i / n), entre(c0, c1, i / n));
+}
+/* Le motif apparaît dans un disque qui grandit ; un anneau éteint le détache de ce qui l'entoure. */
+function ouvrirSur(f, g, rayon) {
+  for (let i = 0; i < N * N; i++) {
+    const d = Math.hypot((i / N | 0) - CENTRE, i % N - CENTRE);
+    if (d < rayon) f[i] = g[i]; else if (d < rayon + 1.4) f[i] = 0;
+  }
+}
+
+/* Cube : le motif et un autre dessin alternent sur les faces d'un cube qui tourne de trois quarts de
+ * tour. Le cube recule pendant qu'il pivote, pour tenir dans l'écran, et ses arêtes restent éteintes.
+ * L'axe étant vertical, une colonne de LED ne voit qu'une face : on cherche laquelle, puis on lit ses lignes. */
+function imagesCube(g, n, p) {
+  const autre = autreDessin(p, g).grille, faces = [g, autre, g, autre], R = N / 2;
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) { f.set(autre); return; }
+    const angle = -1.5 * Math.PI * (1 - adoucir(t)), biais = Math.abs(Math.sin(2 * angle)), z = R + 5 * biais;   // z : le centre du cube
+    for (let c = 0; c < N; c++) {
+      const x = c - CENTRE; let vue = null;
+      faces.forEach((face, i) => {
+        const a = angle + i * Math.PI / 2, pente = x * Math.sin(a) - OEIL * Math.cos(a);
+        if (pente >= -1e-6) return;                            // cette face nous tourne le dos
+        const s = (R - (z + OEIL) * Math.cos(a)) / pente, u = x * s * Math.cos(a) + (OEIL * s - OEIL - z) * Math.sin(a) + R;
+        if (s > 0 && u >= 0 && u < N && (!vue || s < vue.s)) vue = { face, s, u };
+      });
+      if (!vue || (biais > 0.12 && (vue.u < 0.8 || vue.u > N - 0.8))) continue;
+      for (let r = 0; r < N; r++) if (motifEn(vue.face, (r - CENTRE) * vue.s + R, vue.u)) f[r * N + c] = 1;
+    }
+  });
+}
+
+/* Fil de fer : les arêtes d'un cube qui tourne, vu d'un peu au-dessus. On ne dessine pas les trois
+ * arêtes du sommet le plus éloigné, cachées derrière le cube. Il grossit, éclate, et le motif apparaît. */
+const SOMMETS_CUBE = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1]);
+function imagesFilDeFer(g, n) {
+  const vue = 0.42;
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const u = avancement(t, 0.7, 1), taille = 5 * Math.min(1, 0.15 + t / 0.12) + 11 * u, a = 0.6 + 7 * t;
+    const points = SOMMETS_CUBE.map(([x, y, z]) => {
+      const x1 = x * Math.cos(a) + z * Math.sin(a), z1 = z * Math.cos(a) - x * Math.sin(a);
+      return { r: CENTRE + taille * (y * Math.cos(vue) - z1 * Math.sin(vue)), c: CENTRE + taille * x1, z: y * Math.sin(vue) + z1 * Math.cos(vue) };
+    });
+    const cache = points.reduce((m, q, i) => (q.z > points[m].z ? i : m), 0);
+    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) {  // deux sommets voisins ne diffèrent que par un bit
+      const j = i ^ bit;
+      if (i < j && i !== cache && j !== cache) relier(f, points[i].r, points[i].c, points[j].r, points[j].c);
+    }
+    if (u > 0) ouvrirSur(f, g, 12 * u);
+  });
+}
+
+/* Pièce : le motif arrive de loin en tournant trois fois sur lui-même, de plus en plus lentement, et se pose. */
+const imagesPiece = (g, n) => imagesDessinees(n, g, (f, t, k) => {
+  if (k === 0) return;
+  const e = 1 - (1 - t) ** 2;
+  projeterPlan(f, g, { tourner: 6 * Math.PI * (1 - e), z: recul(entre(0.2, 1, Math.min(1, 1.25 * e))), haut: -4 * Math.sin(Math.PI * t) * (1 - t) });
+});
+
+/* Horizon : le motif est couché au loin ; il s'approche en se redressant. */
+const imagesHorizon = (g, n) => imagesDessinees(n, g, (f, t, k) => {
+  if (k === 0) return;
+  const e = adoucir(entre(0.12, 1, t));
+  projeterPlan(f, g, { basculer: -1.25 * (1 - e), z: recul(entre(0.3, 1, e)), haut: -6 * (1 - e) });
+});
+
+/* Globe : une planète en fil de fer (un contour, l'équateur, deux méridiens qui tournent) s'ouvre sur le motif. */
+function imagesGlobe(g, n) {
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const u = adoucir(avancement(t, 0.68, 1)), R = CENTRE * Math.min(1, t / 0.12);
+    for (let i = 0; i < 120; i++) { const a = i * Math.PI / 60; poser(f, CENTRE + R * Math.sin(a), CENTRE + R * Math.cos(a)); }
+    relier(f, CENTRE, CENTRE - R, CENTRE, CENTRE + R);
+    for (const depart of [0, Math.PI / 2]) {
+      const x = Math.sin(9 * t + depart);                      // le méridien, vu de face, est une demi-ellipse
+      for (let i = 0; i <= 40; i++) { const a = Math.PI * (i / 40 - 0.5); poser(f, CENTRE + R * Math.sin(a), CENTRE + R * Math.cos(a) * x); }
+    }
+    if (u > 0) ouvrirSur(f, g, 12 * u);
+  });
+}
+
+/* Hyperespace : des étoiles foncent vers nous, de plus en plus vite et de plus en plus étirées, puis le
+ * motif surgit du fond. */
+function imagesHyperespace(g, n) {
+  const h = aleatoire(GRAINE), etoiles = Array.from({ length: 46 }, () => ({ a: h() * 2 * Math.PI, ecart: 1.2 + 5 * h(), z: h() }));
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const avance = 0.8 * t + 3.2 * t * t, u = avancement(t, 0.62, 1), echelle = entre(0.12, 1, u);
+    if (u < 0.75) for (const e of etoiles) {
+      const z = 1 - (e.z + avance) % 1;                        // 1 : au fond, 0 : sur nous
+      if (z < 0.06) continue;
+      const d = e.ecart / z, file = 1 + 0.12 * Math.min(3, 0.3 + 3 * t * (1 - z));
+      relier(f, CENTRE + d * Math.sin(e.a), CENTRE + d * Math.cos(e.a), CENTRE + d * file * Math.sin(e.a), CENTRE + d * file * Math.cos(e.a));
+    }
+    if (u > 0) { ouvrirSur(f, vide(), 11 * echelle); projeterPlan(f, g, { z: recul(echelle) }); }
+  });
+}
+
+/* Tunnel : des cadres carrés foncent vers nous en serpentant ; le motif est au bout. */
+function imagesTunnel(g, n) {
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const u = avancement(t, 0.62, 1);
+    for (let i = 0; i < 4; i++) {
+      const z = ((i - 5 * t) % 4 + 4) % 4 * 0.75 + 0.8, d = 6 / z;  // d : demi-côté du cadre vu à cette distance
+      if (d > 8.2 || d < 2.4 || d < 9.5 * u) continue;         // déjà passé, trop petit, ou caché par le motif
+      const ecart = 0.7 * (z - 0.3) * (1 - u), r = CENTRE + ecart * Math.cos(6 * t), c = CENTRE + ecart * Math.sin(8 * t);
+      relier(f, r - d, c - d, r - d, c + d); relier(f, r + d, c - d, r + d, c + d);
+      relier(f, r - d, c - d, r + d, c - d); relier(f, r - d, c + d, r + d, c + d);
+    }
+    if (u > 0) projeterPlan(f, g, { z: recul(Math.max(0.05, u)) });
+  });
+}
+
+/* Volets : le motif est coupé en quatre lames verticales, qui font un tour complet l'une après l'autre. */
+function imagesVolets(g, n) {
+  return imagesDessinees(n, g, (f, t) => {
+    for (let lame = 0; lame < 4; lame++) {
+      const u = avancement(t, 0.125 * lame, 0.125 * lame + 0.62);
+      if (u <= 0) continue;
+      const x = Math.cos(2 * Math.PI * (1 - adoucir(u)));      // largeur apparente ; négative quand on voit le dos
+      for (let c = 0; c < 4; c++) {
+        const source = Math.abs(x) < 0.1 ? -1 : Math.round((c - 1.5) / x + 1.5);
+        if (source >= 0 && source < 4) for (let r = 0; r < N; r++) f[r * N + 4 * lame + c] = g[r * N + 4 * lame + source];
+      }
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Petites histoires : gélule gloutonne, briques, gélule qui s'ouvre,  */
+/* comprimé effervescent, goutte, radar. Mêmes règles que les autres   */
+/* effets dessinés : première image éteinte, dernière image exactement */
+/* égale au motif, tirages à graine fixe.                              */
+/* ------------------------------------------------------------------ */
+/* Vrai si le point (y, x), mesuré depuis le centre, est dans une gélule couchée : un rectangle aux bouts ronds. */
+const dansGelule = (y, x, demiHauteur, demiLongueur) => Math.hypot(y, Math.max(0, Math.abs(x) - (demiLongueur - demiHauteur))) <= demiHauteur;
+
+/* Gélule gloutonne : elle traverse l'écran en mangeant des microbes ; devenue énorme, elle repasse dans
+ * l'autre sens, et le motif apparaît derrière elle. */
+const MICROBES = [[[-1, -1], [-1, 1], [0, 0], [1, -1], [1, 1]], [[-1, 0], [0, -1], [0, 0], [0, 1], [1, 0]]];   // il gigote : ×, puis +
+const OUVERTURES = [0.1, 0.5, 0.95, 0.5];                        // la bouche : fermée, à demi, ouverte, à demi
+function dessinerGloutonne(f, centre, demiHauteur, demiLongueur, sens, ouverture) {
+  const milieu = CENTRE, oeilR = Math.round(milieu - 0.55 * demiHauteur), oeilC = Math.round(centre + sens * 0.25 * demiLongueur);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const y = r - milieu, x = (c - centre) * sens;              // x : vers l'avant
+    if (!dansGelule(y, x, demiHauteur, demiLongueur)) continue;
+    const bouche = x > 0 && Math.abs(y) < x * ouverture, couture = Math.abs(x + 0.35 * demiLongueur) < 0.5;
+    f[r * N + c] = bouche || couture ? 0 : 1;
+  }
+  if (oeilC >= 0 && oeilC < N) f[oeilR * N + oeilC] = 0;
+}
+function imagesGloutonne(g, n) {
+  const places = [3, 8, 13];
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const ouverture = OUVERTURES[Math.floor(k / 2) % 4];
+    if (t < 0.46) {                                // 1er passage, vers la droite : elle mange
+      const centre = entre(-7, 21, t / 0.46);
+      for (const c of places) if (c > centre + 2) for (const [a, b] of MICROBES[Math.floor(k / 4) % 2]) poser(f, 7 + a, c + b);
+      dessinerGloutonne(f, centre, 4.6, 5.8, 1, ouverture);
+      return;
+    }
+    const centre = entre(21, -11, avancement(t, 0.46, 1));   // 2e passage, vers la gauche : énorme
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (c > centre + 9) f[r * N + c] = g[r * N + c];
+    dessinerGloutonne(f, centre, 7.6, 8.4, -1, ouverture);
+  });
+}
+/* En sortie, la gélule géante mange le motif : il n'en reste que ce qui est devant elle. */
+const sortieGloutonne = (g, n) => imagesDessinees(n, vide(), (f, t, k) => {
+  if (k === 0) { f.set(g); return; }
+  const centre = entre(-9, 25, t);
+  dessinerGloutonne(f, centre, 7.6, 8.4, 1, OUVERTURES[Math.floor(k / 2) % 4]);
+  for (let i = 0; i < N * N; i++) if (g[i] && i % N > centre + 6) f[i] = 1;
+});
+
+/* Briques : le motif est découpé en pièces de 4 LED au plus. Chacune tombe en tournant et se pose ; le
+ * motif monte de bas en haut. Une pièce ne prend que les LED les plus basses encore libres de leurs
+ * colonnes : elle ne traverse donc jamais une pièce déjà posée. */
+function piecesDe(g) {
+  const colonnes = Array.from({ length: N }, (_, c) => { const l = []; for (let r = 0; r < N; r++) if (g[r * N + c]) l.push(r); return l; });
+  const bas = c => (c >= 0 && c < N && colonnes[c].length ? colonnes[c][colonnes[c].length - 1] : -1);   // la LED la plus basse encore libre
+  const h = aleatoire(GRAINE), pieces = [];
+  let avant = 0;
+  for (;;) {
+    const r0 = Math.max(...colonnes.map((_, c) => bas(c)));
+    if (r0 < 0) return pieces;
+    const libres = colonnes.map((_, c) => c).filter(c => bas(c) === r0);
+    let c = libres.reduce((m, x) => (Math.abs(x - avant) > Math.abs(m - avant) ? x : m));   // loin de la pièce précédente
+    avant = c;
+    const piece = [];
+    while (piece.length < 4) {
+      piece.push([colonnes[c].pop(), c]);
+      const voisines = [...new Set(piece.map(p => p[1]).flatMap(x => [x - 1, x, x + 1]))].filter(x => bas(x) >= 0 && piece.some(([r, y]) => Math.abs(r - bas(x)) + Math.abs(y - x) === 1));
+      if (!voisines.length) break;
+      c = voisines[Math.floor(h() * voisines.length)];
+    }
+    pieces.push(piece);
+  }
+}
+function imagesBriques(g, n) {
+  const pieces = piecesDe(g), chute = Math.min(10, 0.3 * n), L = Math.max(1, pieces.length - 1);
+  return imagesDessinees(n, g, (f, t, k) => pieces.forEach((piece, j) => {
+    const bas = Math.max(...piece.map(p => p[0])), pose = entre(chute + 1, 0.95 * n, j / L);   // l'image où elle se pose
+    const age = k - pose + (bas + 1) * chute / N;
+    if (age < 0) return;
+    const descente = Math.floor(age * N / chute);   // lignes déjà descendues
+    if (descente >= bas + 1) { for (const [r, c] of piece) f[r * N + c] = 1; return; }
+    const [rm, cm] = piece[0], tournee = bas > 5 && descente < bas - 3;   // elle tourne d'un quart avant de se poser
+    for (const [r, c] of piece) poser(f, (tournee ? rm + (c - cm) : r) - bas - 1 + descente, tournee ? cm - (r - rm) : c);
+  }));
+}
+/* En sortie, les pièces du bas tombent les premières (même astuce que l'averse). */
+const sortieBriques = (g, n) => imagesBriques(retournerHautBas(g), n).reverse().map(retournerHautBas);
+
+/* Gélule qui s'ouvre : une moitié pleine, une moitié vide ; elles s'écartent, et les billes qui en
+ * jaillissent vont former le motif. */
+function imagesGelule(g, n) {
+  const h = aleatoire(GRAINE);
+  const billes = allumees(g).map(i => ({ r: i / N | 0, c: i % N, r0: CENTRE + 3 * (h() - 0.5), c0: CENTRE + 3 * (h() - 0.5), depart: 0.4 + 0.3 * h(), elan: 2 + 4 * h() }));
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const chute = avancement(t, 0, 0.16), secousse = t > 0.2 && t < 0.34 ? (k % 2 ? 0.5 : -0.5) : 0, ecart = 11 * adoucir(avancement(t, 0.34, 0.66));
+    const r0 = entre(-4, CENTRE, 0.4 * chute + 0.6 * chute * chute);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const y = r - r0;
+      for (const cote of [-1, 1]) {
+        const x = c - CENTRE - secousse - cote * ecart;
+        if (x * cote < 0.4 || !dansGelule(y, x, 3.6, 7.1)) continue;
+        if (cote < 0 || !dansGelule(y, x, 2.6, 6.1)) f[r * N + c] = 1;   // à gauche : pleine ; à droite : son contour
+      }
+    }
+    for (const b of billes) {
+      const v = avancement(t, b.depart, b.depart + 0.24);
+      if (v > 0) poser(f, entre(b.r0, b.r, adoucir(v)) - b.elan * 4 * v * (1 - v) * 0.6, entre(b.c0, b.c, adoucir(v)));
+    }
+  });
+}
+
+/* Comprimé effervescent : il tombe dans un verre d'eau et se dissout ; on plonge dans le verre, et le
+ * motif remonte avec les bulles. */
+function imagesComprime(g, n) {
+  const h = aleatoire(GRAINE);
+  const bulles = Array.from({ length: 26 }, () => ({ c: 4 + 8 * h(), depart: 0.28 + 0.5 * h(), vitesse: 0.16 + 0.1 * h(), phase: 6 * h() }));
+  const remontees = allumees(g).map(i => ({ r: i / N | 0, c: i % N, depart: 0.5 + 0.2 * h() + 0.1 * (i / N | 0) / N, phase: 6 * h() }));
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const plongee = adoucir(avancement(t, 0.5, 0.66)), gauche = 2 - 3.6 * plongee, droite = 13 + 3.6 * plongee, fond = 15 + 2 * plongee;
+    const surface = 5 - 7 * plongee;
+    relier(f, 2 - 4 * plongee, gauche, fond, gauche); relier(f, 2 - 4 * plongee, droite, fond, droite); relier(f, fond, gauche, fond, droite);
+    const choc = t > 0.15 && t < 0.3 ? 1.6 : 0.7;             // l'eau s'agite quand le comprimé entre
+    for (let c = Math.ceil(gauche) + 1; c < droite; c++) poser(f, surface + choc * Math.sin(c * 0.9 + k * 0.7) * 0.8, c);
+    const u = avancement(t, 0.03, 0.16), r0 = t < 0.16 ? entre(-2, 6, u * u) : entre(6, 13, avancement(t, 0.16, 0.28)), demi = 2.5 * (1 - avancement(t, 0.34, 0.6));
+    if (demi > 0.3) for (let r = -1; r <= 1; r++) for (let c = -3; c <= 3; c++) if (Math.abs(c) <= demi && (Math.abs(r) < 1 || demi > 1.4)) poser(f, r0 + r, CENTRE + c);
+    for (const b of bulles) {
+      const v = (t - b.depart) / b.vitesse;
+      if (v > 0 && v < 1) { const r = entre(13, surface + 1, v), c = b.c + 0.8 * Math.sin(b.phase + 9 * v); poser(f, r, c); if (v < 0.5) poser(f, r, c + 1); }
+    }
+    for (const p of remontees) {
+      const v = avancement(t, p.depart, p.depart + 0.16);
+      if (v > 0) poser(f, entre(N, p.r, v), p.c + 1.3 * (1 - v) * Math.sin(p.phase + 8 * v));
+    }
+  });
+}
+
+/* Goutte : une première goutte fait des ronds dans l'eau ; ceux de la deuxième découvrent le motif. Les
+ * ronds inversent les LED : ils se voient aussi en traversant le motif. */
+function imagesGoutte(g, n) {
+  const CHOCS = [0.2, 0.52];
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const decouvert = 14 * avancement(t, CHOCS[1], 0.9) - 1.5;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const d = Math.hypot(r - CENTRE, c - CENTRE);
+      if (d < decouvert) f[r * N + c] = g[r * N + c];
+      CHOCS.forEach((choc, j) => { for (let q = 0; q < 2; q++) {
+        const rayon = 14 * (t - choc) / 0.37 - 4.5 * q;
+        if (rayon > 0.4 && Math.abs(d - rayon) < 0.6 && (j || rayon < 12)) f[r * N + c] ^= 1;
+      } });
+    }
+    for (const choc of CHOCS) {
+      const u = avancement(t, choc - 0.2, choc);
+      if (u <= 0 || u >= 1) continue;
+      const pointe = entre(-1, CENTRE + 4, 0.4 * u + 0.6 * u * u);   // le bas de la goutte
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        const y = pointe - r, largeur = y < 0 ? -1 : y < 4 ? [1.6, 2.6, 2.6, 1.6][Math.floor(y)] : y < 7 ? 0.6 : -1;
+        if (Math.abs(c - CENTRE) <= largeur) f[r * N + c] = 1;
+      }
+    }
+  });
+}
+
+/* Radar : le rayon fait un premier tour et repère trois échos ; au deuxième, il découvre le motif. */
+function imagesRadar(g, n) {
+  const TOUR = 2 * Math.PI, echos = [[4, 11], [11, 10], [9, 4]];
+  const angle = (r, c) => (Math.atan2(c - CENTRE, CENTRE - r) + TOUR) % TOUR;   // 0 en haut, dans le sens horaire
+  return imagesDessinees(n, g, (f, t, k) => {
+    if (k === 0) return;
+    const tete = 2 * TOUR * t, deuxieme = tete - TOUR;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const i = r * N + c, a = angle(r, c), d = Math.hypot(r - CENTRE, c - CENTRE), retard = ((tete - a) % TOUR + TOUR) % TOUR;
+      if (deuxieme > a) { f[i] = g[i]; if (retard < 0.45 && d * retard < 2.2) f[i] = 0; }   // découvert ; un trait éteint suit le rayon
+      else if (Math.abs(d - 7.5) < 0.5) f[i] = 1;
+      else if (d < 7 && tete > a && retard < 0.9 && (r + c) % 2) f[i] = 1;   // la traînée, une LED sur deux
+    }
+    for (const [r, c] of echos) { const a = angle(r, c); if (tete > a && deuxieme < a && (tete - a < 1 || k % 6 < 4)) for (const [y, x] of [[0, 0], [0, 1], [1, 0], [1, 1]]) poser(f, r + y, c + x); }
+    relier(f, CENTRE, CENTRE, CENTRE - 7.4 * Math.cos(tete), CENTRE + 7.4 * Math.sin(tete));
+  });
+}
+
 /* Catalogue des effets d'un motif. nom : nom complet ; court : nom affiché sur les cartes.
  * minimum : nombre d'images en dessous duquel l'effet n'est plus lisible ; defaut : durée
  * proposée (en images de 64 ms). entree : utilisable en entrée de scène (false : non).
  * sortie : 'inverse' (joué à l'envers en sortie), 'tel' (joué tel quel), 'propre' (une sortie
  * à lui, décrite par « sens » : le défilement sort à gauche, la pluie tombe vers le bas), false
  * (pas de sens en sortie), ou une fonction des paramètres. aide : explication en bulle d'aide.
- * choix : valeurs permises des réglages (la première valeur invalide est remplacée par le défaut). */
+ * autreDessin : l'effet relie le motif à un autre dessin, réglable (paramètre « verso »).
+ * choix : valeurs permises des réglages (la première valeur invalide est remplacée par le défaut).
+ * Les cartes des galeries sont rangées par famille (FAMILLES_EFFETS, plus bas). */
 /* Les deux modes de la carte « Retournement », en une phrase (bulle d'aide des galeries). */
 const AIDE_RETOURNEMENT = 'Sur lui-même, le motif se retourne comme une carte et revient (rien ne se voit sur un motif symétrique comme la croix) ; '
   + 'vers un autre visuel, la carte se retourne et montre au dos le visuel choisi';
@@ -1301,9 +1911,46 @@ const EFFETS = {
     parametres: { sens: 'horizontal', verso: null, defiler: false, vitesse: 'normale' }, choix: { sens: ['horizontal', 'vertical'], vitesse: ['lente', 'normale', 'rapide'] },
     normaliser: p => { p.verso = normaliserVerso(p.verso); p.defiler = !!p.defiler && !!(p.verso && p.verso.texte); },
     entree: false, sortie: 'propre', sens: 'vers un autre visuel' },
+  feuArtifice: { nom: 'Feu d\'artifice', court: 'Feu d\'artifice', aide: 'Une fusée monte, éclate, et les étincelles retombent en formant le motif', minimum: 32, defaut: 64, sortie: false },
+  tourbillon: { nom: 'Tourbillon', court: 'Tourbillon', aide: 'Les LED arrivent des bords en tournant et s\'assemblent', minimum: 24, defaut: 64, sortie: 'inverse' },
+  metamorphose: { nom: 'Métamorphose', court: 'Métamorphose', aide: 'Les points d\'un dessin glissent un à un pour en former un autre', minimum: 16, defaut: 48,
+    parametres: { verso: null }, normaliser: p => { p.verso = normaliserVerso(p.verso); }, autreDessin: true, sortie: 'inverse' },
+  baguette: { nom: 'Baguette magique', court: 'Baguette magique', aide: 'Une étoile traverse l\'écran en semant des étincelles, et le motif apparaît derrière elle', minimum: 32, defaut: 64, sortie: 'propre', sens: 'l\'étoile l\'efface' },
+  averse: { nom: 'Averse', court: 'Averse', aide: 'Il pleut sur tout l\'écran ; les gouttes qui touchent le motif s\'y accrochent', minimum: 32, defaut: 64, sortie: 'propre', sens: 'la pluie l\'emporte' },
+  explosion: { nom: 'Explosion', court: 'Explosion', aide: 'Le motif tremble puis éclate en morceaux', minimum: 12, defaut: 32, entree: false, sortie: 'tel' },
+  scintillement: { nom: 'Scintillement', court: 'Scintillement', aide: 'Un reflet traverse le motif et de petites étoiles brillent autour', minimum: 16, defaut: 48, sortie: 'tel' },
+  remplissage: { nom: 'Remplissage', court: 'Remplissage', aide: 'Le motif se remplit comme un flacon, avec des vagues et des bulles', minimum: 24, defaut: 64, sortie: 'propre', sens: 'se vide' },
+  electro: { nom: 'Électrocardiogramme', court: 'Tracé du cœur', aide: 'Un tracé de cœur traverse l\'écran, s\'emballe, puis laisse place au motif', minimum: 32, defaut: 64, sortie: 'propre', sens: 'le tracé l\'efface' },
+  adn: { nom: 'ADN', court: 'ADN', aide: 'Une double hélice tourne, puis ses points forment le motif', minimum: 40, defaut: 80, sortie: 'inverse' },
+  cube: { nom: 'Cube', court: 'Cube', aide: 'Le motif et un autre dessin sont peints sur les faces d\'un cube qui tourne', minimum: 24, defaut: 64,
+    parametres: { verso: null }, normaliser: p => { p.verso = normaliserVerso(p.verso); }, autreDessin: true, sortie: 'inverse' },
+  filDeFer: { nom: 'Cube en fil de fer', court: 'Fil de fer', aide: 'Les arêtes d\'un cube tournent, puis le cube éclate sur le motif', minimum: 24, defaut: 64, sortie: 'inverse' },
+  piece: { nom: 'Pièce lancée', court: 'Pièce', aide: 'Le motif arrive de loin en tournoyant comme une pièce, puis se pose', minimum: 24, defaut: 64, sortie: 'inverse' },
+  globe: { nom: 'Globe', court: 'Globe', aide: 'Une planète tourne, puis s\'ouvre sur le motif', minimum: 24, defaut: 64, sortie: 'inverse' },
+  hyperespace: { nom: 'Hyperespace', court: 'Hyperespace', aide: 'On file entre les étoiles, et le motif surgit du fond', minimum: 24, defaut: 64, sortie: 'inverse' },
+  horizon: { nom: 'Horizon', court: 'Horizon', aide: 'Le motif est couché au loin, puis se redresse en s\'approchant', minimum: 12, defaut: 48, sortie: 'inverse' },
+  volets: { nom: 'Volets', court: 'Volets', aide: 'Quatre lames pivotent l\'une après l\'autre', minimum: 16, defaut: 48, sortie: 'inverse' },
+  tunnel: { nom: 'Tunnel', court: 'Tunnel', aide: 'Des cadres foncent vers nous, et le motif est au bout', minimum: 24, defaut: 64, sortie: 'inverse' },
+  gloutonne: { nom: 'Gélule gloutonne', court: 'Gélule gloutonne', aide: 'Une gélule mange des microbes, grossit, et le motif apparaît derrière elle', minimum: 40, defaut: 72, sortie: 'propre', sens: 'elle le mange' },
+  briques: { nom: 'Briques', court: 'Briques', aide: 'Des pièces tombent, tournent et s\'empilent jusqu\'à former le motif', minimum: 32, defaut: 80, sortie: 'propre', sens: 'les pièces tombent' },
+  gelule: { nom: 'Gélule qui s\'ouvre', court: 'Gélule', aide: 'Une gélule s\'ouvre, et ses billes vont former le motif', minimum: 32, defaut: 64, sortie: 'inverse' },
+  comprime: { nom: 'Comprimé effervescent', court: 'Comprimé', aide: 'Un comprimé tombe dans un verre d\'eau, et le motif remonte avec les bulles', minimum: 40, defaut: 80, sortie: 'inverse' },
+  goutte: { nom: 'Goutte', court: 'Goutte', aide: 'Deux gouttes tombent, et leurs ronds dans l\'eau découvrent le motif', minimum: 32, defaut: 64, sortie: 'inverse' },
+  radar: { nom: 'Radar', court: 'Radar', aide: 'Un rayon fait le tour de l\'écran, repère trois échos, puis découvre le motif', minimum: 32, defaut: 64, sortie: 'inverse' },
 };
+/* Les familles, dans l'ordre des galeries. « retourner » partage la carte de « retournement ». */
+const FAMILLES_EFFETS = {
+  Magie: ['feuArtifice', 'tourbillon', 'metamorphose', 'baguette', 'averse', 'explosion', 'scintillement', 'radar', 'dissolution'],
+  '3D': ['cube', 'filDeFer', 'piece', 'globe', 'hyperespace', 'horizon', 'volets', 'tunnel'],
+  Jeux: ['gloutonne', 'briques'],
+  'Santé': ['gelule', 'comprime', 'goutte', 'remplissage', 'electro', 'adn', 'battement'],
+  Mouvement: ['defilement', 'rotation', 'retournement', 'retourner', 'quarts', 'pluie', 'saut', 'rassemblement', 'zoom'],
+  Simples: ['fixe', 'apparition', 'disparition', 'clignotement', 'construction', 'trace', 'contour', 'balayage', 'eclosion', 'rideau', 'spirale', 'negatif'],
+};
+/* Les effets possibles dans un rôle, par famille : [[nom de la famille, [effets]], …]. */
+const effetsParFamille = role => { const ok = effetsPourRole(role); return Object.entries(FAMILLES_EFFETS).map(([nom, l]) => [nom, l.filter(k => ok.includes(k))]).filter(([, l]) => l.length); };
 /* Effets qui se répètent : sous un calque, ils sont bouclés par défaut (les autres sont ramenés). */
-const EFFETS_REPETES = ['fixe', 'clignotement', 'battement', 'rotation', 'retournement', 'defilement', 'quarts', 'negatif'];
+const EFFETS_REPETES = ['fixe', 'clignotement', 'battement', 'rotation', 'retournement', 'defilement', 'quarts', 'negatif', 'scintillement'];
 const effetsPourRole = role => Object.keys(EFFETS).filter(k => (role === 'sortie' ? EFFETS[k].sortie : EFFETS[k].entree !== false));
 function parametresEffet(effet, parametres) {
   const def = EFFETS[effet];
@@ -1325,6 +1972,18 @@ function defautEffet(effet, parametres) {
   if (!def) throw new Error(`Effet inconnu : ${effet}`);
   return typeof def.defaut === 'function' ? def.defaut(parametresEffet(effet, parametres)) : def.defaut;
 }
+/* Les effets dessinés image par image qui n'ont pas de réglage, et les sorties « propres » (une façon de partir bien à elles). */
+const EFFETS_DESSINES = {
+  feuArtifice: imagesFeuArtifice, tourbillon: imagesTourbillon, baguette: (g, n) => imagesBaguette(g, n, false), averse: (g, n) => imagesAverse(g, n),
+  explosion: imagesExplosion, scintillement: imagesScintillement, remplissage: (g, n) => imagesRemplissage(g, n, false), electro: (g, n) => imagesElectro(g, n, false), adn: imagesADN,
+  filDeFer: imagesFilDeFer, piece: imagesPiece, globe: imagesGlobe, hyperespace: imagesHyperespace, horizon: imagesHorizon, volets: imagesVolets, tunnel: imagesTunnel,
+  gloutonne: imagesGloutonne, briques: imagesBriques, gelule: imagesGelule, comprime: imagesComprime, goutte: imagesGoutte, radar: imagesRadar,
+};
+const SORTIES_PROPRES = {
+  defilement: (g, n) => sortieDefilement(g, n), pluie: (g, n) => sortiePluie(g, n), retourner: imagesRetournerVers, averse: sortieAverse,
+  baguette: (g, n) => [copie(g), ...imagesBaguette(g, n, true).slice(1)], remplissage: (g, n) => [copie(g), ...imagesRemplissage(g, n, true).slice(1)], electro: (g, n) => imagesElectro(g, n, true),
+  gloutonne: sortieGloutonne, briques: sortieBriques,
+};
 /* Les n images d'un effet appliqué au motif g. */
 function imagesEffet(g, effet, n, parametres) {
   const p = parametresEffet(effet, parametres);
@@ -1342,6 +2001,9 @@ function imagesEffet(g, effet, n, parametres) {
   if (effet === 'rassemblement') return reechantillonner(etapesRassemblement(g), n);
   if (effet === 'defilement' && p.mode === 'boucle') return imagesDefilementBoucle(g, n);
   if (effet === 'retourner') return imagesRetournerVers(g, n, p);
+  if (effet === 'metamorphose') return imagesMetamorphose(g, n, p);
+  if (effet === 'cube') return imagesCube(g, n, p);
+  if (EFFETS_DESSINES[effet]) return EFFETS_DESSINES[effet](g, n);
   return reechantillonner(etapesEffet(g, effet), n);
 }
 /* Les n images d'un effet de SORTIE : à l'envers pour les effets d'apparition, tel quel sinon. */
@@ -1353,7 +2015,7 @@ function modeSortie(effet, parametres) {
 function imagesSortie(g, effet, n, parametres) {
   const mode = modeSortie(effet, parametres);
   if (!mode) throw new Error(`Effet sans sortie : ${effet}`);
-  if (mode === 'propre') return effet === 'pluie' ? sortiePluie(g, n) : effet === 'retourner' ? imagesRetournerVers(g, n, parametresEffet(effet, parametres)) : sortieDefilement(g, n);
+  if (mode === 'propre') return SORTIES_PROPRES[effet](g, n, parametresEffet(effet, parametres));
   const imgs = imagesEffet(g, effet, n, parametres);
   return mode === 'inverse' ? imgs.reverse() : imgs;
 }
@@ -2320,7 +2982,7 @@ const PharmaLED = {
   // visuels : image, texte, émojis
   cheminLED, OPTIONS_ANALYSE, RENDUS_IMAGE, renduDeMode, epaisseurDeRemplissage, remplissageDEpaisseur, optionsParDefaut, analyserImage, POLICE, LETTRES_ACCENTUEES, POLICES, EMOJIS, elementsTexte,
   // effets et durées
-  EFFETS, EFFETS_REPETES, effetsPourRole, imagesEffet, imagesSortie, modeSortie, sansEffetVisible, minimumEffet, defautEffet, parametresEffet, QUARTS_HORAIRE, quartsDe,
+  EFFETS, EFFETS_REPETES, FAMILLES_EFFETS, effetsParFamille, autreDessin, dessinFinal, piecesDe, effetsPourRole, imagesEffet, imagesSortie, modeSortie, sansEffetVisible, minimumEffet, defautEffet, parametresEffet, QUARTS_HORAIRE, quartsDe,
   placer, transposer, normaliserVerso, refusVerso, grilleVerso, visuelVerso, imagesDefilementVerso,
   FORMES_VOLUME, AIDES_FORMES, AXES_VOLUME, SENS_VOLUME, SENS_PAR_AXE, axeDuSens, FACES_VOLUME, DOS_VOLUME, AIDES_TEXTE, parametresTexte,
   projeterVolume, projeterCylindre, grilleCentree, pictogrammesDe,
