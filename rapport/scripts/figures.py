@@ -643,7 +643,7 @@ def calque():
 @figure
 def tests_proteus():
     fig, ax = page(6.3, 2.4)
-    for x, h, n in ((.05, D['orientation'], '(a) orientation'), (2.15, D['compteur147'], '(b) compteur, image 147'), (4.25, D['pictos'][0]['hex'], '(c) croix, image 14')):
+    for x, h, n in ((.05, D['orientation'], '(a) orientation'), (2.15, D['compteur122'], '(b) compteur, image 122'), (4.25, D['pictos'][0]['hex'], '(c) croix, image 14')):
         ecran(ax, h, x, .32, 2.0); t(ax, x + 1.0, .15, n, 9.8)
     return fig
 
@@ -651,18 +651,10 @@ def tests_proteus():
 @figure
 def scenarios():
     S = D['scenarios']
-    fig, ax = page(6.4, 5.2)
-    for k, (n, l) in enumerate((('Croix de référence', 'Croix de\nréférence'), ('La croix voyageuse', 'La croix\nvoyageuse'), ('Ambulance', 'Ambulance'), ('Battement de cœur', 'Battement\nde cœur'), ('Recto verso', 'Recto\nverso'), ('Volume', 'Volume'))):
-        bande(ax, 4.47 - k * .87, l, S[n], [8, 45, 82, 119, 156, 193, 230])
+    fig, ax = page(6.4, 3.46)
+    for k, (n, l) in enumerate((('La croix voyageuse', 'La croix\nvoyageuse'), ('Ambulance', 'Ambulance'), ('Battement de cœur', 'Battement\nde cœur'), ('Recto verso', 'Recto\nverso'))):
+        bande(ax, 2.73 - k * .87, l, S[n], [8, 45, 82, 119, 156, 193, 230])
     return fig
-
-
-def schema_proteus():
-    """Capture du schéma de l'équipe (lue dans circuit/, jamais modifiée), sans la barre d'état."""
-    im = Image.open(os.path.join(ICI, '..', '..', 'circuit', 'WhatsApp Image 2026-12-11 at 18.10.19.jpeg')).convert('RGB')
-    w, h = im.size
-    im.crop((0, int(h * .005), int(w * .99), int(h * .965))).save(os.path.join(FIG, 'proteus_schema.png'))
-    return im.size
 
 
 if __name__ == '__main__':
@@ -674,6 +666,4 @@ if __name__ == '__main__':
         if apercus:
             f.savefig(os.path.join(apercus, n + '.png'), dpi=110, bbox_inches='tight', pad_inches=.03)
         plt.close(f)
-    if not sys.argv[1:]:
-        print('schéma Proteus', schema_proteus())
     print(len(choix), 'figures')

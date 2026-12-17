@@ -4,5 +4,8 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.zip
-# projet Proteus de l'équipe, copies de test et fichiers locaux (non versionnés)
-circuit/
+# l'original Proteus reçu de l'équipe est versionné, archive comprise
+!circuit/*.zip
+# fichiers locaux de Proteus : sauvegardes automatiques et disposition des fenêtres
+Project Backups/
+*.workspace

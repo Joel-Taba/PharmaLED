@@ -35,7 +35,7 @@ const ref = P.deroulerScenario(P.scenariosExemples(D).find(s => s.nom === 'Croix
 const bin = P.construireFichierUnique(ref, S);
 const out = { pictos, scenarios, effets, volumes, analyses, image: { w, h, rgba: Buffer.from(px).toString('base64') },
   orientation: hex(P.imageTestOrientation ? P.imageTestOrientation() : P.decoderFichierUnique(P.fichierTestOrientation(S), 0, S)),
-  compteur147: hex(P.decoderFichierUnique(P.fichierTestCompteur(S), 147, S)),
+  compteur122: hex(P.decoderFichierUnique(P.fichierTestCompteur(S), 122, S)),
   octets14: [0, 1, 2, 3].map(z => Array.from({ length: 8 }, (_, l) => bin[P.adresse(z, 14, l)])),
   longueurs: P.scenariosExemples(D).map(s => [s.nom, P.deroulerScenario(s).longueur, s.scenes.length, s.description]),
   calque: ['Pharmacie de garde', 'Ambulance'].map(n => n) };

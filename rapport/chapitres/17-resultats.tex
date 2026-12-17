@@ -16,7 +16,7 @@ La validation se fait à deux niveaux, qui ne prouvent pas la même chose :
 
 \section{Essais dans Proteus}
 
-\annonce Les essais portent sur trois fichiers, chargés tour à tour dans les EPROM. Ils datent des 13 et 14 décembre 2026 et utilisent Proteus 8.13. La figure~\ref{fig:tests_proteus} montre ce que chacun doit afficher.
+\annonce Les essais portent sur trois fichiers, chargés tour à tour dans les EPROM. Ils datent du 17 décembre 2026 et utilisent Proteus 8.13. La figure~\ref{fig:tests_proteus} montre ce que chacun doit afficher.
 
 \fig[0.8]{tests_proteus}{Affichage attendu pour chacun des trois essais}{tests_proteus}
 
@@ -24,9 +24,9 @@ La validation se fait à deux niveaux, qui ne prouvent pas la même chose :
 
 \begin{figure}[H]
   \centering
-  \begin{minipage}[t]{0.32\linewidth}\centering\imageouvide{\linewidth}{proteus_orientation.png}\\[0.3em]\small (a) orientation\end{minipage}\hfill
-  \begin{minipage}[t]{0.32\linewidth}\centering\imageouvide{\linewidth}{proteus_compteur.png}\\[0.3em]\small (b) compteur\end{minipage}\hfill
-  \begin{minipage}[t]{0.32\linewidth}\centering\imageouvide{\linewidth}{proteus_croix.png}\\[0.3em]\small (c) croix\end{minipage}
+  \begin{minipage}[t]{0.25\linewidth}\centering\imageouvide{\linewidth}{proteus_orientation.png}\\[0.3em]\small (a) orientation\end{minipage}\hfill
+  \begin{minipage}[t]{0.25\linewidth}\centering\imageouvide{\linewidth}{proteus_compteur.png}\\[0.3em]\small (b) compteur\end{minipage}\hfill
+  \begin{minipage}[t]{0.25\linewidth}\centering\imageouvide{\linewidth}{proteus_croix.png}\\[0.3em]\small (c) croix\end{minipage}
   \caption{Les trois essais dans la simulation Proteus}
   \label{fig:captures_proteus}
 \end{figure}
@@ -39,17 +39,17 @@ Le fichier affiche dans chaque matrice une barre verticale dans le coin supérie
 
 \subsection{Essai 2 : compteur et cadence}
 
-Chaque image affiche son propre numéro en binaire, sur les deux premières lignes, avec le bit de poids fort à gauche. La dernière ligne de l'écran, entièrement allumée, sert de repère. En arrêtant la simulation à un instant quelconque, on lit le numéro de l'image en cours et on le compare au calcul.
+Chaque image affiche son propre numéro en binaire, sur les deux premières lignes, avec le bit de poids fort à gauche. La dernière ligne de l'écran, entièrement allumée, sert de repère. Sur la figure~\ref{fig:captures_proteus}, on lit 0111 1010, soit l'image 122.
 
-\textbf{Résultat.} L'essai est mené avec CLK2 sur Q4, soit 32~ms par image. À $t = 62{,}05$~s de simulation, l'écran affiche 1001 0011, soit l'image 147. Le calcul donne :
+\annonce Les LED ne suffisent pas à mesurer la cadence : en marche, elles changent trop vite, et en pause, Proteus ne dessine que la ligne active. Le relevé se fait donc en pause, sur les sorties des deux compteurs, où un carré rouge signale un 1 et un carré bleu un 0 (figure~\ref{fig:compteurs_pause}).
+
+\fig[0.6]{proteus_compteurs.png}{Les deux compteurs en pause : U1 contient 2169 et U4 contient 353}{compteurs_pause}
+
+\textbf{Résultat.} Les douze sorties de U1 donnent 2169, celles de U4 donnent 353. U1 repasse par 0 toutes les 4096 impulsions. Un seul nombre d'impulsions explique ces deux valeurs à la fois :
 \begin{equation}
-  \left\lfloor \frac{62\,050}{32} \right\rfloor = 1939
-  \qquad\text{et}\qquad
-  1939 = 7 \times 256 + 147 .
+  22\,649 = 5 \times 4096 + 2169 = 353 \times 64 + 57 .
 \end{equation}
-L'animation en est à son huitième passage, à l'image 147 exactement. Le comptage suit donc le calcul, et aucun bit d'image n'est sauté. Sur une durée d'une minute, une erreur de cadence, même faible, décale l'affichage de plusieurs images.
-
-Le montage final place CLK2 sur Q5, ce qui ajoute une division par deux. Au même instant, l'image attendue devient $\lfloor 62\,050 / 64 \rfloor = 969 = 3 \times 256 + 201$, soit l'image 201.
+Depuis le départ, U4 a donc avancé d'un pas toutes les 64 impulsions exactement, sans en perdre une. À 1~kHz, une image dure bien 64~ms. Le montage affiche alors l'image $353 - 256 = 97$, au cours de son deuxième passage.
 
 \subsection{Essai 3 : la croix}
 
@@ -65,12 +65,12 @@ Le dernier fichier contient une animation complète : une croix qui grandit, cli
   \caption{Synthèse des essais dans Proteus}
   \label{tab:essais}
   \small
-  \begin{tabularx}{\linewidth}{@{}P{2.2cm}YYC{1.9cm}@{}}
+  \begin{tabularx}{\linewidth}{@{}P{2cm}P{5.2cm}YC{1.7cm}@{}}
     \toprule
     \tete{Essai} & \tete{Erreur recherchée} & \tete{Observation} & \tete{Résultat} \\
     \midrule
-    Orientation & miroir, rotation, matrices échangées & repères de 1 à 4 LED à leur place & conforme \\
-    Compteur & mauvaise durée, image sautée, bits d'adresse croisés & image 147 à 62,05 s (CLK2 sur Q4), comme prévu & conforme \\
+    Orientation & miroir, rotation, échange & repères de 1 à 4 LED en place & conforme \\
+    Compteur & mauvaise durée, image sautée & 64 impulsions par image & conforme \\
     Croix & défaut de la chaîne complète & croix entière, centrée, animée & conforme \\
     \bottomrule
   \end{tabularx}
@@ -99,19 +99,17 @@ Le dernier fichier contient une animation complète : une croix qui grandit, cli
   \end{tabularx}
 \end{table}
 
-Un outil complémentaire ouvre l'application dans un navigateur et mesure sa mise en page à quatre largeurs d'écran, de 390 à 1280 pixels. Il vérifie qu'aucun texte n'est coupé, qu'aucun élément ne déborde et qu'aucun caractère n'est trop petit.
+Un outil complémentaire contrôle la mise en page dans un navigateur, à quatre largeurs d'écran de 390 à 1280 pixels.
 
 \section{Résultats obtenus}
 
 \subsection{Les animations}
 
-\annonce La figure~\ref{fig:scenarios} montre six des quinze scénarios fournis, tels qu'ils sont écrits dans le fichier.
+\annonce La figure~\ref{fig:scenarios} montre quatre des quinze scénarios fournis, tels qu'ils sont écrits dans le fichier.
 
-\fig[0.72]{scenarios}{Six scénarios d'exemple, relevés à sept instants (numéro d'image)}{scenarios}
+\fig[0.64]{scenarios}{Quatre scénarios d'exemple, relevés à sept instants (numéro d'image)}{scenarios}
 
-Chacun dure un cycle complet de 16,38~s, sauf la croix de référence, dont les 128 images sont jouées deux fois.
-
-Ces scénarios utilisent le même format que les trois fichiers d'essai et passent le contrôle de relecture. Seuls les trois essais décrits plus haut ont toutefois fait l'objet d'un relevé dans Proteus.
+Chacun dure un cycle complet de 16,38~s. Ces scénarios utilisent le même format que les trois fichiers d'essai et passent le contrôle de relecture. Seuls les trois essais décrits plus haut ont toutefois fait l'objet d'un relevé dans Proteus.
 
 \subsection{Réponse aux critères}
 
@@ -126,7 +124,7 @@ Ces scénarios utilisent le même format que les trois fichiers d'essai et passe
     \tete{Réf.} & \tete{Critère} & \tete{Réponse} & \tete{Preuve} \\
     \midrule
     C1 & image de 16~×~16 correcte & \textbf{oui} & essai d'orientation \\
-    C2 & images dans l'ordre et au bon rythme & \textbf{oui} & essai du compteur, image 147 à 62,05 s \\
+    C2 & images dans l'ordre et au bon rythme & \textbf{oui} & essai du compteur : 64 impulsions par image \\
     C3 & une seule horloge & \textbf{oui} & un seul composant CLOCK ; U4 est cadencé par U1 \\
     C4 & plus de 60 rafraîchissements par seconde & \textbf{oui} & 125 par seconde, par le calcul \\
     C5 & création et animation d'un motif & \textbf{oui} & onglet Dessin et 23 effets \\

@@ -29,7 +29,7 @@ L'équipe montage ne modifie pas le circuit. **C'est l'application qui s'adapte 
 - Matrices : propriété `INVERT=A..H` (lignes actives à 0), cohérente avec le 74HC138.
 - Correspondance EPROM ↔ matrice : U7 (colonnes N) haut gauche, U2 (M) haut droite, U6 (P) bas gauche, U8 (O) bas droite.
 - **Orientation VALIDÉE dans Proteus 8.13 le 13/12/2026** avec `test_orientation_8192.bin` : L0 = ligne du haut, D0 / colonne 1 = colonne de gauche, pour les 4 matrices. **Aucun miroir** : réglages `miroir = { TL: '', TR: '', BL: '', BR: '' }`, colonnes actives à 1. Les 4 matrices sont à la bonne place (1, 2, 3, 4 LED de repère conformes).
-- **Cadence** : le 14/12/2026, dans Proteus 8.13, avec `test_compteur_8192.bin` et CLK2 sur Q4, l'image affichée à t = 62,05 s est la n° 147, soit exactement t / 32 ms mod 256 ; aucun bit d'image n'est sauté. **L'essai reste à refaire avec CLK2 sur Q5** : on attend l'image ⌊t / 64 ms⌋ mod 256.
+- **Cadence VALIDÉE** dans Proteus 8.13 le 17/12/2026, CLK2 sur Q5 : simulation en pause, U1 contient 2169 et U4 contient 353, soit 22 649 impulsions = 353 × 64 + 57 ; U4 avance donc d'un pas toutes les 64 impulsions, sans en perdre. Méthode : lire les carrés rouges (1) et bleus (0) des sorties de U1 et U4 en pause. Les LED ne conviennent pas : en pause, Proteus ne dessine que la ligne active ; en marche, elles ont environ 50 ms de retard sur le temps affiché. Avant, sur Q4 : image 147 à 62,05 s (14/12/2026).
 - **Validés dans Proteus** : format du fichier (zones, adresses, D0..D7), orientation et polarité (bit à 1 = LED allumée, lignes actives à 0). Le passage de Q4 à Q5 n'y change rien. Le fichier `tests/feu_pharmacie_8192.bin` (la croix, SHA-256 27975fd9…) est la référence de non-régression.
 
 ### Sources de vérité
